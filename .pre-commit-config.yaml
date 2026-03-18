@@ -52,8 +52,7 @@ repos:
             --allow-init-docstring=true,
             --check-return-types=false,
             --check-yield-types=false,
-            lead/,
-            tests/
+            alpasim_metric/,
           ]
         pass_filenames: false
         always_run: true
