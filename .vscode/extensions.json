@@ -1,0 +1,10 @@
+{
+    "recommendations": [
+        "ethansk.restore-terminals",
+        "charliermarsh.ruff",
+        "naumovs.color-highlight",
+        "njpwerner.autodocstring",
+        "ms-python.python",
+        "ms-python.vscode-pylance"
+    ]
+}

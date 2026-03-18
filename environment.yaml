@@ -1,0 +1,11 @@
+name: alpasim_metric
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - nb_conda_kernels
+  - pip:
+    - -r requirements.txt
+    - -e .

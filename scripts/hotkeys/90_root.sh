@@ -1,0 +1,1 @@
+cd $LEAD_PROJECT_ROOT

@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+
+port=2000
+# if there is first argument, use it as port
+if [ "$1" != "" ]; then
+	port=$1
+fi
+
+$CARLA_ROOT/CarlaUE4.sh -quality-level=Poor -world-port=$port -resx=320 -resy=180 -nosound -graphicsadapter=0 -carla-streaming-port=2001 -RenderOffScreen &

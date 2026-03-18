@@ -1,0 +1,6 @@
+*.egg-info
+/*.sh
+/*.py
+3rd_party/navsim_workspace/dataset
+3rd_party/navsim_workspace/exp
+data

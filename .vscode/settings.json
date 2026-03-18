@@ -1,0 +1,60 @@
+{
+  "explorer.enableDragAndDrop": false, // disable drag and drop in explorer to avoid moving files accidentally
+  "python.analysis.extraPaths": [
+  ],
+  "python.autoComplete.extraPaths": [
+  ],
+  "python.analysis.exclude": [
+    "data/**"
+  ],
+  "files.exclude": {
+    ".idea": false,
+    "**/.svn": true,
+    "**/.hg": true,
+    "**/CVS": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true,
+    "**/__pycache__": true,
+    "wandb": true,
+    ".ruff_cache": true,
+    ".mypy_cache": true,
+    ".pytest_cache": true,
+    "ar1_venv": true
+  },
+  "jupyter.notebookFileRoot": "${workspaceRoot}",
+  "python.envFile": "${workspaceFolder}/.env",
+  "[python]": {
+    "editor.formatOnSaveMode": "file",
+    "editor.formatOnSave": true,
+    "editor.formatOnType": true,
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.codeActionsOnSave": {
+      "source.fixAll": "explicit",
+      "source.organizeImports": "explicit"
+    }
+  },
+  "terminal.integrated.env.linux": {
+    "CONDA_PREFIX": "alpasim_metric"
+  },
+  "restoreTerminals.terminals": [
+    {
+      "splitTerminals": [
+        {
+          "name": "Local",
+          "commands": [
+            "bash scripts/hotkeys/01_setup_hotkeys.sh"
+          ]
+        }
+      ]
+    },
+  ],
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/*/**": true,
+    "**/3rd_party/*/**": true,
+    "**/data/*/**": true,
+    "**/outputs/*/**": true,
+  },
+  "python-envs.defaultEnvManager": "ms-python.python:system",
+}
