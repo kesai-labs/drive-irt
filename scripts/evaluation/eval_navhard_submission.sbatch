@@ -20,7 +20,7 @@
 # ============================================================
 
 #SBATCH --job-name=navhard_eval
-#SBATCH --partition=cpu-galvani
+#SBATCH --partition=2080-galvani
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=2
