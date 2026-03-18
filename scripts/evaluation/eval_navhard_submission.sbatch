@@ -28,8 +28,8 @@
 #SBATCH --time=1:00:00
 #SBATCH --mail-type=FAIL
 #SBATCH --mail-user=long.nguyen@student.uni-tuebingen.de
-#SBATCH --output=slurm_logs/navhard_eval_%j.out
-#SBATCH --error=slurm_logs/navhard_eval_%j.err
+# --output and --error are passed dynamically by the launcher so logs land
+# in the same per-submission directory as the CSV result.
 
 set -euo pipefail
 

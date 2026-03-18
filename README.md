@@ -28,58 +28,198 @@ alpasim-metric/
 ├── 3rd_party/
 │   └── navsim_workspace/
 │       ├── navsim/                   # NavSim fork (git submodule) — evaluation framework
-│       │   ├── docs/install.md       # Setup guide for the navsim conda environment
 │       │   ├── scripts/evaluation/   # run_metric_caching.sh and other eval scripts
 │       │   └── download/             # Data download scripts (maps, splits, etc.)
 │       ├── dataset/                  # Runtime data (gitignored)
-│       │   ├── maps/                 # nuPlan HD maps (extracted from maps.zip)
-│       │   ├── navhard_two_stage/    # Scene pickles for the navhard_two_stage split
+│       │   ├── maps/                 # nuPlan HD maps
+│       │   ├── navhard_two_stage/
 │       │   │   └── synthetic_scene_pickles/*.pkl   # 18 route scene files
 │       │   └── navsim_logs/          # Symlink: test → navhard_two_stage
 │       └── exp/
 │           └── metric_cache/         # Cached EPDMS features (77 entries, ~5 912 features)
 │
 ├── scripts/
-│   ├── hotkeys/                      # Shell scripts symlinked to repo root as hotkeys
-│   └── main.sh                       # Entry point used by hotkey setup
+│   ├── evaluation/                   # Slurm evaluation scripts
+│   │   ├── eval_navhard_submission.sbatch        # Parametrized sbatch job
+│   │   └── submit_all_navhard_evaluations.sh     # Mass submission launcher
+│   ├── hotkeys/                      # Numbered shell scripts (symlinked to repo root)
+│   └── main.sh                       # Shell bootstrap — source in ~/.bashrc
 │
-├── environment.yaml                  # Conda environment spec for alpasim_metric
+├── outputs/
+│   └── navhard_evaluations/          # Per-submission results (gitignored)
+│       └── {submission_stem}/
+│           ├── {timestamp}.csv       # EPDMS scores
+│           ├── slurm_{job_id}.out
+│           └── slurm_{job_id}.err
+│
+├── environment.yaml                  # Conda env spec for alpasim_metric
 ├── requirements.txt                  # Pip dependencies for alpasim_metric
-├── pyproject.toml                    # Package build config (setuptools)
-├── CLAUDE.md                         # AI assistant context / project notes
-└── .pre-commit-config.yaml
+├── pyproject.toml                    # Package build config
+└── CLAUDE.md                         # AI assistant context / project notes
 ```
 
-## Environments
+---
 
-| Conda env              | Purpose                                      |
-|------------------------|----------------------------------------------|
-| `alpasim_metric`       | Main metric development (this repo)          |
-| `alpasim_metric_navsim`| NavSim evaluation — route-wise EPDMS scoring |
+## Setup
 
-See [3rd_party/navsim_workspace/navsim/docs/install.md](3rd_party/navsim_workspace/navsim/docs/install.md) for the full NavSim environment setup, data downloads, and metric cache instructions.
+### Environments
 
-### Quick start — main environment
+| Conda env               | Python | Purpose                                      |
+|-------------------------|--------|----------------------------------------------|
+| `alpasim_metric`        | 3.10   | Main metric development (this repo)          |
+| `alpasim_metric_navsim` | 3.9    | NavSim evaluation — route-wise EPDMS scoring |
+
+### 1. Shell bootstrap
+
+`scripts/main.sh` is a project shell bootstrap: it extends `PATH` with `scripts/hotkeys/` so all numbered hotkey scripts are callable by name from anywhere, and defines git aliases (`commit`, `push`, `pull`, `status`, ...).
+
+Add to your `~/.bashrc`:
 
 ```bash
+export ALPASIM_METRIC_PROJECT_ROOT="$HOME/Desktop/code/alpasim-metric"
+source "$ALPASIM_METRIC_PROJECT_ROOT/scripts/main.sh"
+```
+
+Then reload:
+
+```bash
+source ~/.bashrc
+```
+
+Optionally symlink the hotkeys to the repo root (lets you run `./01_setup_hotkeys.sh` style):
+
+```bash
+bash scripts/hotkeys/01_setup_hotkeys.sh
+```
+
+### 2. Clone and initialize submodules
+
+```bash
+git clone <repo-url> alpasim-metric
+cd alpasim-metric
 git submodule update --init --recursive
+```
+
+### 3. Main environment (`alpasim_metric`)
+
+```bash
 conda env create -f environment.yaml
 conda activate alpasim_metric
 pip install -e .
 ```
 
+### 4. NavSim environment (`alpasim_metric_navsim`)
+
+```bash
+conda env create -n alpasim_metric_navsim \
+    -f 3rd_party/navsim_workspace/navsim/environment.yml
+conda activate alpasim_metric_navsim
+pip install -e 3rd_party/navsim_workspace/navsim/
+```
+
+### 5. Environment variables
+
+Add to your `~/.bashrc` (adjust `ALPASIM_ROOT` to your checkout path):
+
+```bash
+export ALPASIM_ROOT="$HOME/Desktop/code/alpasim-metric"
+
+export NUPLAN_MAP_VERSION="nuplan-maps-v1.0"
+export NUPLAN_MAPS_ROOT="$ALPASIM_ROOT/3rd_party/navsim_workspace/dataset/maps"
+export NAVSIM_EXP_ROOT="$ALPASIM_ROOT/3rd_party/navsim_workspace/exp"
+export NAVSIM_DEVKIT_ROOT="$ALPASIM_ROOT/3rd_party/navsim_workspace/navsim"
+export OPENSCENE_DATA_ROOT="$ALPASIM_ROOT/3rd_party/navsim_workspace/dataset"
+```
+
+```bash
+source ~/.bashrc
+```
+
+### 6. Download nuPlan maps
+
+> Check the [nuPlan LICENSE](https://motional-nuplan.s3-ap-northeast-1.amazonaws.com/LICENSE) before downloading.
+
+```bash
+mkdir -p 3rd_party/navsim_workspace/dataset/maps
+cd 3rd_party/navsim_workspace/dataset/maps
+wget https://motional-nuplan.s3-ap-northeast-1.amazonaws.com/public/nuplan-v1.1/nuplan-maps-v1.1.zip
+unzip nuplan-maps-v1.1.zip && rm nuplan-maps-v1.1.zip
+cd ../../../..
+```
+
+If you already have a nuPlan maps installation, symlink instead:
+
+```bash
+ln -s /path/to/existing/maps 3rd_party/navsim_workspace/dataset/maps
+```
+
+### 7. Download navsim_logs (test split)
+
+```bash
+mkdir -p 3rd_party/navsim_workspace/dataset/navsim_logs
+cd 3rd_party/navsim_workspace/dataset/navsim_logs
+wget https://huggingface.co/datasets/OpenDriveLab/OpenScene/resolve/main/openscene-v1.1/openscene_metadata_test.tgz
+tar -xzf openscene_metadata_test.tgz && rm openscene_metadata_test.tgz
+mv openscene-v1.1/meta_datas test
+rm -r openscene-v1.1
+cd ../../../..
+```
+
+> `navsim_logs/test` must contain timestamp-named files like `2021.05.25.14.16.10_veh-35_01100_01664.pkl`.
+
+### 8. Download navhard_two_stage scene pickles
+
+```bash
+mkdir -p 3rd_party/navsim_workspace/dataset/navhard_two_stage
+cd 3rd_party/navsim_workspace/dataset/navhard_two_stage
+wget https://huggingface.co/datasets/OpenDriveLab/OpenScene/resolve/main/navsim-v2/navsim_v2.2_navhard_two_stage_scene_pickles.tar.gz
+tar -xzf navsim_v2.2_navhard_two_stage_scene_pickles.tar.gz
+rm navsim_v2.2_navhard_two_stage_scene_pickles.tar.gz
+mv navhard_two_stage/* . && rmdir navhard_two_stage
+cd ../../../..
+```
+
+Then create the symlink expected by NavSim's split loader:
+
+```bash
+ln -s \
+    "$(pwd)/3rd_party/navsim_workspace/dataset/navhard_two_stage" \
+    "$(pwd)/3rd_party/navsim_workspace/dataset/navsim_logs/test"
+```
+
+### 9. Cache EPDMS metrics
+
+Run once before any evaluation. Caches map-based sub-metrics for each scene.
+
+```bash
+conda activate alpasim_metric_navsim
+
+python $NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_metric_caching.py \
+    train_test_split=navhard_two_stage \
+    metric_cache_path=$NAVSIM_EXP_ROOT/metric_cache
+```
+
+Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
+
+### 10. Verify
+
+```bash
+conda activate alpasim_metric_navsim
+python -c "import navsim; print('navsim OK')"
+ls $NUPLAN_MAPS_ROOT/nuplan-maps-v1.0/
+ls $OPENSCENE_DATA_ROOT/navsim_logs/test/ | head -3
+ls $NAVSIM_EXP_ROOT/metric_cache/
+```
+
+---
+
 ## Common Data Format
 
-The unified format for both NavHard and Bench2Drive databases organizes data by model and route:
+The unified per-route format used by both benchmarks:
 
 ```
-data/
-└── <benchmark>/
-    └── <model_name>/
-        └── <route_id>.json
+data/<benchmark>/<model_name>/<route_id>.json
 ```
-
-Each `<route_id>.json` contains:
 
 ```json
 {
@@ -96,14 +236,16 @@ Each `<route_id>.json` contains:
 }
 ```
 
-| Field                 | Type   | Description                                                                                                                                                                                          |
-| --------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `route_original_name` | string | Original route identifier from the benchmark                                                                                                                                                         |
-| `number_collisions`   | int    | Number of collisions on this route                                                                                                                                                                   |
-| `agent_trajectory`    | array  | Spatio-temporal waypoints the agent moved along. Reference frame is world frame. Each entry: `(x, y, heading, timestamp)`. Only available for Bench2Drive — can be empty otherwise. |
-| `ground_truth_path`   | array  | Ground truth spatial path with 1m resolution (`x, y`). Reference frame is world frame. Only available for Bench2Drive — can be empty otherwise.                                                                                      |
+| Field                 | Type   | Description |
+| --------------------- | ------ | ----------- |
+| `route_original_name` | string | Original route identifier from the benchmark |
+| `number_collisions`   | int    | Number of collisions on this route |
+| `agent_trajectory`    | array  | Spatio-temporal waypoints in world frame: `(x, y, heading, timestamp)`. Only available for Bench2Drive. |
+| `ground_truth_path`   | array  | Ground truth path at 1 m resolution `(x, y)` in world frame. Only available for Bench2Drive. |
 
 See `data/common_format_example/` for a concrete example.
+
+---
 
 ## Tasks
 
@@ -111,15 +253,15 @@ See `data/common_format_example/` for a concrete example.
 
 Evaluate every submission `.pkl` in `data/navhard/submissions/` using NavSim EPDMS scoring on a Slurm cluster.
 
-**Prerequisites:** Complete the NavSim environment setup first — see [3rd_party/navsim_workspace/navsim/docs/install.md](3rd_party/navsim_workspace/navsim/docs/install.md).
+**Prerequisites:** Complete setup steps 1–8 above.
 
-**Step 1 — Preview what will be submitted:**
+**Step 1 — Preview what will be submitted (dry-run, default):**
 
 ```bash
 bash scripts/evaluation/submit_all_navhard_evaluations.sh
 ```
 
-The launcher defaults to dry-run mode (prints commands, submits nothing). Skips submissions that already have a result CSV.
+Prints sbatch commands without submitting. Skips submissions that already have a result CSV.
 
 **Step 2 — Submit all jobs:**
 
@@ -127,13 +269,16 @@ The launcher defaults to dry-run mode (prints commands, submits nothing). Skips 
 bash scripts/evaluation/submit_all_navhard_evaluations.sh --no-dry-run
 ```
 
-This submits one Slurm job per `.pkl` file. Each job runs on `cpu-galvani` (8 CPUs, 32 GB, 1 h).
+One Slurm job per `.pkl` file (`2080-galvani`, 2 CPUs, 16 GB, 1 h).
 
 **Submit a single submission manually:**
 
 ```bash
-sbatch --export=ALL,SUBMISSION_FILE="$(pwd)/data/navhard/submissions/<name>.pkl" \
-       scripts/evaluation/eval_navhard_submission.sbatch
+sbatch \
+    --output="outputs/navhard_evaluations/<stem>/slurm_%j.out" \
+    --error="outputs/navhard_evaluations/<stem>/slurm_%j.err" \
+    --export=ALL,SUBMISSION_FILE="$(pwd)/data/navhard/submissions/<name>.pkl" \
+    scripts/evaluation/eval_navhard_submission.sbatch
 ```
 
 **Monitor jobs:**
@@ -142,13 +287,13 @@ sbatch --export=ALL,SUBMISSION_FILE="$(pwd)/data/navhard/submissions/<name>.pkl"
 squeue -u $USER
 ```
 
-**Output layout:**
+**Output per submission:**
 
 ```
-outputs/navhard_evaluations/
-└── {team_id}-{hash}__{route_id}/
-    └── {timestamp}.csv          # EPDMS scores per token + aggregated summary rows
+outputs/navhard_evaluations/{submission_stem}/
+├── {timestamp}.csv       # EPDMS scores per token + 3 summary rows
+├── slurm_{job_id}.out
+└── slurm_{job_id}.err
 ```
 
-Each CSV contains per-token scores for all EPDMS sub-metrics (collision, drivable area, progress, TTC, lane-keeping, comfort) split by stage one / stage two, plus three summary rows: `extended_pdm_score_stage_one`, `extended_pdm_score_stage_two`, `extended_pdm_score_combined`.
-
+The CSV contains per-token scores for all EPDMS sub-metrics (collision, drivable area, progress, TTC, lane-keeping, comfort) split by stage one / stage two, plus summary rows `extended_pdm_score_stage_one`, `extended_pdm_score_stage_two`, `extended_pdm_score_combined`.

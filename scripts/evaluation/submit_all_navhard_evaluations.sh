@@ -48,7 +48,6 @@ if [[ ! -f "$SBATCH_SCRIPT" ]]; then
     exit 1
 fi
 
-mkdir -p "$ALPASIM_ROOT/slurm_logs"
 mkdir -p "$OUTPUT_BASE_DIR"
 
 # ── Discover submission files ─────────────────────────────────────────────────
@@ -78,9 +77,12 @@ for PKL_FILE in "${PKL_FILES[@]}"; do
         continue
     fi
 
+    mkdir -p "$OUT_DIR"
     CMD=(
         sbatch
         "--job-name=nh_${STEM:0:16}"
+        "--output=$OUT_DIR/slurm_%j.out"
+        "--error=$OUT_DIR/slurm_%j.err"
         "--export=ALL,SUBMISSION_FILE=$PKL_FILE,OUTPUT_BASE_DIR=$OUTPUT_BASE_DIR"
         "$SBATCH_SCRIPT"
     )
