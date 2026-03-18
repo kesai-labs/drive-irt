@@ -23,8 +23,8 @@
 #SBATCH --partition=cpu-galvani
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=32G
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=16G
 #SBATCH --time=1:00:00
 #SBATCH --mail-type=FAIL
 #SBATCH --mail-user=long.nguyen@student.uni-tuebingen.de
