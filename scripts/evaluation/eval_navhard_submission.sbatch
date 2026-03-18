@@ -9,7 +9,7 @@
 #   SUBMISSION_FILE  — absolute path to the submission .pkl
 #
 # Optional env var:
-#   OUTPUT_BASE_DIR  — base dir for results (default: $ALPASIM_ROOT/outputs/navhard_evaluations)
+#   OUTPUT_BASE_DIR  — base dir for results (default: $ALPASIM_METRIC_PROJECT_ROOT/outputs/navhard_evaluations)
 #
 # Usage (single job):
 #   sbatch --export=ALL,SUBMISSION_FILE=/abs/path/to/submission.pkl \
@@ -46,20 +46,20 @@ if [[ ! -f "$SUBMISSION_FILE" ]]; then
 fi
 
 # ── Environment variables ─────────────────────────────────────────────────────
-# ALPASIM_ROOT must be set in the environment (e.g. in ~/.bashrc)
+# ALPASIM_METRIC_PROJECT_ROOT must be set in the environment (e.g. in ~/.bashrc)
 # If not set, infer from this script's location (scripts/evaluation/ → repo root)
-if [[ -z "${ALPASIM_ROOT:-}" ]]; then
-    ALPASIM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+if [[ -z "${ALPASIM_METRIC_PROJECT_ROOT:-}" ]]; then
+    ALPASIM_METRIC_PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 fi
 
 export NUPLAN_MAP_VERSION="nuplan-maps-v1.0"
-export NUPLAN_MAPS_ROOT="$ALPASIM_ROOT/3rd_party/navsim_workspace/dataset/maps"
-export NAVSIM_EXP_ROOT="$ALPASIM_ROOT/3rd_party/navsim_workspace/exp"
-export NAVSIM_DEVKIT_ROOT="$ALPASIM_ROOT/3rd_party/navsim_workspace/navsim"
-export OPENSCENE_DATA_ROOT="$ALPASIM_ROOT/3rd_party/navsim_workspace/dataset"
+export NUPLAN_MAPS_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/maps"
+export NAVSIM_EXP_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/exp"
+export NAVSIM_DEVKIT_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim"
+export OPENSCENE_DATA_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset"
 
 METRIC_CACHE_PATH="$NAVSIM_EXP_ROOT/metric_cache"
-OUTPUT_BASE_DIR="${OUTPUT_BASE_DIR:-$ALPASIM_ROOT/outputs/navhard_evaluations}"
+OUTPUT_BASE_DIR="${OUTPUT_BASE_DIR:-$ALPASIM_METRIC_PROJECT_ROOT/outputs/navhard_evaluations}"
 
 # ── Derive output directory from submission filename ──────────────────────────
 SUBMISSION_STEM="$(basename "$SUBMISSION_FILE" .pkl)"
