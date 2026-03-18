@@ -104,3 +104,51 @@ Each `<route_id>.json` contains:
 | `ground_truth_path`   | array  | Ground truth spatial path with 1m resolution (`x, y`). Reference frame is world frame. Only available for Bench2Drive — can be empty otherwise.                                                                                      |
 
 See `data/common_format_example/` for a concrete example.
+
+## Tasks
+
+### Evaluate All NavHard Submissions
+
+Evaluate every submission `.pkl` in `data/navhard/submissions/` using NavSim EPDMS scoring on a Slurm cluster.
+
+**Prerequisites:** Complete the NavSim environment setup first — see [3rd_party/navsim_workspace/navsim/docs/install.md](3rd_party/navsim_workspace/navsim/docs/install.md).
+
+**Step 1 — Preview what will be submitted:**
+
+```bash
+bash scripts/evaluation/submit_all_navhard_evaluations.sh
+```
+
+The launcher defaults to dry-run mode (prints commands, submits nothing). Skips submissions that already have a result CSV.
+
+**Step 2 — Submit all jobs:**
+
+```bash
+bash scripts/evaluation/submit_all_navhard_evaluations.sh --no-dry-run
+```
+
+This submits one Slurm job per `.pkl` file. Each job runs on `cpu-galvani` (8 CPUs, 32 GB, 1 h).
+
+**Submit a single submission manually:**
+
+```bash
+sbatch --export=ALL,SUBMISSION_FILE="$(pwd)/data/navhard/submissions/<name>.pkl" \
+       scripts/evaluation/eval_navhard_submission.sbatch
+```
+
+**Monitor jobs:**
+
+```bash
+squeue -u $USER
+```
+
+**Output layout:**
+
+```
+outputs/navhard_evaluations/
+└── {team_id}-{hash}__{route_id}/
+    └── {timestamp}.csv          # EPDMS scores per token + aggregated summary rows
+```
+
+Each CSV contains per-token scores for all EPDMS sub-metrics (collision, drivable area, progress, TTC, lane-keeping, comfort) split by stage one / stage two, plus three summary rows: `extended_pdm_score_stage_one`, `extended_pdm_score_stage_two`, `extended_pdm_score_combined`.
+
