@@ -122,8 +122,6 @@ pip install -e 3rd_party/navsim_workspace/navsim/
 Add to your `~/.bashrc` (adjust `ALPASIM_METRIC_PROJECT_ROOT` to your checkout path):
 
 ```bash
-export ALPASIM_METRIC_PROJECT_ROOT="$HOME/Desktop/code/alpasim-metric"
-
 export NUPLAN_MAP_VERSION="nuplan-maps-v1.0"
 export NUPLAN_MAPS_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/maps"
 export NAVSIM_EXP_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/exp"
