@@ -3,18 +3,23 @@
 
 set -e
 
-echo "Switching submodules to default branches..."
-
+echo "#### Switching navsim submodule ####"
 cd 3rd_party/navsim_workspace/navsim
+pwd
 git checkout main
 cd -
+printf "\n"
 
+echo "#### Switching alpasim_metric_b2d submodule ####"
 cd data/alpasim_metric_b2d
+pwd
 git checkout main
 cd -
+printf "\n"
 
+echo "#### Switching navhard submodule ####"
 cd data/navhard
+pwd
 git checkout main
 cd -
-
-echo "All submodules switched to default branches"
+printf "\n"
