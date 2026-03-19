@@ -94,6 +94,7 @@ for PKL_FILE in "${PKL_FILES[@]}"; do
         echo "[SUBMIT] $STEM"
     fi
     SUBMITTED=$((SUBMITTED + 1))
+    exit
 done
 
 echo ""

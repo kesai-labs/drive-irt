@@ -122,23 +122,27 @@ pip install -e 3rd_party/navsim_workspace/navsim/
 > Check the [nuPlan LICENSE](https://motional-nuplan.s3-ap-northeast-1.amazonaws.com/LICENSE) before downloading.
 
 ```bash
-mkdir -p 3rd_party/navsim_workspace/dataset/maps
-cd 3rd_party/navsim_workspace/dataset/maps
-wget https://motional-nuplan.s3-ap-northeast-1.amazonaws.com/public/nuplan-v1.1/nuplan-maps-v1.1.zip
-unzip nuplan-maps-v1.1.zip && rm nuplan-maps-v1.1.zip
-cd ../../../..
+mkdir -p 3rd_party/navsim_workspace/dataset/
+cd 3rd_party/navsim_workspace/dataset/
+bash 3rd_party/navsim_workspace/navsim/download/download_maps.sh
 ```
 
 ### 7. Download navsim_logs (test split)
 
 ```bash
-mkdir -p 3rd_party/navsim_workspace/dataset/navsim_logs
-cd 3rd_party/navsim_workspace/dataset/navsim_logs
-wget https://huggingface.co/datasets/OpenDriveLab/OpenScene/resolve/main/openscene-v1.1/openscene_metadata_test.tgz
-tar -xzf openscene_metadata_test.tgz && rm openscene_metadata_test.tgz
-mv openscene-v1.1/meta_datas test
-rm -r openscene-v1.1
-cd ../../../..
+mkdir -p 3rd_party/navsim_workspace/dataset/
+cd 3rd_party/navsim_workspace/dataset/
+bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_test.sh
+```
+
+and restructure (TODO)
+
+```bash
+mv $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/test_navsim_logs/test \
+   $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/navsim_logs/test
+
+mv $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
+   $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/sensor_blobs/test
 ```
 
 ### 8. Download navhard_two_stage scene pickles
@@ -146,11 +150,7 @@ cd ../../../..
 ```bash
 mkdir -p 3rd_party/navsim_workspace/dataset/navhard_two_stage
 cd 3rd_party/navsim_workspace/dataset/navhard_two_stage
-wget https://huggingface.co/datasets/OpenDriveLab/OpenScene/resolve/main/navsim-v2/navsim_v2.2_navhard_two_stage_scene_pickles.tar.gz
-tar -xzf navsim_v2.2_navhard_two_stage_scene_pickles.tar.gz
-rm navsim_v2.2_navhard_two_stage_scene_pickles.tar.gz
-mv navhard_two_stage/* . && rmdir navhard_two_stage
-cd ../../../..
+bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_navhard_two_stage.sh
 ```
 
 ### 9. Cache EPDMS metrics
@@ -160,28 +160,10 @@ Run once before any evaluation. Caches map-based sub-metrics for each scene.
 ```bash
 conda activate alpasim_metric_navsim
 
-python $NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_metric_caching.py \
-    train_test_split=navhard_two_stage \
-    metric_cache_path=$NAVSIM_EXP_ROOT/metric_cache
-```
-
-Or if on SLURM
-
-```bash
 sbatch 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
 ```
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
-
-### 10. Verify
-
-```bash
-conda activate alpasim_metric_navsim
-python -c "import navsim; print('navsim OK')"
-ls $NUPLAN_MAPS_ROOT/nuplan-maps-v1.0/
-ls $OPENSCENE_DATA_ROOT/navsim_logs/test/ | head -3
-ls $NAVSIM_EXP_ROOT/metric_cache/
-```
 
 ---
 
