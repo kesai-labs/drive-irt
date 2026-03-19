@@ -13,13 +13,17 @@ export NAVSIM_DEVKIT_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspa
 source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate alpasim_metric_navsim
 
-find "$SUBMISSIONS" -name "*.pkl" | sort | while read -r pkl; do
+MAX_JOBS=8
+
+run_eval() {
+    local pkl="$1"
+    local stem out_dir
     stem="$(basename "$pkl" .pkl)"
     out_dir="$OUTPUT_ROOT/$stem"
 
     if [[ -d "$out_dir" ]] && compgen -G "$out_dir/*.csv" >/dev/null 2>&1; then
         echo "[SKIP] $stem"
-        continue
+        return 0
     fi
 
     mkdir -p "$out_dir"
@@ -33,4 +37,20 @@ find "$SUBMISSIONS" -name "*.pkl" | sort | while read -r pkl; do
     else
         echo "[FAIL] $stem"
     fi
+}
+
+export -f run_eval
+export OUTPUT_ROOT NAVSIM_DEVKIT_ROOT NAVSIM_EXP_ROOT
+
+mapfile -t pkls < <(find "$SUBMISSIONS" -name "*.pkl" | sort)
+
+active=0
+for pkl in "${pkls[@]}"; do
+    run_eval "$pkl" &
+    active=$((active + 1))
+    if [[ $active -ge $MAX_JOBS ]]; then
+        wait -n
+        active=$((active - 1))
+    fi
 done
+wait
