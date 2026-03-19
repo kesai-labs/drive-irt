@@ -1,0 +1,28 @@
+{
+  "route_original_name": "example_name",
+  "number_collisions": 1,
+  "agent_trajectory": [
+    {
+      "x": 0,
+      "y": 0,
+      "heading": 0,
+      "timestamp": 0
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "heading": 0,
+      "timestamp": 1
+    }
+  ],
+  "ground_truth_path": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 1
+    }
+  ]
+}
