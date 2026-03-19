@@ -110,45 +110,39 @@ pip install -e 3rd_party/navsim_workspace/navsim/
 > Check the [nuPlan LICENSE](https://motional-nuplan.s3-ap-northeast-1.amazonaws.com/LICENSE) before downloading.
 
 ```bash
-mkdir -p 3rd_party/navsim_workspace/dataset/
-cd 3rd_party/navsim_workspace/dataset/
-bash 3rd_party/navsim_workspace/navsim/download/download_maps.sh
+mkdir -p $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/
+cd $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/
+bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_maps.sh
+bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_test_parallel.sh
+bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_navhard_two_stage.sh
 ```
 
-### 7. Download navsim_logs (test split)
+and restructure
 
 ```bash
-mkdir -p 3rd_party/navsim_workspace/dataset/
-cd 3rd_party/navsim_workspace/dataset/
-bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_test.sh
-```
+mkdir -p $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/navsim_logs/
 
-and restructure (TODO)
-
-```bash
 mv $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/test_navsim_logs/test \
    $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/navsim_logs/test
+
+mkdir -p $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/sensor_blobs/
 
 mv $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
    $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/sensor_blobs/test
 ```
 
-### 8. Download navhard_two_stage scene pickles
-
-```bash
-mkdir -p 3rd_party/navsim_workspace/dataset/navhard_two_stage
-cd 3rd_party/navsim_workspace/dataset/navhard_two_stage
-bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_navhard_two_stage.sh
-```
-
-### 9. Cache EPDMS metrics
+### 7. Cache EPDMS metrics
 
 Run once before any evaluation. Caches map-based sub-metrics for each scene.
 
 ```bash
 conda activate alpasim_metric_navsim
 
+# If on slurm
 sbatch 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
+
+# Otherwise
+bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
 ```
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
