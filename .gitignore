@@ -5,3 +5,4 @@
 3rd_party/navsim_workspace/exp
 data/navhard
 outputs/
+*.out
