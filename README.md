@@ -117,22 +117,6 @@ conda activate alpasim_metric_navsim
 pip install -e 3rd_party/navsim_workspace/navsim/
 ```
 
-### 5. Environment variables
-
-Add to your `~/.bashrc` (adjust `ALPASIM_METRIC_PROJECT_ROOT` to your checkout path):
-
-```bash
-export NUPLAN_MAP_VERSION="nuplan-maps-v1.0"
-export NUPLAN_MAPS_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/maps"
-export NAVSIM_EXP_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/exp"
-export NAVSIM_DEVKIT_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim"
-export OPENSCENE_DATA_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset"
-```
-
-```bash
-source ~/.bashrc
-```
-
 ### 6. Download nuPlan maps
 
 > Check the [nuPlan LICENSE](https://motional-nuplan.s3-ap-northeast-1.amazonaws.com/LICENSE) before downloading.
@@ -143,12 +127,6 @@ cd 3rd_party/navsim_workspace/dataset/maps
 wget https://motional-nuplan.s3-ap-northeast-1.amazonaws.com/public/nuplan-v1.1/nuplan-maps-v1.1.zip
 unzip nuplan-maps-v1.1.zip && rm nuplan-maps-v1.1.zip
 cd ../../../..
-```
-
-If you already have a nuPlan maps installation, symlink instead:
-
-```bash
-ln -s /path/to/existing/maps 3rd_party/navsim_workspace/dataset/maps
 ```
 
 ### 7. Download navsim_logs (test split)
@@ -163,8 +141,6 @@ rm -r openscene-v1.1
 cd ../../../..
 ```
 
-> `navsim_logs/test` must contain timestamp-named files like `2021.05.25.14.16.10_veh-35_01100_01664.pkl`.
-
 ### 8. Download navhard_two_stage scene pickles
 
 ```bash
@@ -177,14 +153,6 @@ mv navhard_two_stage/* . && rmdir navhard_two_stage
 cd ../../../..
 ```
 
-Then create the symlink expected by NavSim's split loader:
-
-```bash
-ln -s \
-    "$(pwd)/3rd_party/navsim_workspace/dataset/navhard_two_stage" \
-    "$(pwd)/3rd_party/navsim_workspace/dataset/navsim_logs/test"
-```
-
 ### 9. Cache EPDMS metrics
 
 Run once before any evaluation. Caches map-based sub-metrics for each scene.
@@ -195,6 +163,12 @@ conda activate alpasim_metric_navsim
 python $NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_metric_caching.py \
     train_test_split=navhard_two_stage \
     metric_cache_path=$NAVSIM_EXP_ROOT/metric_cache
+```
+
+Or if on SLURM
+
+```bash
+sbatch 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
 ```
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`

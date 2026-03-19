@@ -24,7 +24,7 @@ ALPASIM_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SUBMISSIONS_DIR="${ALPASIM_ROOT}/data/navhard/submissions"
 OUTPUT_BASE_DIR="${ALPASIM_ROOT}/outputs/navhard_evaluations"
 SBATCH_SCRIPT="${SCRIPT_DIR}/eval_navhard_submission.sbatch"
-DRY_RUN=true
+DRY_RUN=false
 
 # ── Parse arguments ───────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
