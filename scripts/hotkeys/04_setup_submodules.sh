@@ -13,4 +13,8 @@ cd data/alpasim_metric_b2d
 git checkout main
 cd -
 
+cd data/navhard
+git checkout main
+cd -
+
 echo "All submodules switched to default branches"
