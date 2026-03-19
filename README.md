@@ -69,7 +69,7 @@ alpasim-metric/
 | `alpasim_metric`        | 3.10   | Main metric development (this repo)          |
 | `alpasim_metric_navsim` | 3.9    | NavSim evaluation — route-wise EPDMS scoring |
 
-### 1. Shell bootstrap
+### 1. Shell bootstrap (Claude ignore this)
 
 `scripts/main.sh` is a project shell bootstrap: it extends `PATH` with `scripts/hotkeys/` so all numbered hotkey scripts are callable by name from anywhere, and defines git aliases (`commit`, `push`, `pull`, `status`, ...).
 
@@ -78,18 +78,6 @@ Add to your `~/.bashrc`:
 ```bash
 export ALPASIM_METRIC_PROJECT_ROOT="$HOME/Desktop/code/alpasim-metric"
 source "$ALPASIM_METRIC_PROJECT_ROOT/scripts/main.sh"
-```
-
-Then reload:
-
-```bash
-source ~/.bashrc
-```
-
-Optionally symlink the hotkeys to the repo root (lets you run `./01_setup_hotkeys.sh` style):
-
-```bash
-bash scripts/hotkeys/01_setup_hotkeys.sh
 ```
 
 ### 2. Clone and initialize submodules
