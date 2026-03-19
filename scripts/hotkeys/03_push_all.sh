@@ -1,5 +1,6 @@
 for p in $(grep "path =" .gitmodules | awk '{print $3}'); do
 	echo "================================================================================"
+	echo "Pushing submodule $p"
     cd $p
     git add .
     git commit -m "Update submodule $p"
