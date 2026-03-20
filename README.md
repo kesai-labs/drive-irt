@@ -185,45 +185,19 @@ See `data/common_format_example/` for a concrete example.
 
 ## Tasks
 
-### Evaluate All NavHard Submissions
+### 1. Evaluate All NavHard Submissions
 
 Evaluate every submission `.pkl` in `data/navhard/submissions/` using NavSim EPDMS scoring on a Slurm cluster.
 
 **Prerequisites:** Complete setup steps 1–8 above.
 
-**Step 1 — Preview what will be submitted (dry-run, default):**
+Run this command
 
 ```bash
 bash scripts/evaluation/submit_all_navhard_evaluations.sh
 ```
 
-Prints sbatch commands without submitting. Skips submissions that already have a result CSV.
-
-**Step 2 — Submit all jobs:**
-
-```bash
-bash scripts/evaluation/submit_all_navhard_evaluations.sh --no-dry-run
-```
-
-One Slurm job per `.pkl` file (`2080-galvani`, 2 CPUs, 16 GB, 1 h).
-
-**Submit a single submission manually:**
-
-```bash
-sbatch \
-    --output="outputs/navhard_evaluations/<stem>/slurm_%j.out" \
-    --error="outputs/navhard_evaluations/<stem>/slurm_%j.err" \
-    --export=ALL,SUBMISSION_FILE="$(pwd)/data/navhard/submissions/<name>.pkl" \
-    scripts/evaluation/eval_navhard_submission.sbatch
-```
-
-**Monitor jobs:**
-
-```bash
-squeue -u $USER
-```
-
-**Output per submission:**
+Which will take a while and produces outputs at `outputs/navhard_evaluations` of following format
 
 ```
 outputs/navhard_evaluations/{submission_stem}/
