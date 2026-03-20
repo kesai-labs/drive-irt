@@ -48,4 +48,3 @@ The unified per-route JSON format used by both benchmarks. Each file represents 
 In NavHard (NAVSIM):
 - `agent_trajectory` has only one item with `x=y=heading=timestamp=0`. Infractions come from the evaluation CSV.
 - `ground_truth_path` is empty.
-- The source format is a pickle file — see [navsim_pickle.md](navsim_pickle.md) for the pickle structure.

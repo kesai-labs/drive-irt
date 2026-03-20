@@ -68,10 +68,3 @@ Infraction penalties (multiplicative, applied every occurrence):
 ```
 SR = n_success / n_total
 ```
-
-| Variable              | Bound                   |
-| --------------------- | ----------------------- |
-| Lateral acceleration  | ≤ 0.6 m/s²             |
-| Longitudinal accel.   | −4.0 to 2.5 m/s²       |
-| Lateral jerk          | ≤ 0.6 m/s³             |
-| Longitudinal jerk     | −4.0 to 2.5 m/s³       |
