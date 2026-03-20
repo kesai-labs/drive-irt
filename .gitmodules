@@ -7,3 +7,6 @@
 [submodule "data/alpasim_metric_b2d"]
 	path = data/alpasim_metric_b2d
 	url = git@github.com:ln2697/alpasim_metric_b2d.git
+[submodule "data/alpasim_metric_navhard"]
+	path = data/alpasim_metric_navhard
+	url = git@github.com:ln2697/alpasim_metric_navhard.git
