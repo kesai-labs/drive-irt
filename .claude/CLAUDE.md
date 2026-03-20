@@ -121,7 +121,7 @@ Infraction penalties (multiplicative, applied every occurrence):
 | Other collision                  | 0.65                            |
 | Running red light                | 0.70                            |
 | Scenario timeout (>4 min)        | 0.70                            |
-| Too slow vs. surrounding traffic | 0.70                            |
+| Too slow vs. surrounding traffic | 0.00                            |
 | No give way to emergency vehicle | 0.70                            |
 | Off-road                         | not counted in route completion |
 | Route deviation >30 m            | immediate shutdown              |
@@ -132,25 +132,6 @@ Infraction penalties (multiplicative, applied every occurrence):
 ```
 SR = n_success / n_total
 ```
-
-**Driving Efficiency** — average speed relative to surrounding vehicles, checked every 5% of route (20 checkpoints per route, excluded from DS):
-```
-Efficiency = avg(ego_speed / avg_speed_of_nearby_vehicles)
-```
-Values >100% mean the ego is faster than traffic. Routes where the ego fails the first 5% checkpoint are excluded.
-
-**Comfortness (Smoothness)** — fraction of 20-frame trajectory segments where all kinematic variables stay within nuPlan expert bounds:
-
-| Variable                   | Expert bound         |
-| -------------------------- | -------------------- |
-| Longitudinal acceleration  | [-4.05, 2.40] m/s²   |
-| Lateral acceleration (abs) | [-4.89, 4.89] m/s²   |
-| Yaw rate                   | [-0.95, 0.95] rad/s  |
-| Yaw acceleration           | [-1.93, 1.93] rad/s² |
-| Longitudinal jerk          | [-4.13, 4.13] m/s³   |
-| Jerk magnitude             | [-8.37, 8.37] m/s³   |
-
-A segment is smooth only if all variables are within bounds. Blocked segments (speed <0.1 for >60 s) are counted as smooth.
 
 ## Common Data Format
 
