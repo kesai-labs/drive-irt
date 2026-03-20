@@ -1,50 +1,48 @@
 # Common Data Format
 
-The unified per-route JSON format used by both benchmarks. Each file represents one agent's run on one route.
+## Directory structure
 
-| Field | Type | Description |
-| ----- | ---- | ----------- |
-| `route_original_name` | string | Benchmark-specific route identifier |
-| `agent_name` | string | Model/submission identifier |
-| `agent_trajectory` | list of waypoints | Ego vehicle's executed trajectory |
-| `agent_trajectory[i].x/y` | float | Position in metres (map frame) |
-| `agent_trajectory[i].heading` | float | Heading in radians |
-| `agent_trajectory[i].timestamp` | float | Time in seconds from scene start |
-| `agent_trajectory[i].infractions` | list | Infractions that occurred at this waypoint |
-| `agent_trajectory[i].infractions[j].description` | string | Human-readable infraction description |
-| `ground_truth_path` | list of `{x, y}` | Expert reference path (used for ego progress scoring) |
+The Bench2Drive JSON files will be in `data/alpasim_metric_b2d` and NavHard JSON files will be in `data/alpasim_metric_navhard`.
+
+## JSON structure
+
+The unified per-route JSON format used by both benchmarks. Each file represents one agent's run on all routes of the benchmark.
+
+| Field                                                    | Type                  | Description                                           |
+| -------------------------------------------------------- | --------------------- | ----------------------------------------------------- |
+| `agent_name`                                             | string                | Model/submission identifier                           |
+| `evaluation`                                             | list                  | One or more evaluation runs (one per route)           |
+| `evaluation[i].route`                                    | string                | Benchmark-specific route identifier                   |
+| `evaluation[i].trajectory`                               | list of waypoints     | Ego vehicle's executed trajectory                     |
+| `evaluation[i].trajectory[j].pose`                       | `[float, float, float]` | Pose as `[x, y, heading]` — position in metres, heading in radians |
+| `evaluation[i].trajectory[j].infractions`                | list of string          | Infraction descriptions that occurred at this waypoint |
+| `evaluation[i].gt_path`                                  | list of `[float, float]` | Expert reference path as `[[x, y], ...]`           |
 
 ```json
 {
-  "route_original_name": "example_name",
   "agent_name": "example_name",
-  "agent_trajectory": [
+  "evaluation": [
     {
-      "x": 0,
-      "y": 0,
-      "heading": 0,
-      "timestamp": 0,
-      "infractions": [
+      "route": "example_route_id",
+      "trajectory": [
         {
-          "description": "Collided with another agent."
+          "pose": [0, 0, 0],
+          "infractions": ["Collided with another agent."]
+        },
+        {
+          "pose": [1, 1, 0],
+          "infractions": []
         }
+      ],
+      "gt_path": [
+        [0, 0],
+        [1, 1]
       ]
-    },
-    {
-      "x": 1,
-      "y": 1,
-      "heading": 0,
-      "timestamp": 1,
-      "infractions": []
     }
-  ],
-  "ground_truth_path": [
-    { "x": 0, "y": 0 },
-    { "x": 1, "y": 1 }
   ]
 }
 ```
 
 In NavHard (NAVSIM):
-- `agent_trajectory` has only one item with `x=y=heading=timestamp=0`. Infractions come from the evaluation CSV.
-- `ground_truth_path` is empty.
+- `trajectory` has only one item with `pose=[0, 0, 0]`. Infractions come from the evaluation CSV.
+- `gt_path` is empty.

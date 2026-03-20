@@ -1,24 +1,33 @@
 #!/usr/bin/env python3
 """Convert NavHard evaluation CSVs to common format JSONs.
 
-Each CSV in outputs/navhard_evaluations/{team_id}-{hash}__{route_id}/
-is converted to a single JSON at data/alpasim_metric_navhard/{stem}.json
-following the unified per-route schema.
+Groups all token-level results for a submission ({team_uuid}-{git_hash})
+into a single JSON at data/alpasim_metric_navhard/{submission_id}.json
+following the unified per-route schema defined in common_data_format.md.
+
+Each CSV row (token/scene) becomes one evaluation entry.
+Summary rows are excluded.
 
 In NavHard: agent_trajectory has one synthetic waypoint at (0,0,0,0).
-Infractions are derived from EPDMS penalty columns in the summary row.
+Infractions are derived from EPDMS penalty columns of each token row.
 """
 
 import csv
 import json
+from collections import defaultdict
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent.parent.parent
 NAVHARD_EVAL_DIR = REPO_ROOT / "outputs" / "navhard_evaluations"
 OUTPUT_DIR = REPO_ROOT / "data" / "alpasim_metric_navhard"
 
-# EPDMS penalty columns (stage_one) → infraction description
-# Values < 1.0 indicate the penalty was triggered for some tokens
+SUMMARY_TOKENS = {
+    "extended_pdm_score_stage_one",
+    "extended_pdm_score_stage_two",
+    "extended_pdm_score_combined",
+}
+
+# EPDMS penalty columns → infraction descriptions
 PENALTY_TO_INFRACTION = {
     "no_at_fault_collisions": "Collided with another agent.",
     "drivable_area_compliance": "Drove outside drivable area.",
@@ -32,94 +41,82 @@ def find_latest_csv(eval_dir: Path) -> Path | None:
     return csvs[-1] if csvs else None
 
 
-def parse_stem(stem: str) -> tuple[str, str]:
-    """Return (agent_name, route_original_name) from submission stem."""
-    agent, _, route = stem.partition("__")
-    return agent, route
+def extract_infractions(row: dict) -> list[str]:
+    """Map EPDMS penalty values < 1.0 in a token row to infraction strings.
 
-
-def extract_infractions(summary_row: dict) -> list[dict]:
-    """Map EPDMS penalty averages < 1.0 to infraction entries.
-
-    Uses stage_one values when available; falls back to stage_two.
+    Prefers stage_one values; falls back to stage_two if stage_one is missing.
     Each infraction type is included at most once.
     """
     infractions = []
     for col_base, description in PENALTY_TO_INFRACTION.items():
-        triggered = False
         for stage in ("stage_one", "stage_two"):
-            val = summary_row.get(f"{col_base}_{stage}", "").strip()
+            val = row.get(f"{col_base}_{stage}", "").strip()
             if val:
                 try:
                     if float(val) < 1.0:
-                        triggered = True
+                        infractions.append(description)
                 except ValueError:
                     pass
                 break  # prefer stage_one; only fall back if empty
-        if triggered:
-            infractions.append({"description": description})
     return infractions
 
 
-def read_summary_row(csv_path: Path, token_name: str) -> dict | None:
+def read_token_entries(csv_path: Path) -> list[dict]:
+    """Read all valid token rows from a CSV and return evaluation entries."""
+    entries = []
     with open(csv_path, newline="") as f:
         for row in csv.DictReader(f):
-            if row.get("token") == token_name:
-                return row
-    return None
-
-
-def convert(csv_path: Path, agent_name: str, route_original_name: str) -> dict:
-    summary = read_summary_row(csv_path, "extended_pdm_score_combined")
-    if summary is None:
-        summary = read_summary_row(csv_path, "extended_pdm_score_stage_one")
-
-    infractions = extract_infractions(summary) if summary is not None else []
-
-    return {
-        "route_original_name": route_original_name,
-        "agent_name": agent_name,
-        "agent_trajectory": [
-            {
-                "x": 0,
-                "y": 0,
-                "heading": 0,
-                "timestamp": 0,
-                "infractions": infractions,
-            }
-        ],
-        "ground_truth_path": [],
-    }
+            token = row.get("token", "").strip()
+            if token in SUMMARY_TOKENS:
+                continue
+            if row.get("valid", "").strip().lower() == "false":
+                continue
+            entries.append({
+                "route": token,
+                "trajectory": [
+                    {"pose": [0, 0, 0], "infractions": extract_infractions(row)}
+                ],
+                "gt_path": [],
+            })
+    return entries
 
 
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    converted = skipped = 0
+    # Group eval dirs by submission (team_uuid-git_hash).
+    # Multiple run dirs for the same submission are full re-runs with identical
+    # tokens and scores — keep only the latest CSV (by filename timestamp).
+    submission_csv: dict[str, Path] = {}
+    skipped = 0
     for eval_dir in sorted(NAVHARD_EVAL_DIR.iterdir()):
-        if not eval_dir.is_dir():
-            continue
-
-        stem = eval_dir.name
-        if "__" not in stem:
-            print(f"  SKIP (no __): {stem}")
+        if not eval_dir.is_dir() or "__" not in eval_dir.name:
             skipped += 1
             continue
-
+        submission_id, _, _ = eval_dir.name.partition("__")
         csv_path = find_latest_csv(eval_dir)
         if csv_path is None:
-            print(f"  SKIP (no CSV): {stem}")
+            print(f"  SKIP (no CSV): {eval_dir.name}")
             skipped += 1
             continue
+        # Keep the CSV with the latest filename timestamp across all runs
+        if submission_id not in submission_csv or csv_path.name > submission_csv[submission_id].name:
+            submission_csv[submission_id] = csv_path
 
-        agent_name, route_original_name = parse_stem(stem)
-        common = convert(csv_path, agent_name, route_original_name)
+    converted = 0
+    for submission_id, csv_path in sorted(submission_csv.items()):
+        evaluation = read_token_entries(csv_path)
 
-        out_path = OUTPUT_DIR / f"{stem}.json"
-        out_path.write_text(json.dumps(common, indent=2))
+        payload = {
+            "agent_name": submission_id,
+            "evaluation": evaluation,
+        }
+
+        out_path = OUTPUT_DIR / f"{submission_id}.json"
+        out_path.write_text(json.dumps(payload, separators=(",", ":")))
         converted += 1
 
-    print(f"\nDone: {converted} converted, {skipped} skipped.")
+    print(f"\nDone: {converted} submissions converted, {skipped} skipped.")
 
 
 if __name__ == "__main__":
