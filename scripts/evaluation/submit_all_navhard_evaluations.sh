@@ -6,13 +6,6 @@ set -euo pipefail
 SUBMISSIONS="$ALPASIM_METRIC_PROJECT_ROOT/data/navhard/submissions"
 OUTPUT_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/outputs/navhard_evaluations"
 
-export NUPLAN_MAP_VERSION="nuplan-maps-v1.0"
-export NAVSIM_EXP_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/exp"
-export NAVSIM_DEVKIT_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim"
-
-source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate alpasim_metric_navsim
-
 MAX_JOBS=8
 
 run_eval() {
