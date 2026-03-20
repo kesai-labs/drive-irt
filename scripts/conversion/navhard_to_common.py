@@ -14,12 +14,13 @@ Infractions are derived from EPDMS penalty columns of each token row.
 
 import csv
 import json
-from collections import defaultdict
+import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent.parent.parent
 NAVHARD_EVAL_DIR = REPO_ROOT / "outputs" / "navhard_evaluations"
 OUTPUT_DIR = REPO_ROOT / "data" / "alpasim_metric_navhard"
+NAVHARD_DATA_DIR = REPO_ROOT / "data" / "navhard"
 
 SUMMARY_TOKENS = {
     "extended_pdm_score_stage_one",
@@ -34,6 +35,30 @@ PENALTY_TO_INFRACTION = {
     "driving_direction_compliance": "Drove in wrong direction.",
     "traffic_light_compliance": "Ran red traffic light.",
 }
+
+
+def load_team_names() -> dict[str, str]:
+    """Return {team_uuid: team_name} with HTML tags stripped."""
+    path = NAVHARD_DATA_DIR / "teams.json"
+    teams = json.loads(path.read_text())
+    def clean(name: str) -> str:
+        name = re.sub(r"<[^>]+>", "", name)       # strip HTML tags
+        name = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", name)  # [text](url) -> text
+        name = re.sub(r"\*+([^*]+)\*+", r"\1", name)          # **bold** -> text
+        return name.strip()
+
+    return {uuid: clean(t["name"]) for uuid, t in teams.items()}
+
+
+def load_model_names() -> dict[str, str]:
+    """Return {git_hash: submission_repo} from submission_info files."""
+    mapping = {}
+    for f in (NAVHARD_DATA_DIR / "submission_info").iterdir():
+        data = json.loads(f.read_text())
+        for s in data["submissions"]:
+            git_hash = s["submission_id"].split("__")[0]
+            mapping[git_hash] = s["submission_repo"]
+    return mapping
 
 
 def find_latest_csv(eval_dir: Path) -> Path | None:
@@ -61,12 +86,23 @@ def extract_infractions(row: dict) -> list[str]:
     return infractions
 
 
-def read_token_entries(csv_path: Path) -> list[dict]:
-    """Read all valid token rows from a CSV and return evaluation entries."""
+def read_csv(csv_path: Path) -> tuple[list[dict], float | None]:
+    """Read a CSV and return (evaluation entries, avg_score).
+
+    avg_score is taken from the extended_pdm_score_combined summary row.
+    Valid token rows (excluding summary rows and invalid rows) become entries.
+    """
     entries = []
+    avg_score = None
     with open(csv_path, newline="") as f:
         for row in csv.DictReader(f):
             token = row.get("token", "").strip()
+            if token == "extended_pdm_score_combined":
+                try:
+                    avg_score = float(row["score"])
+                except (KeyError, ValueError):
+                    pass
+                continue
             if token in SUMMARY_TOKENS:
                 continue
             if row.get("valid", "").strip().lower() == "false":
@@ -78,7 +114,7 @@ def read_token_entries(csv_path: Path) -> list[dict]:
                 ],
                 "gt_path": [],
             })
-    return entries
+    return entries, avg_score
 
 
 def main() -> None:
@@ -103,12 +139,22 @@ def main() -> None:
         if submission_id not in submission_csv or csv_path.name > submission_csv[submission_id].name:
             submission_csv[submission_id] = csv_path
 
+    team_names = load_team_names()
+    model_names = load_model_names()
+
     converted = 0
     for submission_id, csv_path in sorted(submission_csv.items()):
-        evaluation = read_token_entries(csv_path)
+        # submission_id = "{team_uuid}-{git_hash}" where team_uuid is 36 chars
+        team_uuid = submission_id[:36]
+        git_hash = submission_id[37:]
+
+        evaluation, avg_score = read_csv(csv_path)
 
         payload = {
             "agent_name": submission_id,
+            "team_name": team_names.get(team_uuid, team_uuid),
+            "model_name": model_names.get(git_hash, git_hash),
+            "avg_score": avg_score,
             "evaluation": evaluation,
         }
 

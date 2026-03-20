@@ -11,6 +11,9 @@ The unified per-route JSON format used by both benchmarks. Each file represents 
 | Field                                                    | Type                  | Description                                           |
 | -------------------------------------------------------- | --------------------- | ----------------------------------------------------- |
 | `agent_name`                                             | string                | Model/submission identifier                           |
+| `team_name`                                              | string                | Team identifier                                       |
+| `model_name`                                             | string                | Model/version identifier within the team              |
+| `avg_score`                                              | float                 | Benchmark aggregate score for this submission         |
 | `evaluation`                                             | list                  | One or more evaluation runs (one per route)           |
 | `evaluation[i].route`                                    | string                | Benchmark-specific route identifier                   |
 | `evaluation[i].trajectory`                               | list of waypoints     | Ego vehicle's executed trajectory                     |
@@ -21,6 +24,9 @@ The unified per-route JSON format used by both benchmarks. Each file represents 
 ```json
 {
   "agent_name": "example_name",
+  "team_name": "example_team",
+  "model_name": "example_model",
+  "avg_score": 0.512,
   "evaluation": [
     {
       "route": "example_route_id",
