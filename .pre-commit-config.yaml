@@ -14,7 +14,7 @@ repos:
       - id: check-json
         exclude: /README\.rst$|\.pot?$|^\.vscode/.*\.json$
       - id: pretty-format-json
-        exclude: /README\.rst$|\.pot?$|^\.vscode/.*\.json$|\.ipynb$
+        exclude: /README\.rst$|\.pot?$|^\.vscode/.*\.json$|\.ipynb$|^data/example_navhard_evaluation\.csv$
         args: [--no-sort-keys, --autofix]
 
   - repo: https://github.com/kynan/nbstripout
@@ -27,8 +27,11 @@ repos:
     hooks:
       - id: ruff
         args: [--fix]
+        exclude: '^(3rd_party|data)/'
       - id: ruff-format
+        exclude: '^(3rd_party|data)/'
       - id: ruff-check
+        exclude: '^(3rd_party|data)/'
 
   # - repo: https://github.com/DetachHead/basedpyright-pre-commit-mirror
   #   rev: 1.36.2
@@ -52,8 +55,7 @@ repos:
             --allow-init-docstring=true,
             --check-return-types=false,
             --check-yield-types=false,
-            lead/,
-            tests/
+            alpasim_metric/,
           ]
         pass_filenames: false
         always_run: true

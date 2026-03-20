@@ -19,7 +19,7 @@
     ".ruff_cache": true,
     ".mypy_cache": true,
     ".pytest_cache": true,
-    "ar1_venv": true
+    "alpasim_metric.egg-info": true,
   },
   "jupyter.notebookFileRoot": "${workspaceRoot}",
   "python.envFile": "${workspaceFolder}/.env",
@@ -42,7 +42,7 @@
         {
           "name": "Local",
           "commands": [
-            "bash scripts/hotkeys/01_setup_hotkeys.sh"
+            "bash scripts/hotkeys/02_pull_all.sh"
           ]
         }
       ]
