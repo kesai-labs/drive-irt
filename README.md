@@ -15,4 +15,4 @@ export ALPASIM_METRIC_PROJECT_ROOT="$HOME/Desktop/code/alpasim-metric"
 source "$ALPASIM_METRIC_PROJECT_ROOT/scripts/main.sh"
 ```
 
-And let Claude Code does the rest.
+And let Claude Code does the rest with [setup-project](.claude/skills/setup-project/SKILL.md).
