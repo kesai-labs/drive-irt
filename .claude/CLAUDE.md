@@ -72,3 +72,9 @@ Each task with be stored in `.claude/tasks` individually. Solve it when prompted
 1. Observe: see which files there are, look at repo structure, look which tools we have.
 2. Plan: plan step for step what is needed
 3. Execute: execute the plan
+
+## Coding rules
+
+1. Simple, pipeline-style coding. Assume data is always complete and minimize exceptions handling.
+2. Assume running script from $ALPASIM_METRIC_PROJECT_ROOT, so just access files accordingly, no complicated path handling.
+3. Notebook's root is also set to $ALPASIM_METRIC_PROJECT_ROOT, so just access file accordingly, no complicated path handling.
