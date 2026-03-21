@@ -107,8 +107,13 @@ def read_csv(csv_path: Path) -> tuple[list[dict], float | None]:
                 continue
             if row.get("valid", "").strip().lower() == "false":
                 continue
+            try:
+                route_score = float(row["score"])
+            except (KeyError, ValueError):
+                route_score = None
             entries.append({
                 "route": token,
+                "score": route_score,
                 "trajectory": [
                     {"pose": [0, 0, 0], "infractions": extract_infractions(row)}
                 ],

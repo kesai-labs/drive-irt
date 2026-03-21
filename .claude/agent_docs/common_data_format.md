@@ -19,6 +19,7 @@ The unified per-route JSON format used by both benchmarks. Each file represents 
 | `evaluation[i].trajectory`                               | list of waypoints     | Ego vehicle's executed trajectory                     |
 | `evaluation[i].trajectory[j].pose`                       | `[float, float, float]` | Pose as `[x, y, heading]` — position in metres, heading in radians |
 | `evaluation[i].trajectory[j].infractions`                | list of string          | Infraction descriptions that occurred at this waypoint |
+| `evaluation[i].score`                                    | float \| null           | Per-route benchmark score (null if unavailable)       |
 | `evaluation[i].gt_path`                                  | list of `[float, float]` | Expert reference path as `[[x, y], ...]`           |
 
 ```json
@@ -30,6 +31,7 @@ The unified per-route JSON format used by both benchmarks. Each file represents 
   "evaluation": [
     {
       "route": "example_route_id",
+      "score": 0.874,
       "trajectory": [
         {
           "pose": [0, 0, 0],
