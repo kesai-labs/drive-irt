@@ -18,8 +18,8 @@ git checkout main
 cd -
 printf "\n"
 
-echo "#### Switching navhard submodule ####"
-cd data/navhard
+echo "#### Switching alpasim_metric_navhard submodule ####"
+cd data/alpasim_metric_navhard
 pwd
 git checkout main
 cd -
