@@ -1,9 +1,6 @@
 #!/bin/bash
 # Switch all submodules to their default branches
 
-set -e
-
-
 echo "#### Switching navsim submodule ####"
 cd 3rd_party/navsim_workspace/navsim
 pwd
