@@ -39,7 +39,7 @@ Each subscore appears twice in the CSV, suffixed `_stage_one` and `_stage_two`. 
 
 ## Strengths
 
-1. Diverse set of driving models with scores range from 23 EPMDS to 50 EPMDS
+1. Diverse set of driving models with scores range from 23 EPMDS to 50 EPMDS.
 
 ## Weaknesses
 
@@ -47,3 +47,5 @@ Each subscore appears twice in the CSV, suffixed `_stage_one` and `_stage_two`. 
 We do not know when the infractions happen and where.
 
 This information might be obtained with some more effort.
+
+2. While the scores are diverse, we can not be sure that the driving styles are diverse.

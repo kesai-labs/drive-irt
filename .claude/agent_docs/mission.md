@@ -22,14 +22,31 @@ Because averaging weights all routes equally, the ranking is highly sensitive to
 
 As models improve, top models will all complete most routes and cluster near 1.0. At that point, the ranking becomes dominated by one or two routes that happen to differentiate, which makes the leaderboard fragile — a single route essentially decides the ranking.
 
+## Variance blindness.
+
+A model scoring 0.8 km/infraction on every route and a model alternating between 1.5 and 0.1 can have the same average. But their reliability profiles are completely different — you'd trust the first one far more in deployment. Average DS discards consistency information entirely.
+
+## Outlier domination.
+
+Related to your discrimination point but distinct: a single catastrophic route (say, a construction zone that no model handles) can dominate the average and mask genuine differences on the other 95% of routes. Conversely, one lucky run on a hard route can inflate a mediocre model's ranking disproportionately.
+
+This issue however can be encountered with increasing number of testing routes, which however is costly for simulation.
+
+## Gameable by route-specific overfitting.
+
+If teams know the route set, they can overfit to the easy routes (which contribute equally to the average) while ignoring hard cases. A good metric should reward breadth of capability, not just cherry-picked performance.
+
+
+# Open questions
+
+1. Which properties should such a metric have?
+2. How do we demonstrate the properties of the metric
+3. How many routes should the competition have?
+4.
+
 # Methodology
 
- To develop  metric, we use metrics of two other benchmarks for tuning and validation.
+To develop  metric, we use two other benchmarks as proxy for tuning and validation:
 
-### NavHard: NAVSIMv2 challenge dataset - Pseudo-closed-loop benchmark.
-
-TODO
-
-### **Bench2Drive**: CARLA-based benchmark - Closed-loop benchmark.
-
-TODO
+1. NavHard: NAVSIMv2 challenge dataset - Pseudo-closed-loop benchmark. See [documentation of NAVSIMv2](.claude/agent_docs/navsim.md).
+2. Bench2Drive: CARLA-based benchmark - Closed-loop benchmark. See [documentation of Bench2Drive](.claude/agent_docs/bench2drive.md).
