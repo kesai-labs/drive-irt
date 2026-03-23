@@ -4,19 +4,21 @@
 
 Evaluation runs in **two stages** (pseudo-simulation). The AV predicts a 4-second trajectory from sensor inputs + driving command (left/straight/right). Each stage scores that trajectory with EPDMS, then the two stage scores are multiplied for the final combined score.
 
-**Stage 1 — real observations.** The predicted trajectory is executed via a kinematic bicycle model + LQR controller at 10 Hz on the original real-world scene. Background vehicles react to the ego using IDM (reactive traffic). Produces score `s1` and an endpoint `x̂`.
+**Stage 1 — real observations.** The predicted trajectory is executed via a kinematic bicycle model + LQR controller at 10 Hz on the original real-world scene. Background vehicles react to the ego using IDM (reactive traffic). Produces score $s_1$ and an endpoint $\hat{x}$.
 
-**Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint: laterally every 0.5 m up to ±2 m, longitudinally every 5 m (spanning min stopping to max reachable distance at ±4 m/s²). Each Stage 2 score `sᵢ₂` is weighted by Gaussian proximity to `x̂` with σ²=0.1, giving aggregated score `s2`. Scenes with fewer than 5 valid synthetic observations are discarded.
+**Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint: laterally every 0.5 m up to $\pm 2$ m, longitudinally every 5 m (spanning min stopping to max reachable distance at $\pm 4~\text{m/s}^2$). Each Stage 2 score $s_{i,2}$ is weighted by Gaussian proximity to $\hat{x}$ with $\sigma^2 = 0.1$, giving aggregated score $s_2$. Scenes with fewer than 5 valid synthetic observations are discarded.
 
-**Combined score:** `s_combined = s1 × s2`
+**Combined score:** $s_{\text{combined}} = s_1 \times s_2$
 
 The navhard leaderboard uses 450 Stage 1 and 5 462 Stage 2 observations.
 
 ---
 
-The metric is **EPDMS** (Extended Predictive Driver Model Score): `score = penalty_terms × weighted_average_terms`
+The metric is **EPDMS** (Extended Predictive Driver Model Score):
 
-Penalty terms (`Mpen`) — multiplicative, a zero in any kills the score:
+$$\text{EPDMS} = M_{\text{pen}} \times M_{\text{avg}}$$
+
+Penalty terms ($M_{\text{pen}}$) — multiplicative, a zero in any kills the score:
 
 | CSV column                     | Short name | Range       | Description                             |
 | ------------------------------ | ---------- | ----------- | --------------------------------------- |
@@ -25,7 +27,7 @@ Penalty terms (`Mpen`) — multiplicative, a zero in any kills the score:
 | `driving_direction_compliance` | DDC        | {0, 0.5, 1} | Ego drives in the correct direction     |
 | `traffic_light_compliance`     | TLC        | {0, 1}      | Ego respects traffic lights             |
 
-Weighted average terms (`Mavg`):
+Weighted average terms ($M_{\text{avg}}$):
 
 | CSV column                       | Short name | Weight | Range  | Description                             |
 | -------------------------------- | ---------- | ------ | ------ | --------------------------------------- |
