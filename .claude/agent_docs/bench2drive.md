@@ -7,9 +7,9 @@ Bench2Drive is a **closed-loop** benchmark in CARLA with 220 short routes (~150 
 Two relevant metrics are reported:
 
 **Driving Score (DS)** — primary metric, follows CARLA Leaderboard v2:
-```
-DS = (1/n) Σ RouteCompletion_i × Π penalty_j
-```
+
+$$DS = \frac{1}{n} \sum_i \text{RouteCompletion}_i \times \prod_j \text{penalty}_j$$
+
 Infraction penalties (multiplicative, applied every occurrence):
 
 | Infraction                       | Penalty                         |
@@ -27,9 +27,8 @@ Infraction penalties (multiplicative, applied every occurrence):
 | Route timeout                    | immediate shutdown              |
 
 **Success Rate (SR)** — fraction of routes completed without any infraction:
-```
-SR = n_success / n_total
-```
+
+$$SR = \frac{n_{\text{success}}}{n_{\text{total}}}$$
 
 ## Strengths
 
