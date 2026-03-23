@@ -36,10 +36,10 @@ SR = n_success / n_total
 1. The Benchmark is by its nature closed-loop.
 2. We have a good command over the benchmark and CARLA. I am a leading researcher in CARLA with state-of-the-art results in CARLA.
 3. Evaluation data can be generated fairly quicky (3-5h for all 220 routes).
-4. Precise driving data can be recorded. We record driving trajectory, groundtruth path and infraction at each step. Scores can be recomputed of
-every sub-segment of the route.
+4. Precise driving data can be recorded. We record driving trajectory, groundtruth path and infraction at each step. Scores can be recomputed of every sub-segment of the route.
 
 ## Weaknesses
 
-1. Driving models are very good: Our available sets of driving models are very good and homogenous. The worst model is at 83DS and the best model is at 95DS. The driving trajectory is most of the time very near the ground truth path. Only less than 5% of the routes the models
-deviate more than 5m from the ground truth path.
+1. **Model homogeneity due to target point bias.** In CARLA, the ego agent receives a **target point** — a short-horizon goal point on the planned route. Models more or less over-rely on this signal, learning to steer toward it rather than truly understanding the scene (the *target point bias*). Because all our available models (TFv5 at 83 DS, TFv6 at 95 DS) are strong waypoint followers, their trajectories are *laterally* nearly identical and tightly clustered around the ground-truth path — less than 5% of routes deviate more than 5 m. This means the benchmark barely distinguishes models based on lateral driving style.
+
+2. **Hypothesis: infraction types differ from AlpaSim.** In AlpaSim, conditioning is not done via a target point, so we hypothesize that infractions are predominantly lateral deviations from the ground-truth trajectory rather than longitudinal failures.

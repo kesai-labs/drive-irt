@@ -39,6 +39,11 @@ Each subscore appears twice in the CSV, suffixed `_stage_one` and `_stage_two`. 
 
 ## Strengths
 
-1.
+1. Diverse set of driving models with scores range from 23 EPMDS to 50 EPMDS
 
 ## Weaknesses
+
+1. No precise driving information available: For this benchmark, we only have only information of infractions for each model at the end of the route.
+We do not know when the infractions happen and where.
+
+This information might be obtained with some more effort.

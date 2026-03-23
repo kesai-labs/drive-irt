@@ -1,6 +1,8 @@
 # AlpaSim Metric Development
 
-To setup the repo, clone:
+## Setup
+
+Human parts:
 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
@@ -15,4 +17,6 @@ export ALPASIM_METRIC_PROJECT_ROOT="$HOME/Desktop/code/alpasim-metric"
 source "$ALPASIM_METRIC_PROJECT_ROOT/scripts/main.sh"
 ```
 
-And let Claude Code does the rest with [setup-project](.claude/skills/setup-project/SKILL.md).
+## Claude
+
+See [setup-project](.claude/skills/setup-project/SKILL.md) skill.
