@@ -1,0 +1,45 @@
+# Bench2Drive
+
+## Overview
+
+Bench2Drive is a **closed-loop** benchmark in CARLA with 220 short routes (~150 m each), covering 44 interactive scenarios × 5 route variants (different towns/weathers). Routes are short by design to reduce variance from the exponential infraction penalty. Results are reported overall.
+
+Two relevant metrics are reported:
+
+**Driving Score (DS)** — primary metric, follows CARLA Leaderboard v2:
+```
+DS = (1/n) Σ RouteCompletion_i × Π penalty_j
+```
+Infraction penalties (multiplicative, applied every occurrence):
+
+| Infraction                       | Penalty                         |
+| -------------------------------- | ------------------------------- |
+| Pedestrian collision             | 0.50                            |
+| Vehicle collision                | 0.60                            |
+| Other collision                  | 0.65                            |
+| Running red light                | 0.70                            |
+| Scenario timeout (>4 min)        | 0.70                            |
+| Too slow vs. surrounding traffic | 0.00                            |
+| No give way to emergency vehicle | 0.70                            |
+| Off-road                         | not counted in route completion |
+| Route deviation >30 m            | immediate shutdown              |
+| Agent blocked >180 s             | immediate shutdown              |
+| Route timeout                    | immediate shutdown              |
+
+**Success Rate (SR)** — fraction of routes completed without any infraction:
+```
+SR = n_success / n_total
+```
+
+## Strengths
+
+1. The Benchmark is by its nature closed-loop.
+2. We have a good command over the benchmark and CARLA. I am a leading researcher in CARLA with state-of-the-art results in CARLA.
+3. Evaluation data can be generated fairly quicky (3-5h for all 220 routes).
+4. Precise driving data can be recorded. We record driving trajectory, groundtruth path and infraction at each step. Scores can be recomputed of
+every sub-segment of the route.
+
+## Weaknesses
+
+1. Driving models are very good: Our available sets of driving models are very good and homogenous. The worst model is at 83DS and the best model is at 95DS. The driving trajectory is most of the time very near the ground truth path. Only less than 5% of the routes the models
+deviate more than 5m from the ground truth path.

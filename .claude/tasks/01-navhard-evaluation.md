@@ -1,3 +1,7 @@
+# Overview
+
+Coding task. Most scripting.
+
 # Evaluate All NavHard Submissions
 
 Evaluate every submission `.pkl` in `data/navhard/submissions/` using NavSim EPDMS scoring on local computer.

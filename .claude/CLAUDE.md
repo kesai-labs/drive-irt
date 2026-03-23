@@ -3,12 +3,17 @@
 Reference documents in [.claude/agent_docs/](.claude/agent_docs/):
 
 - [mission.md](.claude/agent_docs/mission.md) — Mission overview. Read this to understand what we are doing, the design of Alpasim and what we need to take note of.
-- [navsim_bench2drive.md](.claude/agent_docs/navsim_bench2drive.md) — NAVSIMv2 and Bench2Drive metric definitions. Read this to understand the two benchmarks. Also here we will discuss their weaknesses and strength and how they can be used for our experiment design.
+
+## Relevant documentations for scientific design
+- [navsim.md](.claude/agent_docs/navsim.md) — NAVSIMv2 discussion. Read this to understand the benchmark and its data. Also here we will discuss its weaknesses and strengths and how the data of this benchmark can be used for our experiment design. More relevant for scientific design.
+- [bench2drive.md](.claude/agent_docs/bench2drive.md) — Bench2Drive discussion. Read this to understand the benchmark and its data. Also here we will discuss its weaknesses and strengths and how the data of this benchmark can be used for our experiment design. More relevant for scientific design.
 - [methodology.md](.claude/agent_docs/methodology.md) - Read this if we discuss metric and experiments design.
+
+## Relevant for coding
 - [common_data_format.md](.claude/agent_docs/common_data_format.md) — JSON schema of driving data of NAVSIM and Bench2Drive
 - [structure.md](.claude/agent_docs/structure.md) — Repository layout
 
-## Tasks
+# Instructions for Solving Tasks
 
 Each task with be stored in `.claude/tasks` individually. Solve it when prompted to, use the markdown file as memory if needed. Each task should be solved in 3 steps
 
@@ -16,13 +21,15 @@ Each task with be stored in `.claude/tasks` individually. Solve it when prompted
 2. Plan: plan step for step what is needed
 3. Execute: execute the plan
 
-## Rules for Scientific Discussion
+A task can be either a scientific task (discussion, reading, design experiments) or coding task.
+
+# Rules for Scientific Discussion
 
 For experiment design:
 
-## Rules for Coding
+# Rules for Coding
 
-### General Rules
+## General Rules
 - Avoid over-engineering. Only make changes that are directly requested or clearly necessary.
 - Do not add features, refactor code, or make "improvements" beyond what was asked.
 - Do not create helpers, utilities, or abstractions for one-time operations.
@@ -31,11 +38,11 @@ For experiment design:
 - Prefer editing existing files over creating new ones.
 - Do not commit or push unless explicitly asked.
 
-### General python rules
+## General python rules
 
 - When use `zip`, always set `strict=True`.
 
-### Python scripting rules
+## Python scripting rules
 
 This applies for Python scripts / Jupyter notebook outside of the `alpasim_metric` package:
 - Simple, pipeline-style coding. Assume data is always complete and minimize exceptions handling.
