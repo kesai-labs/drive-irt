@@ -1,7 +1,6 @@
+# NAVSIMv2
 
-
-
-## NAVSIMv2 Metrics
+## Overview
 
 Evaluation runs in **two stages** (pseudo-simulation). The AV predicts a 4-second trajectory from sensor inputs + driving command (left/straight/right). Each stage scores that trajectory with EPDMS, then the two stage scores are multiplied for the final combined score.
 
@@ -38,33 +37,13 @@ Weighted average terms (`Mavg`):
 
 Each subscore appears twice in the CSV, suffixed `_stage_one` and `_stage_two`. The three summary rows at the bottom of the CSV are `extended_pdm_score_stage_one`, `extended_pdm_score_stage_two`, and `extended_pdm_score_combined` (product of the two stages).
 
-## Bench2Drive Metrics
+## Strengths
 
-Bench2Drive is a **closed-loop** benchmark in CARLA with 220 short routes (~150 m each), covering 44 interactive scenarios × 5 route variants (different towns/weathers). Routes are short by design to reduce variance from the exponential infraction penalty. Results are reported both overall and broken down by 5 driving skills: **Merging, Overtaking, Emergency Brake, Give Way, Traffic Sign**.
+1. Diverse set of driving models with scores range from 23 EPMDS to 50 EPMDS
 
-Four metrics are reported:
+## Weaknesses
 
-**Driving Score (DS)** — primary metric, follows CARLA Leaderboard v2:
-```
-DS = (1/n) Σ RouteCompletion_i × Π penalty_j
-```
-Infraction penalties (multiplicative, applied every occurrence):
+1. No precise driving information available: For this benchmark, we only have only information of infractions for each model at the end of the route.
+We do not know when the infractions happen and where.
 
-| Infraction                       | Penalty                         |
-| -------------------------------- | ------------------------------- |
-| Pedestrian collision             | 0.50                            |
-| Vehicle collision                | 0.60                            |
-| Other collision                  | 0.65                            |
-| Running red light                | 0.70                            |
-| Scenario timeout (>4 min)        | 0.70                            |
-| Too slow vs. surrounding traffic | 0.00                            |
-| No give way to emergency vehicle | 0.70                            |
-| Off-road                         | not counted in route completion |
-| Route deviation >30 m            | immediate shutdown              |
-| Agent blocked >180 s             | immediate shutdown              |
-| Route timeout                    | immediate shutdown              |
-
-**Success Rate (SR)** — fraction of routes completed without any infraction:
-```
-SR = n_success / n_total
-```
+This information might be obtained with some more effort.

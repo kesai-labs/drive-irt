@@ -1,6 +1,10 @@
-# Evaluate All NavHard Submissions
+# Overview
 
-## Status: DONE
+Coding task. Most scripting.
+
+# Description
+
+Evaluate All NavHard Submissions.
 
 Script: `scripts/conversion/navhard_to_common.py`
 Output: `data/alpasim_metric_navhard/{submission_id}.json` (61 files)
