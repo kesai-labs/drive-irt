@@ -9,6 +9,7 @@ Two relevant metrics are reported:
 **Driving Score (DS)** — primary metric, follows CARLA Leaderboard v2:
 
 $$DS = \frac{1}{n} \sum_i \text{RouteCompletion}_i \times \prod_j \text{penalty}_j$$
+
 Infraction penalties (multiplicative, applied every occurrence):
 
 | Infraction                       | Penalty                         |
