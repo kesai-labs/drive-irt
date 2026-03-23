@@ -1,34 +1,12 @@
 # AlpaSim Metric Development
 
-## What?
-Development of new metrics for the **AlpaSim leaderboard** using data two benchmarks for tuning and validation:
-- **NavHard**: NAVSIMv2 challenge dataset. Pseudo-closed-loop benchmark.
-- **Bench2Drive**: CARLA-based benchmark. Closed-loop benchmark.
+Reference documents in [.claude/agent_docs/](.claude/agent_docs/):
 
-## Why?
-
-We, a team of researcher, is developing a E2E driving competition, AlpaCom, using Alpasim Simulator. My task is to develop
-the metric to rank models.
-
-The environment is closed-loop in a 3DGS environment. There will be only only infraction type in AlpaComp: collision.
-
-In order to rank the models well, we aim to develop the Alpasim metric, which follow the ELO principle where:
-- Each model is evaluated against each route.
-- Score of each model on one route depends on how well other models score on that route.
-- Final leaderboard is an aggregation of that score.
-
-## Agent Docs
-
-Detailed reference documents in [.claude/agent_docs/](.claude/agent_docs/):
-
-| File                                                                    | Description                                                                                                                                                                                           |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [metrics.md](.claude/agent_docs/metrics.md)                             | NAVSIMv2 two-stage evaluation, EPDMS subscores, and Bench2Drive metrics. Read this when work with files produced directly from those benchmarks, assuming they are not in common format.              |
-| [structure.md](.claude/agent_docs/structure.md)                         | Full repository directory layout with annotations.                                                                                                                                                    |
-| [common_data_format.md](.claude/agent_docs/common_data_format.md)       | Unified per-team JSON schema used by both benchmarks. We will convert results files of NavHard and Bench2Drive into this format. Read this when developing the ELO algorithm for the Alpasim Metric. |
-| [navsim_pickle.md](.claude/agent_docs/navsim_pickle.md)                 | NavHard submission pickle structure. Read this when evaluating navhard submissions, obtaining the CSV and converting to common format.                                                                |
-| [navhard_csv_structure.md](.claude/agent_docs/navhard_csv_structure.md) | Column-by-column reference for the per-route EPDMS evaluation CSV produced by the NavSim evaluator. Read this when parsing or interpreting NavHard evaluation outputs.                                |
-| [data_pipeline.md](.claude/agent_docs/data_pipeline.md) | Explain where the data aka. the json files come from                            |
+- [mission.md](.claude/agent_docs/mission.md) — Mission overview. Read this to understand what we are doing, the design of Alpasim and what we need to take note of.
+- [navsim_bench2drive.md](.claude/agent_docs/navsim_bench2drive.md) — NAVSIMv2 and Bench2Drive metric definitions. Read this to understand the two benchmarks. Also here we will discuss their weaknesses and strength and how they can be used for our experiment design.
+- [methodology.md](.claude/agent_docs/methodology.md) - Read this if we discuss metric and experiments design.
+- [common_data_format.md](.claude/agent_docs/common_data_format.md) — JSON schema of driving data of NAVSIM and Bench2Drive
+- [structure.md](.claude/agent_docs/structure.md) — Repository layout
 
 ## Tasks
 
@@ -38,8 +16,13 @@ Each task with be stored in `.claude/tasks` individually. Solve it when prompted
 2. Plan: plan step for step what is needed
 3. Execute: execute the plan
 
-## Rules
+## Rules for Scientific Discussion
 
+For experiment design:
+
+## Rules for Coding
+
+### General Rules
 - Avoid over-engineering. Only make changes that are directly requested or clearly necessary.
 - Do not add features, refactor code, or make "improvements" beyond what was asked.
 - Do not create helpers, utilities, or abstractions for one-time operations.
@@ -48,12 +31,12 @@ Each task with be stored in `.claude/tasks` individually. Solve it when prompted
 - Prefer editing existing files over creating new ones.
 - Do not commit or push unless explicitly asked.
 
-## General Python rules
+### General python rules
 
 - When use `zip`, always set `strict=True`.
 
-## Python scripting rules
+### Python scripting rules
 
-This applies for Python scripts outside of the `alpasim_metric` package:
+This applies for Python scripts / Jupyter notebook outside of the `alpasim_metric` package:
 - Simple, pipeline-style coding. Assume data is always complete and minimize exceptions handling.
 - Assume running script from project root, so just access files accordingly, no complicated path handling.
