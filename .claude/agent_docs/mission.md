@@ -41,7 +41,6 @@ If teams know the route set, they can overfit to the easy routes (which contribu
 To develop  metric, we use two other benchmarks as proxy for tuning and validation:
 
 1. NavHard: NAVSIMv2 challenge dataset - Pseudo-closed-loop benchmark. See [documentation of NAVSIMv2](.claude/agent_docs/navsim.md).
-2. Bench2Drive: CARLA-based benchmark - Closed-loop benchmark. See [documentation of Bench2Drive](.claude/agent_docs/bench2drive.md).
 
 # Open questions
 
@@ -49,7 +48,6 @@ To develop  metric, we use two other benchmarks as proxy for tuning and validati
 2. How do we demonstrate the properties of the metric
 3. How many routes should the competition have?
 4. Are the two mentioned benchmarks enough? Do we need synthetic benchmarks?
-5. How to generate diverse set of models/driving styles with Bench2Drive with ground truth ranking?
-6. Which literature are there?
+5. Which literature are there?
    1. Response item theory.
    2. ?
