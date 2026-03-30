@@ -1,3 +1,0 @@
-[submodule "navsim"]
-	path = 3rd_party/navsim_workspace/navsim
-	url = git@github.com:ln2697/navsim_alpasim_metric.git
