@@ -38,9 +38,7 @@ If teams know the route set, they can overfit to the easy routes (which contribu
 
 # Methodology
 
-To develop  metric, we use two other benchmarks as proxy for tuning and validation:
-
-1. NavHard: NAVSIMv2 challenge dataset - Pseudo-closed-loop benchmark. See [documentation of NAVSIMv2](.claude/agent_docs/navsim.md).
+To develop  metric, we use another benchmark as proxy for tuning and validation: NAVSIMv2 challenge dataset - Pseudo-closed-loop benchmark. See [documentation of NAVSIMv2](.claude/agent_docs/navsim.md).
 
 # Open questions
 
