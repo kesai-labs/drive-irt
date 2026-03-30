@@ -425,22 +425,14 @@ def main(cfg: DictConfig) -> None:
             combined_row[f"{col}_stage_two"] = pcl_stage2_score[col]
     summary_rows.append(combined_row)
 
-    per_route_rows = []
-    for _, route_scores in per_route_score_df.iterrows():
-        row = pd.Series(index=pdm_score_df.columns, dtype=object)
-        row["token"] = f"route_{route_scores['token']}"
-        row["valid"] = pseudo_closed_loop_valid
-        row["score"] = route_scores["score"]
-        per_route_rows.append(row)
-
-    pdm_score_df = pd.concat(
-        [pdm_score_df, pd.DataFrame(per_route_rows), pd.DataFrame(summary_rows)],
-        ignore_index=True,
-    )
+    pdm_score_df = pd.concat([pdm_score_df, pd.DataFrame(summary_rows)], ignore_index=True)
 
     save_path = Path(cfg.output_dir)
     timestamp = datetime.now().strftime("%Y.%m.%d.%H.%M.%S")
     pdm_score_df.to_csv(save_path / f"{timestamp}.csv")
+
+    alpasim_df = per_route_score_df[["token", "score"]].rename(columns={"token": "route_id"})
+    alpasim_df.to_csv(save_path / f"{timestamp}_alpasim.csv", index=False)
 
     logger.info(
         f"""
