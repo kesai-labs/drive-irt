@@ -42,7 +42,7 @@
         {
           "name": "Local",
           "commands": [
-            "rpull && up"
+            "pull && up"
           ]
         }
       ]
