@@ -245,9 +245,13 @@ def calculate_individual_mapping_scores(
         avg_scores = (group1_scores + group2_scores) / 2
         all_group_scores.append(avg_scores)
 
-        route_record = avg_scores.to_dict()
-        route_record["token"] = orig_token
-        per_route_records.append(route_record)
+        route_record_1 = group1_scores.to_dict()
+        route_record_1["token"] = orig_token
+        per_route_records.append(route_record_1)
+
+        route_record_2 = group2_scores.to_dict()
+        route_record_2["token"] = prev_token
+        per_route_records.append(route_record_2)
 
     return (
         pd.DataFrame(all_group_scores).mean(),

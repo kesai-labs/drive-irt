@@ -8,3 +8,4 @@ outputs/
 *.out
 **/__pycache__/
 **/.ipynb_checkpoints/
+.understand-anything
