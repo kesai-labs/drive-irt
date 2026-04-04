@@ -42,7 +42,7 @@
         {
           "name": "Local",
           "commands": [
-            "pull && up"
+            "pull && up && update_utils"
           ]
         }
       ]
