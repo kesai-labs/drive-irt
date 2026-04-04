@@ -1,0 +1,105 @@
+"""2PL Item Response Theory ranking using py-irt.
+
+Fits a two-parameter logistic IRT model via variational inference.
+Subjects = submissions, items = scenes, responses = binarized scores.
+Submissions are ranked by estimated latent ability (theta).
+"""
+
+from pathlib import Path
+
+import numpy as np
+import numpy.typing as npt
+import pandas as pd
+from py_irt.config import IrtConfig
+from py_irt.dataset import Dataset
+from py_irt.training import IrtModelTrainer
+
+from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
+    RankingAlgorithm,
+    RankingResult,
+)
+
+
+class TwoPLIrt(RankingAlgorithm):
+    """Rank submissions using a 2PL IRT model.
+
+    Continuous scores are binarized before fitting: score >= threshold → 1.
+
+    Args:
+        threshold: Binarization cutoff for converting continuous scores to
+            pass/fail responses.
+        epochs: Number of variational inference iterations.
+        lr: Initial learning rate for Adam optimizer.
+        lr_decay: Exponential decay factor applied each epoch.
+        device: Torch device string ("cpu" or "cuda").
+    """
+
+    def __init__(
+        self,
+        threshold: float = 0.5,
+        epochs: int = 2000,
+        lr: float = 0.1,
+        lr_decay: float = 0.9999,
+        device: str = "cpu",
+    ) -> None:
+        self.threshold = threshold
+        self.epochs = epochs
+        self.lr = lr
+        self.lr_decay = lr_decay
+        self.device = device
+
+    def fit(
+        self,
+        response_matrix: npt.NDArray[np.float32],
+        submission_ids: list[str],
+        scene_tokens: list[str],
+    ) -> RankingResult:
+        """Fit 2PL IRT and rank by latent ability.
+
+        Args:
+            response_matrix: Shape (n_submissions, n_scenes), float32 scores.
+            submission_ids: Length-N list of submission directory names.
+            scene_tokens: Length-M list of scene token strings.
+
+        Returns:
+            Ranking result with submissions ordered by IRT ability (best first).
+            item_params contains "difficulty" and "discrimination" arrays
+            in scene_tokens order.
+        """
+        binary = (response_matrix >= self.threshold).astype(float)
+
+        wide_df = pd.DataFrame(binary, index=submission_ids, columns=scene_tokens)
+        dataset = Dataset.from_pandas(wide_df)
+
+        config = IrtConfig(
+            model_type="2pl",
+            epochs=self.epochs,
+            lr=self.lr,
+            lr_decay=self.lr_decay,
+            priors="vague",
+            log_every=500,
+        )
+
+        trainer = IrtModelTrainer(
+            data_path=Path("."),
+            config=config,
+            dataset=dataset,
+        )
+        trainer.train(device=self.device, epochs=self.epochs)
+        params = trainer.best_params
+
+        abilities = np.array(params["ability"])
+        order = np.argsort(-abilities)
+
+        # Build item params in original scene_tokens order
+        item_id_to_ix = {
+            params["item_ids"][i]: i for i in range(len(params["item_ids"]))
+        }
+        diff = np.array([params["diff"][item_id_to_ix[t]] for t in scene_tokens])
+        disc = np.array([params["disc"][item_id_to_ix[t]] for t in scene_tokens])
+
+        return RankingResult(
+            submission_ids=[submission_ids[i] for i in order],
+            scores=abilities[order],
+            item_params={"difficulty": diff, "discrimination": disc},
+        )

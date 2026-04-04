@@ -57,11 +57,15 @@ def load(evals_dir: Path = EVALS_DIR) -> tuple[np.ndarray, list[str], list[str]]
     """
     log.info("Scanning %s", evals_dir)
 
-    run_dirs = [d for d in sorted(evals_dir.iterdir()) if list(d.glob("*.csv"))]
+    run_dirs = [
+        d
+        for d in sorted(evals_dir.iterdir())
+        if [c for c in d.glob("*.csv") if "_alpasim" not in c.name]
+    ]
     log.info("Found %d valid evaluation directories", len(run_dirs))
 
     # Read first CSV to establish the canonical scene token order
-    first_csv = list(run_dirs[0].glob("*.csv"))[0]
+    first_csv = [c for c in run_dirs[0].glob("*.csv") if "_alpasim" not in c.name][0]
     log.info("Reading token index from %s", first_csv.name)
     scene_tokens: list[str] = _stage1_scores(first_csv).index.tolist()
     log.info("Stage-1 scenes: %d tokens", len(scene_tokens))
@@ -70,7 +74,7 @@ def load(evals_dir: Path = EVALS_DIR) -> tuple[np.ndarray, list[str], list[str]]
     rows: list[np.ndarray] = []
 
     for run_dir in run_dirs:
-        csv_path = list(run_dir.glob("*.csv"))[0]
+        csv_path = [c for c in run_dir.glob("*.csv") if "_alpasim" not in c.name][0]
         log.info("Reading %s", csv_path.name)
 
         series = _stage1_scores(csv_path)
