@@ -39,7 +39,7 @@ For experiment design:
 
 ## General python rules
 
-- When use `zip`, always set `strict=True`.
+- Do not add `strict=True` to `zip` calls.
 
 ## Python scripting rules
 
