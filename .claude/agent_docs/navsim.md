@@ -4,9 +4,11 @@
 
 Evaluation runs in **two stages** (pseudo-simulation). The AV predicts a 4-second trajectory from sensor inputs + driving command (left/straight/right). Each stage scores that trajectory with EPDMS, then the two stage scores are multiplied for the final combined score.
 
-**Stage 1 — real observations.** The predicted trajectory is executed via a kinematic bicycle model + LQR controller at 10 Hz on the original real-world scene. Background vehicles react to the ego using IDM (reactive traffic). Produces score $s_1$ and an endpoint $\hat{x}$.
+**Stage 1 — real observations.** The predicted trajectory (8 waypoints at 0.5s over 4s) is **re-simulated** through an LQR controller (decoupled lateral/longitudinal) → kinematic bicycle model (wheelbase=1.41m, max steer=±60°, accel delay τ=0.2s, steer delay τ=0.05s) at 10 Hz. The scored trajectory is the physically realized one, not the raw planner output. Only `TrackedObjectType.VEHICLE` agents react via IDM; all other objects (pedestrians, cyclists) replay ground-truth futures. Produces score $s_1$ and an endpoint $\hat{x}$.
 
-**Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint: laterally every 0.5 m up to $\pm 2$ m, longitudinally every 5 m (spanning min stopping to max reachable distance at $\pm 4~\text{m/s}^2$). Each Stage 2 score $s_{i,2}$ is weighted by Gaussian proximity to $\hat{x}$ with $\sigma^2 = 0.1$, giving aggregated score $s_2$. Scenes with fewer than 5 valid synthetic observations are discarded.
+**Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint: laterally every 0.5 m up to $\pm 2$ m, longitudinally every 5 m (spanning min stopping to max reachable distance at $\pm 4~\text{m/s}^2$). Each Stage 2 observation also uses IDM-reactive vehicles (same as Stage 1). Each Stage 2 score $s_{i,2}$ is weighted by Gaussian proximity to $\hat{x}$ with $\sigma^2 = 0.1$, giving aggregated score $s_2$. Scenes with fewer than 5 valid synthetic observations are discarded.
+
+**Two-frame structure:** Both stages require two temporally adjacent frames (0.5s apart) for the Extended Comfort (EC) metric, which checks consistency between consecutive planning outputs. Each scene is scored as the average of two groups (NOW + PREV window), each independently computing $s_1 \times s_2$.
 
 **Combined score:** $s_{\text{combined}} = s_1 \times s_2$
 
