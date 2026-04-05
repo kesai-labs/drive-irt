@@ -11,7 +11,6 @@ Reference documents in [.claude/agent_docs/](.claude/agent_docs/):
 ## Relevant for coding
 - [common_data_format.md](.claude/agent_docs/common_data_format.md) — JSON schema of driving data of NAVSIM
 - [structure.md](.claude/agent_docs/structure.md) — Repository layout
-- [data_ids.md](.claude/agent_docs/data_ids.md) — Submission/evaluation ID conventions and team lookup
 
 # Instructions for Solving Tasks
 

@@ -17,6 +17,7 @@ from beartype import beartype
 from py_irt.config import IrtConfig
 from py_irt.dataset import Dataset
 from py_irt.training import IrtModelTrainer
+from scipy.special import expit
 
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,
@@ -102,6 +103,12 @@ class TwoPLIrt(RankingAlgorithm):
         }
         diff = np.array([params["diff"][item_id_to_ix[t]] for t in scene_tokens])
         disc = np.array([params["disc"][item_id_to_ix[t]] for t in scene_tokens])
+
+        # Compute 2PL negative log-likelihood from fitted params
+        # P(correct) = sigmoid(disc * (ability - diff))
+        prob = expit(disc[None, :] * (abilities[:, None] - diff[None, :]))
+        log_lik = np.where(binary, np.log(prob + 1e-12), np.log(1 - prob + 1e-12))
+        self.best_loss = -float(log_lik.sum())
 
         return RankingResult(
             submission_ids=[submission_ids[i] for i in order],

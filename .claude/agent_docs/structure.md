@@ -19,7 +19,7 @@ alpasim-metric/
 │
 ├── 3rd_party/
 │   └── navsim_workspace/
-│       ├── navsim/                   # NavSim fork (git submodule) — evaluation framework
+│       ├── navsim/                   # NavSim evaluation framework
 │       │   ├── scripts/evaluation/   # run_metric_caching.sh and other eval scripts
 │       │   └── download/             # Data download scripts (maps, splits, etc.)
 │       ├── dataset/                  # Runtime data (gitignored)

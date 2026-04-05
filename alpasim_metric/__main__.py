@@ -44,6 +44,9 @@ def main(cfg: DictConfig) -> None:
     item_df.insert(0, "scene_token", metric.scene_tokens)
     item_df.to_csv(output_dir / "item_params.csv", index=False)
 
+    if hasattr(ranking_algorithm, "best_loss"):
+        (output_dir / "loss.txt").write_text(f"{ranking_algorithm.best_loss:.6f}\n")
+
 
 if __name__ == "__main__":
     main()
