@@ -21,7 +21,7 @@ previous_frame   now_frame        |               |
 
 **Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint: laterally every 0.5 m up to $\pm 2$ m, longitudinally every 5 m (spanning min stopping to max reachable distance at $\pm 4~\text{m/s}^2$). Each Stage 2 observation also uses IDM-reactive vehicles (same as Stage 1). Each Stage 2 score $s_{i,2}$ is weighted by Gaussian proximity to $\hat{x}$ with $\sigma^2 = 0.1$, giving aggregated score $s_2$. Scenes with fewer than 5 valid synthetic observations are discarded.
 
-Stage 2 synthetic observations also come in temporal pairs to score the extended comfort metric. TODO: is this true?
+Stage 2 synthetic observations also come in temporal pairs (now_token, prev_token) to score the extended comfort metric. Each pair is evaluated independently via `_compute_two_frame_comfort` in `SceneAggregator`, and both tokens in the pair receive the same two-frame comfort score (with independent Gaussian weights).
 
 **Combined score:** $s_{\text{combined}} = s_1 \times s_2$
 
