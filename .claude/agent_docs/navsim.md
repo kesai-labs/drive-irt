@@ -17,11 +17,6 @@ previous_frame   now_frame        |               |
                  |---- 4s traj --|===============|
                                   ↑
                           ~3.5s overlap region
-                          EC checks RMS diff of:
-                            acceleration (thr: 0.7 m/s²)
-                            jerk (thr: 0.5 m/s³)
-                            yaw_rate (thr: 0.1 rad/s)
-                            yaw_accel (thr: 0.1 rad/s²)
 ```
 
 **Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint: laterally every 0.5 m up to $\pm 2$ m, longitudinally every 5 m (spanning min stopping to max reachable distance at $\pm 4~\text{m/s}^2$). Each Stage 2 observation also uses IDM-reactive vehicles (same as Stage 1). Each Stage 2 score $s_{i,2}$ is weighted by Gaussian proximity to $\hat{x}$ with $\sigma^2 = 0.1$, giving aggregated score $s_2$. Scenes with fewer than 5 valid synthetic observations are discarded.
@@ -53,8 +48,6 @@ Scene score = (group1 + group2) / 2
 ```
 
 Each group independently does $s_1 \times s_2$. The Gaussian weights are computed independently per group using that group's Stage 1 endpoint.
-
-**Counts:** 5,462 rows = 2,731 pairs × 2 temporal windows. 450 unique Stage 1 scenes. ~12 synthetic viewpoints per Stage 1 scene (min=5, max=20). 450 × ~6 viewpoints × 2 windows ≈ 5,462.
 
 ---
 
