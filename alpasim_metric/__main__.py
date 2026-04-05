@@ -26,6 +26,7 @@ def main(cfg: DictConfig) -> None:
     metric = AlpasimMetric(
         ranking_algorithm=ranking_algorithm,
         evals_dir=evals_dir,
+        frame_role=cfg.frame_role,
     )
     result = metric.rank()
 

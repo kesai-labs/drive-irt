@@ -3,6 +3,7 @@ defaults:
   - _self_
 
 evals_dir: outputs/navhard_evaluations
+frame_role: both  # "both", "current", or "previous"
 
 hydra:
   run:

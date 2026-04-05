@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Literal
 
 import jaxtyping as jt
 import numpy as np
@@ -29,9 +30,22 @@ setup_logging()
 log = logging.getLogger(__name__)
 
 
-def _alpasim_scores(csv_path: Path) -> pd.Series:
-    """Return a Series (index=route_id, values=score) from an alpasim CSV."""
-    df = pd.read_csv(csv_path, usecols=["route_id", "score"])  # pyright: ignore[reportCallIssue,reportArgumentType]
+FrameRole = Literal["both", "current", "previous"]
+
+
+def _alpasim_scores(csv_path: Path, frame_role: FrameRole = "both") -> pd.Series:
+    """Return a Series (index=route_id, values=score) from an alpasim CSV.
+
+    Args:
+        csv_path: Path to the alpasim CSV file.
+        frame_role: Which frame roles to include. ``"both"`` keeps all rows,
+            ``"current"`` or ``"previous"`` filters by the ``frame_role`` column.
+    Returns:
+        Series with index=route_id and values=score.
+    """
+    df = pd.read_csv(csv_path, usecols=["route_id", "score", "frame_role"])  # pyright: ignore[reportCallIssue,reportArgumentType]
+    if frame_role != "both":
+        df = df[df["frame_role"] == frame_role]
     return df.set_index("route_id")["score"]
 
 
@@ -46,6 +60,8 @@ class AlpasimMetric:
             response matrix.
         evals_dir: Root directory containing one sub-directory per
             evaluation run.
+        frame_role: Which frame roles to include when loading scores. See
+            ``_alpasim_scores()``.
     """
 
     @beartype
@@ -53,9 +69,11 @@ class AlpasimMetric:
         self,
         ranking_algorithm: RankingAlgorithm,
         evals_dir: Path = Path("outputs/navhard_evaluations"),
+        frame_role: FrameRole = "both",
     ) -> None:
         self.ranking_algorithm = ranking_algorithm
         self.evals_dir = evals_dir
+        self.frame_role = frame_role
 
         self.response_matrix: jt.Float[npt.NDArray, "S N"] | None = None
         self.submission_ids: list[str] | None = None
@@ -71,7 +89,7 @@ class AlpasimMetric:
         for d in sorted(self.evals_dir.iterdir()):
             csvs = list(d.glob("*_alpasim.csv"))
             if csvs:
-                scores[d.name] = _alpasim_scores(csvs[0])
+                scores[d.name] = _alpasim_scores(csvs[0], self.frame_role)
 
         df = pd.DataFrame(scores).T  # (submissions × scenes)
         self.submission_ids = df.index.tolist()
