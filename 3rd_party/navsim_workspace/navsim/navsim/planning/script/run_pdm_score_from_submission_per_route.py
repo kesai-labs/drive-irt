@@ -200,20 +200,18 @@ def calculate_weighted_average_score(df: pd.DataFrame) -> pd.Series:
 
 def calculate_individual_mapping_scores(
     pdm_score_df: pd.DataFrame, all_mappings: Dict[Tuple[str, str], List[Tuple[str, str]]]
-) -> Tuple[pd.Series, pd.Series, pd.Series, pd.DataFrame]:
+) -> pd.Series:
     """
     Args:
         pdm_score_df: DataFrame containing scores for all tokens
         all_mappings: Two-stage mapping dictionary
     Returns:
-        Tuple of (combined_mean, stage1_mean, stage2_mean, per_route_df) where
-        per_route_df contains one row per route with the aggregated score from both stages
-        and a "token" column identifying the route by its orig_token.
+        Average score calculated using group multiplication
     """
     all_group_scores = []
     stage1_group_scores = []
     stage2_group_scores = []
-    per_route_records = []
+    per_scene_scores: list[dict[str, str | float]] = []
 
     for (orig_token, prev_token), second_stage_pairs in all_mappings.items():
 
@@ -245,25 +243,13 @@ def calculate_individual_mapping_scores(
         avg_scores = (group1_scores + group2_scores) / 2
         all_group_scores.append(avg_scores)
 
-        scene_id = f"{orig_token}__{prev_token}"
-
-        route_record_1 = group1_scores.to_dict()
-        route_record_1["token"] = orig_token
-        route_record_1["scene_id"] = scene_id
-        route_record_1["frame_role"] = "current"
-        per_route_records.append(route_record_1)
-
-        route_record_2 = group2_scores.to_dict()
-        route_record_2["token"] = prev_token
-        route_record_2["scene_id"] = scene_id
-        route_record_2["frame_role"] = "previous"
-        per_route_records.append(route_record_2)
+        per_scene_scores.append({"scene_id": orig_token, "score": avg_scores["score"]})
 
     return (
         pd.DataFrame(all_group_scores).mean(),
         pd.DataFrame(stage1_group_scores).mean(),
         pd.DataFrame(stage2_group_scores).mean(),
-        pd.DataFrame(per_route_records),
+        pd.DataFrame(per_scene_scores),
     )
 
 
@@ -380,7 +366,7 @@ def main(cfg: DictConfig) -> None:
         )
     ]
 
-    pcl_group_score, pcl_stage1_score, pcl_stage2_score, per_route_score_df = calculate_individual_mapping_scores(
+    pcl_group_score, pcl_stage1_score, pcl_stage2_score, per_scene_scores_df = calculate_individual_mapping_scores(
         pdm_score_df[score_cols + ["token", "weight"]], all_mappings
     )
 
@@ -440,11 +426,7 @@ def main(cfg: DictConfig) -> None:
     save_path = Path(cfg.output_dir)
     timestamp = datetime.now().strftime("%Y.%m.%d.%H.%M.%S")
     pdm_score_df.to_csv(save_path / f"{timestamp}.csv")
-
-    alpasim_df = per_route_score_df[["token", "score", "scene_id", "frame_role"]].rename(
-        columns={"token": "route_id"}
-    )
-    alpasim_df.to_csv(save_path / f"{timestamp}_alpasim.csv", index=False)
+    per_scene_scores_df.to_csv(save_path / f"{timestamp}_per_scene.csv", index=False)
 
     logger.info(
         f"""
