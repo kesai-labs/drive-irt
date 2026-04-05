@@ -36,8 +36,12 @@ class AvgEpdms(RankingAlgorithm):
         mean_scores = response_matrix.mean(axis=1)
         order = np.argsort(-mean_scores)
 
+        # Average EPDMS per scene across all submissions (higher = easier).
+        scene_means = response_matrix.mean(axis=0)
+        difficulty = 1.0 - scene_means
+
         return RankingResult(
             submission_ids=[submission_ids[i] for i in order],
             scores=mean_scores[order],
-            item_params={},
+            item_params={"difficulty": difficulty.astype(np.float32)},
         )
