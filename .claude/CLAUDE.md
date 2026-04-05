@@ -6,11 +6,10 @@ Reference documents in [.claude/agent_docs/](.claude/agent_docs/):
 
 ## Relevant documentations for scientific design
 - [navsim.md](.claude/agent_docs/navsim.md) — NAVSIMv2 discussion. Read this to understand the benchmark and its data. Also here we will discuss its weaknesses and strengths and how the data of this benchmark can be used for our experiment design. More relevant for scientific design.
-- [bench2drive.md](.claude/agent_docs/bench2drive.md) — Bench2Drive discussion. Read this to understand the benchmark and its data. Also here we will discuss its weaknesses and strengths and how the data of this benchmark can be used for our experiment design. More relevant for scientific design.
 - [methodology.md](.claude/agent_docs/methodology.md) - Read this if we discuss metric and experiments design.
 
 ## Relevant for coding
-- [common_data_format.md](.claude/agent_docs/common_data_format.md) — JSON schema of driving data of NAVSIM and Bench2Drive
+- [common_data_format.md](.claude/agent_docs/common_data_format.md) — JSON schema of driving data of NAVSIM
 - [structure.md](.claude/agent_docs/structure.md) — Repository layout
 
 # Instructions for Solving Tasks
@@ -40,10 +39,26 @@ For experiment design:
 
 ## General python rules
 
-- When use `zip`, always set `strict=True`.
+- Do not add `strict=True` to `zip` calls.
+- Always use f-strings for string formatting. Never use `%s`/`%d` printf-style or `str.format()` — including in `log.*()` calls.
 
 ## Python scripting rules
 
 This applies for Python scripts / Jupyter notebook outside of the `alpasim_metric` package:
 - Simple, pipeline-style coding. Assume data is always complete and minimize exceptions handling.
 - Assume running script from project root, so just access files accordingly, no complicated path handling.
+
+## Typing
+
+- Annotate every parameter and return type, including `-> None`
+- Modern union syntax: `str | None`, `list | None`
+- Never use bare `list`, `dict`, `tuple` — always parameterise: `list[int]`, `dict[str, float]`, `tuple[float, carla.VehicleControl, list[str] | None]`. Try to maximize precision.
+- Domain types: `carla.Actor`, `carla.Transform`, `np.ndarray`, `numbers.Real`
+- `jaxtyping` and `numpy.typing` aka. `npt` for shaped arrays: `jt.Float[npt.NDArray, "N 3"]`, `jt.UInt8[npt.NDArray, "H W"]`
+- `@beartype` on public/important private methods, matching existing usage in the file
+
+## Docstrings
+
+Google style, no types in docstrings (types go in the signature). Keep descriptions concise. The `Returns` section should describe the return value(s) without types.
+
+Add docstrings or type annotations to code you changed and leave other code parts untouched.

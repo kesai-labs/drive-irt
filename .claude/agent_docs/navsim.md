@@ -2,52 +2,195 @@
 
 ## Overview
 
-Evaluation runs in **two stages** (pseudo-simulation). The AV predicts a 4-second trajectory from sensor inputs + driving command (left/straight/right). Each stage scores that trajectory with EPDMS, then the two stage scores are multiplied for the final combined score.
+Evaluation runs in **two stages**. The AV predicts a 4-second trajectory from sensor inputs + driving command (left/straight/right). Each stage scores that trajectory with EPDMS, then the two stage scores are multiplied for the final combined score.
 
-**Stage 1 — real observations.** The predicted trajectory is executed via a kinematic bicycle model + LQR controller at 10 Hz on the original real-world scene. Background vehicles react to the ego using IDM (reactive traffic). Produces score $s_1$ and an endpoint $\hat{x}$.
+**Stage 1 — real observations.** The predicted trajectory (8 waypoints at 0.5s over 4s) is **re-simulated** through an LQR controller (decoupled lateral/longitudinal) → kinematic bicycle model (wheelbase=1.41m, max steer=±60°, accel delay τ=0.2s, steer delay τ=0.05s) at 10 Hz. The scored trajectory is the physically realized one, not the raw planner output. Only `TrackedObjectType.VEHICLE` agents react via IDM; all other objects (pedestrians, cyclists) replay ground-truth futures. Produces score $s_1$ and an endpoint $\hat{x}$.
 
-**Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint: laterally every 0.5 m up to $\pm 2$ m, longitudinally every 5 m (spanning min stopping to max reachable distance at $\pm 4~\text{m/s}^2$). Each Stage 2 score $s_{i,2}$ is weighted by Gaussian proximity to $\hat{x}$ with $\sigma^2 = 0.1$, giving aggregated score $s_2$. Scenes with fewer than 5 valid synthetic observations are discarded.
+Each Stage 1 scene requires **two temporally adjacent real-world frames** (0.5 s apart) to enable the Extended Comfort (EC) metric, which checks whether consecutive planning outputs are temporally consistent — two overlapping 4 s trajectories are needed
+
+```
+t=-0.5s         t=0s           t=3.5s         t=4.0s
+|                |                |               |
+previous_frame   now_frame        |               |
+(real, S1)       (real, S1)       |               |
+|---- 4s traj ---|===============|               |
+                 |---- 4s traj --|===============|
+                                  ↑
+                          ~3.5s overlap region
+```
+
+**Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint: laterally every 0.5 m up to $\pm 2$ m, longitudinally every 5 m (spanning min stopping to max reachable distance at $\pm 4~\text{m/s}^2$). Each Stage 2 observation also uses IDM-reactive vehicles (same as Stage 1). Each Stage 2 score $s_{i,2}$ is weighted by Gaussian proximity to $\hat{x}$ with $\sigma^2 = 0.1$, giving aggregated score $s_2$. Scenes with fewer than 5 valid synthetic observations are discarded.
+
+Stage 2 synthetic observations also come in temporal pairs (now_token, prev_token) to score the extended comfort metric. Each pair is evaluated independently via `_compute_two_frame_comfort` in `SceneAggregator`, and both tokens in the pair receive the same two-frame comfort score (with independent Gaussian weights).
 
 **Combined score:** $s_{\text{combined}} = s_1 \times s_2$
 
-The navhard leaderboard uses 450 Stage 1 and 5 462 Stage 2 observations.
+The navhard leaderboard uses 450 Stage 1 and 5,462 Stage 2 observations.
 
 ---
 
-The metric is **EPDMS** (Extended Predictive Driver Model Score):
+## Two-Frame Structure
 
-$$\text{EPDMS} = M_{\text{pen}} \times M_{\text{avg}}$$
+The mapping between Stage 1 and Stage 2 tokens is keyed by a **(now_frame, previous_frame)** pair of original Stage 1 tokens and maps to a list of Stage 2 synthetic-token pairs:
 
-Penalty terms ($M_{\text{pen}}$) — multiplicative, a zero in any kills the score:
+```python
+# mapping key = (now_frame, previous_frame)  ← both Stage 1 ORIGINAL tokens
+# mapping value = [(s2_now_1, s2_prev_1),    ← pairs of Stage 2 SYNTHETIC tokens
+#                  (s2_now_2, s2_prev_2), ...]
+```
 
-| CSV column                     | Short name | Range       | Description                             |
-| ------------------------------ | ---------- | ----------- | --------------------------------------- |
-| `no_at_fault_collisions`       | NC         | {0, 0.5, 1} | No at-fault collision with other agents |
-| `drivable_area_compliance`     | DAC        | {0, 1}      | Ego stays within drivable area          |
-| `driving_direction_compliance` | DDC        | {0, 0.5, 1} | Ego drives in the correct direction     |
-| `traffic_light_compliance`     | TLC        | {0, 1}      | Ego respects traffic lights             |
+Scoring in `calculate_individual_mapping_scores` produces **two groups per scene**:
 
-Weighted average terms ($M_{\text{avg}}$):
+```
+Group 1 (now_frame):   score = s1(now)  × weighted_avg(s2_now_tokens)
+Group 2 (prev_frame):  score = s1(prev) × weighted_avg(s2_prev_tokens)
+Scene score = (group1 + group2) / 2
+```
 
-| CSV column                       | Short name | Weight | Range  | Description                             |
-| -------------------------------- | ---------- | ------ | ------ | --------------------------------------- |
-| `ego_progress`                   | EP         | 5      | [0, 1] | Progress toward goal relative to expert |
-| `time_to_collision_within_bound` | TTC        | 5      | {0, 1} | Time-to-collision stays above threshold |
-| `lane_keeping`                   | LK         | 2      | {0, 1} | Ego stays within lane boundaries        |
-| `history_comfort`                | HC         | 2      | {0, 1} | Smooth acceleration/jerk over history   |
-| `two_frame_extended_comfort`     | EC         | 2      | {0, 1} | Comfort over extended two-frame window  |
+Each group independently does $s_1 \times s_2$. The Gaussian weights are computed independently per group using that group's Stage 1 endpoint.
 
-Each subscore appears twice in the CSV, suffixed `_stage_one` and `_stage_two`. The three summary rows at the bottom of the CSV are `extended_pdm_score_stage_one`, `extended_pdm_score_stage_two`, and `extended_pdm_score_combined` (product of the two stages).
+---
 
-## Strengths
+## Token & ID Hierarchy
 
-1. Diverse set of driving models with scores range from 23 EPMDS to 50 EPMDS.
+There are **three levels of identity** in the data:
 
-## Weaknesses
+| Name                  | What it identifies                                       | Example                                  |
+| --------------------- | -------------------------------------------------------- | ---------------------------------------- |
+| `log_name`            | A continuous driving recording                           | `2021.05.25.14.16.10_veh-35_01100_01664` |
+| `scene_token`         | An OpenScene scene (~40 frames / 20s chunk within a log) | `b971052f62165a1d`                       |
+| `token` (frame token) | A single frame within a scene                            | `7ebe8c0f3186567a`                       |
 
-1. No precise driving information available: For this benchmark, we only have only information of infractions for each model at the end of the route.
-We do not know when the infractions happen and where.
+**NAVSIM scenes ≠ OpenScene scenes.** A NAVSIM evaluation scene is a **sliding window** of consecutive frames extracted from an OpenScene scene:
 
-This information might be obtained with some more effort.
+```
+OpenScene scene (40 frames at 2Hz = 20s) |  f0  f1  f2  f3  f4  f5  ...  f39  |
 
-2. While the scores are diverse, we can not be sure that the driving styles are diverse.
+NAVSIM scene 1: [f0 f1 f2 f3  .. f13]   initial_token = f3.token (frame at index 3)
+NAVSIM scene 2: [f14 f15 f16 f17 .. f27]   initial_token = f17.token
+NAVSIM scene 3: [f28 f29 f30 f31 .. f39]   DROPPED (too short, < 14 frames)
+```
+
+The **`initial_token`** is the **identity of a NAVSIM scene**. This is the token used in submission pickles (`{initial_token: Trajectory}`) and in metric cache paths.
+
+For **navhard_two_stage**, `openscene_meta_datas/` contains 5-frame scene snippets. The dataloader creates **two overlapping 4-frame windows** per 5-frame snippet: `[0:4]` and `[1:5]`. This gives the temporal pair needed for EC.
+
+---
+
+## Submission & Team ID Conventions
+
+Both `data/navhard/submissions/` (`.pkl`) and `outputs/navhard_evaluations/` (directories) use:
+
+```
+{team_id}-{submission_id}.pkl   (submissions)
+{team_id}-{submission_id}/      (evaluation outputs)
+```
+
+where `submission_id = {commit_sha}__{eval_run_uuid}`:
+
+```
+1ec8c5e5-7c41-400a-a6e1-76057f2af49e-00c73e8f8872e3164363ce45804118ea3f1a3674__8b4a9797-12e3-4712-8a4a-ffce2c05a9fe
+|______________________________________| |________________________________________|  |____________________________________|
+             team_id (UUID)                 commit_sha (HF model repo git SHA)          eval_run_uuid (HF platform UUID)
+```
+
+| Segment         | Format      | Source                                                                      |
+| --------------- | ----------- | --------------------------------------------------------------------------- |
+| `team_id`       | UUID v4     | HuggingFace competition platform, assigned at team registration             |
+| `commit_sha`    | 40-char hex | Git commit SHA of the HF model repo submitted                               |
+| `eval_run_uuid` | UUID v4     | Unique evaluation run ID assigned by HF each time a submission is evaluated |
+
+Separator between `team_id` and `commit_sha` is `-`. Between `commit_sha` and `eval_run_uuid` is `__` (double underscore). Same `commit_sha` can appear with different `eval_run_uuid`s (re-submissions).
+
+### Team lookup chain
+
+1. **Extract `team_id`** — the UUID prefix before the first 40-char hex segment.
+2. **`teams.json`** — maps `team_id` → team name, member list, leader.
+3. **`user_team.json`** — maps HF `user_id` → `team_id` (reverse lookup).
+4. **`submission_info/{team_id}.json`** — all submissions for that team: `submission_id`, `submission_repo`, `datetime`, `status`, `public_score`, `private_score`, `submitted_by`.
+
+---
+
+## Local Data Structure
+
+### `dataset/`
+
+```
+dataset/
+├── maps/                          # nuPlan HD maps (4 cities)
+│   └── {city}/map.gpkg            # vector HD map
+├── navsim_logs/test/              # OpenScene log pickles (real-world frames)
+│   └── {log_name}.pkl             # flat list of frame dicts (linked list via sample_prev/next)
+│                                  # keys: token, timestamp, log_name, map_location,
+│                                  #   roadblock_ids, can_bus, ego2global, cams, anns,
+│                                  #   traffic_lights, driving_command, lidar_path
+├── sensor_blobs/test/             # Raw sensor files
+│   └── {log_name}/CAM_{F0,L0,L1,L2,R0,R1,R2,B0}/ + MergedPointCloud/
+└── navhard_two_stage/
+    ├── synthetic_scenes_attributes.csv   # 5,462 rows — master index (see above)
+    ├── openscene_meta_datas/             # 2,731 pkl (one per original scene token)
+    ├── synthetic_scene_pickles/          # 5,462 pkl (one per synthetic scene token)
+    └── sensor_blobs/                     # 3DGS-rendered views (same structure as above)
+```
+
+### `metric_cache_navhard_two_stage/`
+
+Pre-computed scoring data. Each scene token has a `metric_cache.pkl` (LZMA-compressed) containing: expert trajectory, human trajectory, ego state, PDM observation, route centerline, drivable area map, past/current/future tracked objects, map parameters.
+
+```
+metric_cache_navhard_two_stage/
+├── metadata/metric_cache_navhard_two_stage_metadata_node_0.csv
+└── {log_name}/unknown/{scene_token}/metric_cache.pkl
+```
+
+### `data/navhard/` (submissions & teams)
+
+```
+data/navhard/
+├── teams.json                  # team_id → {name, members, leader}
+├── user_team.json              # hf_user_id → team_id
+├── submission_info/
+│   └── {team_id}.json          # all submissions for a team
+├── submissions/
+│   └── {team_id}-{commit_sha}__{eval_run_uuid}.pkl
+└── submission_error/
+    └── {team_id}-{commit_sha}__{eval_run_uuid}.json
+
+outputs/navhard_evaluations/
+└── {team_id}-{commit_sha}__{eval_run_uuid}/
+    ├── {timestamp}.csv             # NAVSIM original per-scene scores (5,915 rows, see below)
+    ├── {timestamp}_alpasim.csv     # AlpaSim re-evaluation scores (450 rows, see below)
+    ├── code/                       # snapshot of evaluation code
+    ├── run_pdm_score_from_submission_per_route.log
+    └── log.txt, local_eval.out, local_eval.err
+```
+
+The `{timestamp}` is the evaluation run time, e.g. `2026.04.04.14.04.40`.
+
+### `{timestamp}.csv` — NAVSIM original scores
+
+5,915 rows: 5,912 per-token scores + 3 summary rows. Each row is a single **token** (Stage 1 or Stage 2), not a scene.
+
+| Column               | Description                                                              |
+| -------------------- | ------------------------------------------------------------------------ |
+| (index)              | Row number                                                               |
+| `token`              | Frame token (Stage 1 `initial_token` or Stage 2 `synthetic_scene_token`) |
+| `valid`              | Whether the scene was scored                                             |
+| `{metric}_stage_one` | Stage 1 subscore (only populated for S1 tokens)                          |
+| `{metric}_stage_two` | Stage 2 subscore (only populated for S2 tokens)                          |
+| `score`              | Combined EPDMS for this token                                            |
+
+Last 3 rows are aggregated summaries with `token` = `extended_pdm_score_stage_one`, `extended_pdm_score_stage_two`, `extended_pdm_score_combined`. The `_combined` row's `score` column is the final leaderboard number.
+
+### `{timestamp}_alpasim.csv` — AlpaSim re-evaluation scores
+
+450 rows (one per Stage 1 scene pair). Each row is one frame from the two-frame structure, with the scene-level grouping visible.
+
+| Column       | Description                                                                  |
+| ------------ | ---------------------------------------------------------------------------- |
+| `route_id`   | Frame token of this frame (= `initial_token`)                                |
+| `score`      | AlpaSim score for this frame ($s_1 \times s_2$)                              |
+| `scene_id`   | The two-frame pair this belongs to, formatted as `{now_token}__{prev_token}` |
+| `frame_role` | `"current"` (NOW window) or `"previous"` (PREV window)                       |
+
+Every `scene_id` appears exactly twice — once with `frame_role=current` and once with `frame_role=previous`. The final scene score is the average of the two.

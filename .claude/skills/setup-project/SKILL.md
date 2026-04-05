@@ -32,25 +32,25 @@ pip install -e 3rd_party/navsim_workspace/navsim/
 > Check the [nuPlan LICENSE](https://motional-nuplan.s3-ap-northeast-1.amazonaws.com/LICENSE) before downloading.
 
 ```bash
-mkdir -p $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/
-cd $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/
-bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_maps.sh
-bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_test_parallel.sh
-bash $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/navsim/download/download_navhard_two_stage.sh
+mkdir -p 3rd_party/navsim_workspace/dataset/
+cd 3rd_party/navsim_workspace/dataset/
+bash 3rd_party/navsim_workspace/navsim/download/download_maps.sh
+bash 3rd_party/navsim_workspace/navsim/download/download_test_parallel.sh
+bash 3rd_party/navsim_workspace/navsim/download/download_navhard_two_stage.sh
 ```
 
 and restructure
 
 ```bash
-mkdir -p $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/navsim_logs/
+mkdir -p 3rd_party/navsim_workspace/dataset/navsim_logs/
 
-mv $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/test_navsim_logs/test \
-   $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/navsim_logs/test
+mv 3rd_party/navsim_workspace/dataset/test_navsim_logs/test \
+   3rd_party/navsim_workspace/dataset/navsim_logs/test
 
-mkdir -p $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/sensor_blobs/
+mkdir -p 3rd_party/navsim_workspace/dataset/sensor_blobs/
 
-mv $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
-   $ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navsim_workspace/dataset/sensor_blobs/test
+mv 3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
+   3rd_party/navsim_workspace/dataset/sensor_blobs/test
 ```
 
 ### 4. Cache EPDMS metrics

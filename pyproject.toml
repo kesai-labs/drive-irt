@@ -3,20 +3,7 @@ name = "alpasim_metric"
 version = "0.0.1"
 description = "Alpasim Metric"
 requires-python = ">=3.10"
-dependencies = [
-    "numpy",
-    "pandas",
-    "matplotlib",
-    "scipy",
-    "scikit-learn",
-    "tqdm",
-]
-
-[project.optional-dependencies]
-dev = [
-    "jupyter",
-    "ipykernel",
-]
+dependencies = []
 
 [build-system]
 requires = ["setuptools>=61.0"]
@@ -44,36 +31,7 @@ exclude = [
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
-ignore = ["E722", "F722", "E501"]
+ignore = ["E722", "F722", "E501", "B905"]
 
 [tool.ruff.format]
 quote-style = "double"
-
-[tool.basedpyright]
-# Include directories to type check
-include = ["alpasim_metric", "tests"]
-
-# Exclude directories from type checking
-exclude = [
-    "3rd_party",
-    "scripts",
-    "data",
-    "outputs",
-    "notebooks",
-    "docs"
-]
-
-# Path to custom type stubs
-stubPath = "3rd_party/typings"
-
-# Type checking mode: "off", "basic", "standard", or "strict"
-typeCheckingMode = "basic"
-
-# Python environment settings
-pythonPlatform = "Linux"
-pythonVersion = "3.10"
-
-# Reduce noise from libraries with incomplete type stubs (cv2, etc.)
-# while still catching real errors in your own code
-reportAttributeAccessIssue = "warning"
-reportMissingImports = "warning"

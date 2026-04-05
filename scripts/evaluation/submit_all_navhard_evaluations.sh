@@ -6,7 +6,7 @@ set -euo pipefail
 SUBMISSIONS="$ALPASIM_METRIC_PROJECT_ROOT/data/navhard/submissions"
 OUTPUT_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/outputs/navhard_evaluations"
 
-MAX_JOBS=8
+MAX_JOBS=16
 
 run_eval() {
     local pkl="$1"
@@ -20,7 +20,7 @@ run_eval() {
     fi
 
     mkdir -p "$out_dir"
-    if python "$NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_pdm_score_from_submission.py" \
+    if python "$NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_pdm_score_from_submission_per_route.py" \
         train_test_split=navhard_two_stage \
         submission_file_path="$pkl" \
         metric_cache_path="$NAVSIM_EXP_ROOT/metric_cache_navhard_two_stage" \

@@ -42,7 +42,7 @@
         {
           "name": "Local",
           "commands": [
-            "bash scripts/hotkeys/02_pull_all.sh"
+            "pull && up && update_utils"
           ]
         }
       ]
