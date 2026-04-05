@@ -5,8 +5,11 @@ Subjects = submissions, items = scenes, responses = binarized scores.
 Submissions are ranked by estimated latent ability (theta).
 """
 
+from __future__ import annotations
+
 from pathlib import Path
 
+import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
@@ -50,7 +53,7 @@ class TwoPLIrt(RankingAlgorithm):
 
     def fit(
         self,
-        response_matrix: npt.NDArray[np.float32],
+        response_matrix: jt.Float[npt.NDArray, "S N"],
         submission_ids: list[str],
         scene_tokens: list[str],
     ) -> RankingResult:

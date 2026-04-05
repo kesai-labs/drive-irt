@@ -1,5 +1,8 @@
 """Baseline ranking: average EPDMS score across all scenes."""
 
+from __future__ import annotations
+
+import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 
@@ -14,7 +17,7 @@ class AvgEpdms(RankingAlgorithm):
 
     def fit(
         self,
-        response_matrix: npt.NDArray[np.float32],
+        response_matrix: jt.Float[npt.NDArray, "S N"],
         submission_ids: list[str],
         scene_tokens: list[str],
     ) -> RankingResult:

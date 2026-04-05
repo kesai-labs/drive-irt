@@ -1,9 +1,11 @@
 """Abstract base class for ranking algorithms."""
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-import numpy as np
+import jaxtyping as jt
 import numpy.typing as npt
 
 
@@ -19,8 +21,8 @@ class RankingResult:
     """
 
     submission_ids: list[str]
-    scores: npt.NDArray[np.float64]
-    item_params: dict[str, npt.NDArray[np.float64]]
+    scores: jt.Float[npt.NDArray, " S"]
+    item_params: dict[str, jt.Float[npt.NDArray, " N"]]
 
 
 class RankingAlgorithm(ABC):
@@ -29,7 +31,7 @@ class RankingAlgorithm(ABC):
     @abstractmethod
     def fit(
         self,
-        response_matrix: npt.NDArray[np.float32],
+        response_matrix: jt.Float[npt.NDArray, "S N"],
         submission_ids: list[str],
         scene_tokens: list[str],
     ) -> RankingResult:
