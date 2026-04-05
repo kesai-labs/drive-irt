@@ -30,7 +30,7 @@ log = logging.getLogger(__name__)
 
 def _alpasim_scores(csv_path: Path) -> pd.Series:
     """Return a Series (index=route_id, values=score) from an alpasim CSV."""
-    df = pd.read_csv(csv_path, usecols=["route_id", "score"])
+    df = pd.read_csv(csv_path, usecols=["route_id", "score"])  # pyright: ignore[reportCallIssue,reportArgumentType]
     return df.set_index("route_id")["score"]
 
 

@@ -39,11 +39,11 @@ class TwoPLIrt(RankingAlgorithm):
 
     def __init__(
         self,
-        threshold: float = 0.5,
-        epochs: int = 2000,
-        lr: float = 0.1,
-        lr_decay: float = 0.9999,
-        device: str = "cpu",
+        threshold: float,
+        epochs: int,
+        lr: float,
+        lr_decay: float,
+        device: str,
     ) -> None:
         self.threshold = threshold
         self.epochs = epochs
@@ -71,7 +71,7 @@ class TwoPLIrt(RankingAlgorithm):
         """
         binary = (response_matrix >= self.threshold).astype(float)
 
-        wide_df = pd.DataFrame(binary, index=submission_ids, columns=scene_tokens)
+        wide_df = pd.DataFrame(binary, index=submission_ids, columns=scene_tokens)  # pyright: ignore[reportArgumentType]
         dataset = Dataset.from_pandas(wide_df)
 
         config = IrtConfig(
@@ -90,6 +90,7 @@ class TwoPLIrt(RankingAlgorithm):
         )
         trainer.train(device=self.device, epochs=self.epochs)
         params = trainer.best_params
+        assert params is not None, "IRT training produced no parameters"
 
         abilities = np.array(params["ability"])
         order = np.argsort(-abilities)

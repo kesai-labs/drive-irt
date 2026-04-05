@@ -178,3 +178,4 @@ xxhash==3.6.0
 yarl==1.23.0
 yourdfpy==0.0.60
 zipp==3.23.0
+hydra-core>=1.3

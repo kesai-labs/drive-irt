@@ -1,0 +1,5 @@
+defaults:
+  - ranking_algorithm: 2pl_irt
+  - _self_
+
+evals_dir: outputs/navhard_evaluations
