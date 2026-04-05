@@ -75,40 +75,6 @@ The **`initial_token`** is the **identity of a NAVSIM scene**. This is the token
 
 For **navhard_two_stage**, `openscene_meta_datas/` contains 5-frame scene snippets. The dataloader creates **two overlapping 4-frame windows** per 5-frame snippet: `[0:4]` and `[1:5]`. This gives the temporal pair needed for EC.
 
-### `synthetic_scenes_attributes.csv` key columns
-
-| Column                                  | Description                                                                                                                  |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `synthetic_scene_token`                 | Unique ID of this synthetic scene (matches filename in `synthetic_scene_pickles/`)                                           |
-| `corresponding_original_scene_token`    | Frame-level token of the original real-world frame at the expert trajectory **endpoint** (t=0)                               |
-| `previous_original_scene_initial_token` | Frame-level token of the original frame **4.0s before** the endpoint — i.e., the `initial_token` of the Stage 1 NAVSIM scene |
-| `pair_identifier`                       | Groups exactly 2 rows into a temporal pair (NOW + PREV window for EC metric)                                                 |
-| `viewpoint`                             | Global [x, y, heading] where the synthetic camera was placed                                                                 |
-
-**Both confusingly-named columns are frame-level tokens from `navsim_logs`** (neither is actually a `scene_token` in the OpenScene sense):
-
-```
-Original real-world timeline (one OpenScene scene, 40 frames at 2Hz):
-
-frame_idx:  ...  28    29    30    ...    36    37    ...
-                  |     |                  |     |
-                  |     |    4.0s (8fr)    |     |
-                  |     +---------->-------+     |
-                  |  prev_original   corr_original  (PREV window)
-                  |                        |     |
-                  |         4.0s (8fr)     |     |
-                  +----------->------------+     |
-               (not stored)          prev_original   corr_original  (NOW window)
-                                           |         |
-                                           +--0.5s---+
-                                           shifted by 1 frame
-```
-
-- **`corresponding_original_scene_token`** = frame at the **endpoint** of the expert's 4s trajectory. This is **where** the synthetic views are rendered around.
-- **`previous_original_scene_initial_token`** = frame **4.0s before** that = the `initial_token` of the original Stage 1 scene. This is **when** the planner started predicting.
-
-Within each `pair_identifier` (exactly 2 rows): Row A (NOW window) and Row B (PREV window) are shifted by 1 frame (0.5s) at the same spatial viewpoint (~7mm apart).
-
 ---
 
 ## Submission & Team ID Conventions
