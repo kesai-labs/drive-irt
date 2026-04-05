@@ -71,7 +71,7 @@ NAVSIM scene 2: [f14 f15 f16 f17 .. f27]   initial_token = f17.token
 NAVSIM scene 3: [f28 f29 f30 f31 .. f39]   DROPPED (too short, < 14 frames)
 ```
 
-The **`initial_token`** (= `frame_list[num_history_frames - 1]["token"]`, i.e. frame index 3) is the **identity of a NAVSIM scene**. This is the token used in submission pickles (`{initial_token: Trajectory}`) and in metric cache paths.
+The **`initial_token`** is the **identity of a NAVSIM scene**. This is the token used in submission pickles (`{initial_token: Trajectory}`) and in metric cache paths.
 
 For **navhard_two_stage**, `openscene_meta_datas/` contains 5-frame scene snippets. The dataloader creates **two overlapping 4-frame windows** per 5-frame snippet: `[0:4]` and `[1:5]`. This gives the temporal pair needed for EC.
 
