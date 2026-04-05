@@ -66,9 +66,9 @@ There are **three levels of identity** in the data:
 ```
 OpenScene scene (40 frames at 2Hz = 20s) |  f0  f1  f2  f3  f4  f5  ...  f39  |
 
-NAVSIM scene 1: [f0  .. f13]   initial_token = f3.token (frame at index 3)
-NAVSIM scene 2: [f14 .. f27]   initial_token = f17.token
-NAVSIM scene 3: [f28 .. f39]   DROPPED (too short, < 14 frames)
+NAVSIM scene 1: [f0 f1 f2 f3  .. f13]   initial_token = f3.token (frame at index 3)
+NAVSIM scene 2: [f14 f15 f16 f17 .. f27]   initial_token = f17.token
+NAVSIM scene 3: [f28 f29 f30 f31 .. f39]   DROPPED (too short, < 14 frames)
 ```
 
 The **`initial_token`** (= `frame_list[num_history_frames - 1]["token"]`, i.e. frame index 3) is the **identity of a NAVSIM scene**. This is the token used in submission pickles (`{initial_token: Trajectory}`) and in metric cache paths.
