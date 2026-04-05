@@ -65,40 +65,21 @@ class AlpasimMetric:
         Populates ``response_matrix``, ``submission_ids``, and
         ``scene_tokens``.
         """
-        log.info(f"Scanning {self.evals_dir}")
+        scores: dict[str, pd.Series] = {}
+        for d in sorted(self.evals_dir.iterdir()):
+            csvs = list(d.glob("*_alpasim.csv"))
+            if csvs:
+                scores[d.name] = _alpasim_scores(csvs[0])
 
-        run_dirs = [
-            d for d in sorted(self.evals_dir.iterdir()) if list(d.glob("*_alpasim.csv"))
-        ]
-        log.info(f"Found {len(run_dirs)} evaluation directories with alpasim results")
+        df = pd.DataFrame(scores).T  # (submissions × scenes)
+        self.submission_ids = df.index.tolist()
+        self.scene_tokens = df.columns.tolist()
+        self.response_matrix = df.to_numpy(dtype=np.float32)
 
-        # Read first CSV to establish the canonical route_id order
-        first_csv = list(run_dirs[0].glob("*_alpasim.csv"))[0]
-        log.info(f"Reading route index from {first_csv.name}")
-        self.scene_tokens = _alpasim_scores(first_csv).index.tolist()
-        log.info(f"Scenes: {len(self.scene_tokens)} route_ids")
-
-        submission_ids: list[str] = []
-        rows: list[jt.Float[npt.NDArray, " N"]] = []
-
-        for run_dir in run_dirs:
-            csv_path = list(run_dir.glob("*_alpasim.csv"))[0]
-            log.info(f"Reading {run_dir.name}/{csv_path.name}")
-
-            series = _alpasim_scores(csv_path)
-            row = np.array([series[t] for t in self.scene_tokens], dtype=np.float32)
-
-            submission_ids.append(run_dir.name)
-            rows.append(row)
-
-        self.submission_ids = submission_ids
-        self.response_matrix = np.stack(rows)
         log.info(
-            f"Matrix built: {self.response_matrix.shape[0]} submissions"
-            f" × {self.response_matrix.shape[1]} scenes"
-        )
-        log.info(
-            f"Score range: [{self.response_matrix.min():.3f},"
+            f"Matrix: {len(self.submission_ids)} submissions"
+            f" × {len(self.scene_tokens)} scenes,"
+            f" range [{self.response_matrix.min():.3f},"
             f" {self.response_matrix.max():.3f}]"
         )
 

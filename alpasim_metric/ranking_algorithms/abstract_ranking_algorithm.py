@@ -7,8 +7,10 @@ from dataclasses import dataclass
 
 import jaxtyping as jt
 import numpy.typing as npt
+from beartype import beartype
 
 
+@jt.jaxtyped(typechecker=beartype)
 @dataclass
 class RankingResult:
     """Output of a ranking algorithm.

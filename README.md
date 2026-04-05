@@ -10,11 +10,10 @@ cd alpasim-metric
 git submodule update --init --recursive
 ```
 
-And add those lines to `~/.bashrc`
+Source the hook in `~/.bashrc`:
 
 ```bash
-export ALPASIM_METRIC_PROJECT_ROOT="$HOME/Desktop/code/alpasim-metric"
-source "$ALPASIM_METRIC_PROJECT_ROOT/scripts/main.sh"
+echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 ```
 
 ### 2. Claude Part
