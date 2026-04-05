@@ -5,6 +5,7 @@ from __future__ import annotations
 import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
+from beartype import beartype
 
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,
@@ -15,6 +16,7 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 class AvgEpdms(RankingAlgorithm):
     """Rank submissions by their mean score across all scenes."""
 
+    @jt.jaxtyped(typechecker=beartype)
     def fit(
         self,
         response_matrix: jt.Float[npt.NDArray, "S N"],
@@ -24,12 +26,12 @@ class AvgEpdms(RankingAlgorithm):
         """Compute mean score per submission and rank descending.
 
         Args:
-            response_matrix: Shape (n_submissions, n_scenes), float32 scores.
-            submission_ids: Length-N list of submission directory names.
-            scene_tokens: Length-M list of scene token strings.
+            response_matrix: Per-submission per-scene float32 scores.
+            submission_ids: Submission directory names.
+            scene_tokens: Scene token strings.
 
         Returns:
-            Ranking result with submissions ordered by mean score (best first).
+            Ranking ordered by mean score (best first).
         """
         mean_scores = response_matrix.mean(axis=1)
         order = np.argsort(-mean_scores)

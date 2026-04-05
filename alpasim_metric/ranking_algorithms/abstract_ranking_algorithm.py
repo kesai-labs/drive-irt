@@ -40,11 +40,11 @@ class RankingAlgorithm(ABC):
         """Fit the ranking model and return results sorted best-first.
 
         Args:
-            response_matrix: Shape (n_submissions, n_scenes), float32 scores.
-            submission_ids: Length-N list of submission directory names.
-            scene_tokens: Length-M list of scene token strings.
+            response_matrix: Per-submission per-scene float32 scores.
+            submission_ids: Submission directory names.
+            scene_tokens: Scene token strings.
 
         Returns:
-            Ranking result with submissions ordered best-first.
+            Ranking with submissions ordered best-first.
         """
         ...

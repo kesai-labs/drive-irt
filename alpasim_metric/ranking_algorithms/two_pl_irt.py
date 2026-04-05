@@ -13,6 +13,7 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+from beartype import beartype
 from py_irt.config import IrtConfig
 from py_irt.dataset import Dataset
 from py_irt.training import IrtModelTrainer
@@ -29,14 +30,14 @@ class TwoPLIrt(RankingAlgorithm):
     Continuous scores are binarized before fitting: score >= threshold → 1.
 
     Args:
-        threshold: Binarization cutoff for converting continuous scores to
-            pass/fail responses.
+        threshold: Binarization cutoff for pass/fail responses.
         epochs: Number of variational inference iterations.
         lr: Initial learning rate for Adam optimizer.
         lr_decay: Exponential decay factor applied each epoch.
         device: Torch device string ("cpu" or "cuda").
     """
 
+    @beartype
     def __init__(
         self,
         threshold: float,
@@ -51,6 +52,7 @@ class TwoPLIrt(RankingAlgorithm):
         self.lr_decay = lr_decay
         self.device = device
 
+    @jt.jaxtyped(typechecker=beartype)
     def fit(
         self,
         response_matrix: jt.Float[npt.NDArray, "S N"],
@@ -60,14 +62,13 @@ class TwoPLIrt(RankingAlgorithm):
         """Fit 2PL IRT and rank by latent ability.
 
         Args:
-            response_matrix: Shape (n_submissions, n_scenes), float32 scores.
-            submission_ids: Length-N list of submission directory names.
-            scene_tokens: Length-M list of scene token strings.
+            response_matrix: Per-submission per-scene float32 scores.
+            submission_ids: Submission directory names.
+            scene_tokens: Scene token strings.
 
         Returns:
-            Ranking result with submissions ordered by IRT ability (best first).
-            item_params contains "difficulty" and "discrimination" arrays
-            in scene_tokens order.
+            Ranking ordered by IRT ability (best first). item_params
+            contains "difficulty" and "discrimination" in scene_tokens order.
         """
         binary = (response_matrix >= self.threshold).astype(float)
 

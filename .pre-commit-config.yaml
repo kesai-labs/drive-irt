@@ -33,10 +33,6 @@ repos:
       - id: ruff-check
         exclude: '^(3rd_party|data)/'
 
-  - repo: https://github.com/DetachHead/basedpyright-pre-commit-mirror
-    rev: 1.39.0
-    hooks:
-        - id: basedpyright
 
   - repo: https://github.com/efrecon/pre-commit-hook-lxml
     rev: v0.1.4

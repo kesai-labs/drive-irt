@@ -17,6 +17,7 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+from beartype import beartype
 
 from alpasim_metric.common import setup_logging
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
@@ -47,6 +48,7 @@ class AlpasimMetric:
             evaluation run.
     """
 
+    @beartype
     def __init__(
         self,
         ranking_algorithm: RankingAlgorithm,
