@@ -194,32 +194,3 @@ Last 3 rows are aggregated summaries with `token` = `extended_pdm_score_stage_on
 | `frame_role` | `"current"` (NOW window) or `"previous"` (PREV window)                       |
 
 Every `scene_id` appears exactly twice — once with `frame_role=current` and once with `frame_role=previous`. The final scene score is the average of the two.
-
----
-
-## EPDMS Metric
-
-$$\text{EPDMS} = M_{\text{pen}} \times M_{\text{avg}}$$
-
-**Penalty terms** ($M_{\text{pen}}$) — multiplicative, zero in any kills the score:
-
-| Column                         | Short | Range       | Description                                      |
-| ------------------------------ | ----- | ----------- | ------------------------------------------------ |
-| `no_at_fault_collisions`       | NC    | {0, 0.5, 1} | No at-fault collision (0.5 for stopped vehicles) |
-| `drivable_area_compliance`     | DAC   | {0, 1}      | Ego stays within drivable area                   |
-| `driving_direction_compliance` | DDC   | {0, 0.5, 1} | Correct direction (0.5 for 2-6m oncoming)        |
-| `traffic_light_compliance`     | TLC   | {0, 1}      | Ego respects traffic lights                      |
-
-**Weighted average terms** ($M_{\text{avg}}$):
-
-| Column                           | Short | Weight | Description                                                           |
-| -------------------------------- | ----- | ------ | --------------------------------------------------------------------- |
-| `ego_progress`                   | EP    | 5      | Progress toward goal relative to expert (norm by 5.0m, cap 1.0)       |
-| `time_to_collision_within_bound` | TTC   | 5      | TTC above threshold (1.0s lookahead, swept polygon)                   |
-| `lane_keeping`                   | LK    | 2      | Within lane (>0.5m deviation must persist >2.0s, excl. intersections) |
-| `history_comfort`                | HC    | 2      | Smooth accel/jerk over history                                        |
-| `two_frame_extended_comfort`     | EC    | 2      | Comfort over extended two-frame window                                |
-
-Each subscore appears twice, suffixed `_stage_one` and `_stage_two`. Summary rows: `extended_pdm_score_stage_one`, `extended_pdm_score_stage_two`, `extended_pdm_score_combined`.
-
-NEW in v2: Human-flag filter — if expert also violates a rule, penalty is ignored.
