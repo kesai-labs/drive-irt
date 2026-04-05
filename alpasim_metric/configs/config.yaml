@@ -3,3 +3,7 @@ defaults:
   - _self_
 
 evals_dir: outputs/navhard_evaluations
+
+hydra:
+  run:
+    dir: outputs/ranking/${hydra:runtime.choices.ranking_algorithm}/${now:%Y.%m.%d.%H.%M.%S}
