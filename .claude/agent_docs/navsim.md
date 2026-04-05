@@ -59,16 +59,12 @@ There are **three levels of identity** in the data:
 | --------------------- | -------------------------------------------------------- | ---------------------------------------- |
 | `log_name`            | A continuous driving recording                           | `2021.05.25.14.16.10_veh-35_01100_01664` |
 | `scene_token`         | An OpenScene scene (~40 frames / 20s chunk within a log) | `b971052f62165a1d`                       |
-| `token` (frame token) | A single 2Hz frame within a scene                        | `7ebe8c0f3186567a`                       |
+| `token` (frame token) | A single frame within a scene                            | `7ebe8c0f3186567a`                       |
 
 **NAVSIM scenes ≠ OpenScene scenes.** A NAVSIM evaluation scene is a **sliding window** of consecutive frames extracted from an OpenScene scene:
 
 ```
-OpenScene scene (40 frames at 2Hz = 20s)
-|  f0  f1  f2  f3  f4  f5  ...  f39  |
-
-SceneFilter: num_history_frames=4, num_future_frames=10, total=14
-frame_interval = 14 (default = num_frames)
+OpenScene scene (40 frames at 2Hz = 20s) |  f0  f1  f2  f3  f4  f5  ...  f39  |
 
 NAVSIM scene 1: [f0  .. f13]   initial_token = f3.token (frame at index 3)
 NAVSIM scene 2: [f14 .. f27]   initial_token = f17.token
