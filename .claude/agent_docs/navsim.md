@@ -180,16 +180,3 @@ The `{timestamp}` is the evaluation run time, e.g. `2026.04.04.14.04.40`.
 | `score`              | Combined EPDMS for this token                                            |
 
 Last 3 rows are aggregated summaries with `token` = `extended_pdm_score_stage_one`, `extended_pdm_score_stage_two`, `extended_pdm_score_combined`. The `_combined` row's `score` column is the final leaderboard number.
-
-### `{timestamp}_alpasim.csv` — AlpaSim re-evaluation scores
-
-450 rows (one per Stage 1 scene pair). Each row is one frame from the two-frame structure, with the scene-level grouping visible.
-
-| Column       | Description                                                                  |
-| ------------ | ---------------------------------------------------------------------------- |
-| `route_id`   | Frame token of this frame (= `initial_token`)                                |
-| `score`      | AlpaSim score for this frame ($s_1 \times s_2$)                              |
-| `scene_id`   | The two-frame pair this belongs to, formatted as `{now_token}__{prev_token}` |
-| `frame_role` | `"current"` (NOW window) or `"previous"` (PREV window)                       |
-
-Every `scene_id` appears exactly twice — once with `frame_role=current` and once with `frame_role=previous`. The final scene score is the average of the two.
