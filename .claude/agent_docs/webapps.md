@@ -52,7 +52,7 @@ Compare rankings between 2-PL IRT (at a selected threshold) and avg EPDMS.
 
 **Table columns:**
 | team | model | date | rank (2PL) | rank (avg EPDMS) | delta_rank | score (2PL) | score (avg EPDMS) |
-|------|-------|------|------------|-------------------|------------|-------------|-------------------|
+|------|-------|------|------------|------------------|------------|-------------|-------------------|
 
 - Default sort: by `delta_rank` ascending (biggest rank drops first), user-sortable by any column.
 
