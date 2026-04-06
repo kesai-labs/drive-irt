@@ -5,17 +5,8 @@ from pathlib import Path
 import pandas as pd
 from PIL import Image
 from tqdm import tqdm
-
-os.environ["NUPLAN_MAPS_ROOT"] = str(
-    Path("3rd_party/navsim_workspace/dataset/maps").resolve()
-)
-
 from navsim.common.dataclasses import SceneFilter, SensorConfig
 from navsim.common.dataloader import SceneLoader
-
-
-# In[ ]:
-
 
 DATASET_ROOT = Path("3rd_party/navsim_workspace/dataset")
 ITEM_PARAMS_CSV = "outputs/ranking/avg_epdms/2026.04.06.09.05.15/item_params.csv"
@@ -48,9 +39,6 @@ scene_loader = SceneLoader(
         lidar_pc=False,
     ),
 )
-
-
-# In[ ]:
 
 
 for token in tqdm(tokens, desc="Thumbnails"):

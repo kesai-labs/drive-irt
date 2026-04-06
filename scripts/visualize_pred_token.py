@@ -14,10 +14,6 @@ from navsim.visualization.bev import add_configured_bev_on_ax, add_trajectory_to
 from navsim.visualization.config import BEV_PLOT_CONFIG, TRAJECTORY_CONFIG
 from navsim.visualization.plots import configure_bev_ax
 
-
-# In[ ]:
-
-
 DATASET_ROOT = Path("3rd_party/navsim_workspace/dataset")
 ITEM_PARAMS_CSV = "outputs/ranking/avg_epdms/2026.04.06.09.05.15/item_params.csv"
 MAPPING_YAML = "3rd_party/navsim_workspace/navsim/navsim/planning/script/config/common/train_test_split/navhard_two_stage.yaml"
@@ -40,9 +36,6 @@ print(f"Tokens per submission: {len(item_tokens)}")
 print(f"Unique scene tokens (orig + prev): {len(all_tokens)}")
 
 
-# In[ ]:
-
-
 # Load all scenes once (avoids reloading 147 logs per token)
 scene_loader = SceneLoader(
     data_path=DATASET_ROOT / "navsim_logs" / "test",
@@ -61,9 +54,6 @@ scenes = {
     for t in tqdm(all_tokens, desc="Loading scenes")
 }
 print(f"Loaded {len(scenes)} scenes")
-
-
-# In[ ]:
 
 
 def render_bev(ax, scene, pred_trajectory, title):
@@ -103,6 +93,9 @@ for pkl_path in tqdm(submission_pkls, desc="Submissions"):
             continue
 
         prev_token = orig_to_prev[orig_token]
+
+        if orig_token not in first_stage_preds or prev_token not in first_stage_preds:
+            continue
 
         fig, (ax_orig, ax_prev) = plt.subplots(
             1, 2, figsize=(bev_size[0] * 2, bev_size[1])

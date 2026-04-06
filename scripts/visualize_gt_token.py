@@ -19,9 +19,6 @@ from navsim.visualization.config import BEV_PLOT_CONFIG, TRAJECTORY_CONFIG
 from navsim.visualization.plots import configure_bev_ax
 
 
-# In[ ]:
-
-
 import subprocess
 
 DATASET_ROOT = Path("3rd_party/navsim_workspace/dataset")
