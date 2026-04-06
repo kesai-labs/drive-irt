@@ -12,19 +12,8 @@ Reference documents in [.claude/agent_docs/](.claude/agent_docs/):
 - [common_data_format.md](.claude/agent_docs/common_data_format.md) — JSON schema of driving data of NAVSIM
 - [structure.md](.claude/agent_docs/structure.md) — Repository layout
 
-# Instructions for Solving Tasks
-
-Each task with be stored in `.claude/tasks` individually. Solve it when prompted to, use the markdown file as memory if needed. Each task should be solved in 3 steps
-
-1. Observe: see which files there are, look at repo structure, look which tools we have.
-2. Plan: plan step for step what is needed
-3. Execute: execute the plan
-
-A task can be either a scientific task (discussion, reading, design experiments) or coding task.
-
-# Rules for Scientific Discussion
-
-For experiment design:
+## Relevant for data visualization
+- [.claude/agent_docs/webapps.md](.claude/agent_docs/webapps.md) — What we need from the webapp
 
 # Rules for Coding
 
