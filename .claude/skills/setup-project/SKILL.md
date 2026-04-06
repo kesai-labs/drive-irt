@@ -29,8 +29,6 @@ pip install -e 3rd_party/navsim_workspace/navsim/
 
 ### 3. Download nuPlan maps
 
-> Check the [nuPlan LICENSE](https://motional-nuplan.s3-ap-northeast-1.amazonaws.com/LICENSE) before downloading.
-
 ```bash
 mkdir -p 3rd_party/navsim_workspace/dataset/
 cd 3rd_party/navsim_workspace/dataset/

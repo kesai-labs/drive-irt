@@ -4,7 +4,7 @@
 
 Evaluation runs in **two stages**. The AV predicts a 4-second trajectory from sensor inputs + driving command (left/straight/right). Each stage scores that trajectory with EPDMS, then the two stage scores are multiplied for the final combined score.
 
-**Stage 1 — real observations.** The predicted trajectory (8 waypoints at 0.5s over 4s) is **re-simulated** through an LQR controller (decoupled lateral/longitudinal) → kinematic bicycle model (wheelbase=1.41m, max steer=±60°, accel delay τ=0.2s, steer delay τ=0.05s) at 10 Hz. The scored trajectory is the physically realized one, not the raw planner output. Only `TrackedObjectType.VEHICLE` agents react via IDM; all other objects (pedestrians, cyclists) replay ground-truth futures. Produces score $s_1$ and an endpoint $\hat{x}$.
+**Stage 1 — real observations.** The predicted trajectory (8 waypoints at 0.5s over 4s) is **re-simulated** through an LQR controller → kinematic bicycle model at 10 Hz. The scored trajectory is the physically realized one, not the raw planner output. Only `TrackedObjectType.VEHICLE` agents react via IDM; all other objects (pedestrians, cyclists) replay ground-truth futures. Produces score $s_1$ and an endpoint $\hat{x}$.
 
 Each Stage 1 scene requires **two temporally adjacent real-world frames** (0.5 s apart) to enable the Extended Comfort (EC) metric, which checks whether consecutive planning outputs are temporally consistent — two overlapping 4 s trajectories are needed
 
@@ -19,13 +19,13 @@ previous_frame   now_frame        |               |
                           ~3.5s overlap region
 ```
 
-**Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint: laterally every 0.5 m up to $\pm 2$ m, longitudinally every 5 m (spanning min stopping to max reachable distance at $\pm 4~\text{m/s}^2$). Each Stage 2 observation also uses IDM-reactive vehicles (same as Stage 1). Each Stage 2 score $s_{i,2}$ is weighted by Gaussian proximity to $\hat{x}$ with $\sigma^2 = 0.1$, giving aggregated score $s_2$. Scenes with fewer than 5 valid synthetic observations are discarded.
+**Stage 2 — synthetic observations.** The agent is re-evaluated on pre-rendered synthetic viewpoints generated with 3D Gaussian Splatting (modified MTGS) *before* evaluation begins. Start points are sampled around the expert's observed 4-second endpoint. Each Stage 2 observation also uses IDM-reactive vehicles (same as Stage 1). Each Stage 2 score $s_{i,2}$ is weighted by Gaussian proximity to $\hat{x}$ with $\sigma^2 = 0.1$, giving aggregated score $s_2$. Scenes with fewer than 5 valid synthetic observations are discarded.
 
 Stage 2 synthetic observations also come in temporal pairs (now_token, prev_token) to score the extended comfort metric. Each pair is evaluated independently via `_compute_two_frame_comfort` in `SceneAggregator`, and both tokens in the pair receive the same two-frame comfort score (with independent Gaussian weights).
 
 **Combined score:** $s_{\text{combined}} = s_1 \times s_2$
 
-The navhard leaderboard uses 450 Stage 1 and 5,462 Stage 2 observations.
+The navhard leaderboard uses 450 Stage 1 and 5,462 Stage 2 observations. There are totally 225 scenes.
 
 ---
 
@@ -34,9 +34,8 @@ The navhard leaderboard uses 450 Stage 1 and 5,462 Stage 2 observations.
 The mapping between Stage 1 and Stage 2 tokens is keyed by a **(now_frame, previous_frame)** pair of original Stage 1 tokens and maps to a list of Stage 2 synthetic-token pairs:
 
 ```python
-# mapping key = (now_frame, previous_frame)  ← both Stage 1 ORIGINAL tokens
-# mapping value = [(s2_now_1, s2_prev_1),    ← pairs of Stage 2 SYNTHETIC tokens
-#                  (s2_now_2, s2_prev_2), ...]
+# mapping key = (now_frame, previous_frame)                             ← both Stage 1 ORIGINAL tokens
+# mapping value = [(s2_now_1, s2_prev_1),(s2_now_2, s2_prev_2), ...]    ← pairs of Stage 2 SYNTHETIC tokens
 ```
 
 Scoring in `calculate_individual_mapping_scores` produces **two groups per scene**:
@@ -90,8 +89,8 @@ where `submission_id = {commit_sha}__{eval_run_uuid}`:
 
 ```
 1ec8c5e5-7c41-400a-a6e1-76057f2af49e-00c73e8f8872e3164363ce45804118ea3f1a3674__8b4a9797-12e3-4712-8a4a-ffce2c05a9fe
-|______________________________________| |________________________________________|  |____________________________________|
-             team_id (UUID)                 commit_sha (HF model repo git SHA)          eval_run_uuid (HF platform UUID)
+|__________________________________| |______________________________________| |____________________________________|
+        team_id (UUID)                 commit_sha (HF model repo git SHA)          eval_run_uuid (HF platform UUID)
 ```
 
 | Segment         | Format      | Source                                                                      |

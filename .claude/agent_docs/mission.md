@@ -39,13 +39,3 @@ If teams know the route set, they can overfit to the easy routes (which contribu
 # Methodology
 
 To develop  metric, we use another benchmark as proxy for tuning and validation: NAVSIMv2 challenge dataset - Pseudo-closed-loop benchmark. See [documentation of NAVSIMv2](.claude/agent_docs/navsim.md).
-
-# Open questions
-
-1. Which properties should such a metric have?
-2. How do we demonstrate the properties of the metric
-3. How many routes should the competition have?
-4. Are the two mentioned benchmarks enough? Do we need synthetic benchmarks?
-5. Which literature are there?
-   1. Response item theory.
-   2. ?
