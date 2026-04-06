@@ -1,14 +1,4 @@
 #!/usr/bin/env python
-# coding: utf-8
-
-# # Visualize Ground Truth Tokens
-#
-# Loop over every GT token from ranking results, render an animated MP4 with cameras + dual BEV.
-#
-# **Prerequisites**: `NUPLAN_MAPS_ROOT` must be set (done below). Run with the `alpasim_metric_navsim` kernel.
-
-# In[ ]:
-
 
 import io
 import os
@@ -20,11 +10,6 @@ import pandas as pd
 from matplotlib.gridspec import GridSpec
 from PIL import Image
 from tqdm import tqdm
-
-# Set maps root before importing navsim (it reads env at import time)
-os.environ["NUPLAN_MAPS_ROOT"] = str(
-    Path("3rd_party/navsim_workspace/dataset/maps").resolve()
-)
 
 from navsim.common.dataclasses import SceneFilter, SensorConfig
 from navsim.common.dataloader import SceneLoader

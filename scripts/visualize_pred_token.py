@@ -1,15 +1,4 @@
 #!/usr/bin/env python
-# coding: utf-8
-
-# # Visualize Predicted Trajectories
-#
-# For each scene in `item_params.csv`, render a side-by-side static BEV showing the **current token** (left) and **previous token** (right), each with GT + predicted trajectory overlaid.
-#
-# **Prerequisites**: Run with the `alpasim_metric_navsim` kernel.
-
-# In[ ]:
-
-
 import os
 import pickle
 from pathlib import Path
@@ -18,10 +7,6 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import yaml
 from tqdm import tqdm
-
-os.environ["NUPLAN_MAPS_ROOT"] = str(
-    Path("3rd_party/navsim_workspace/dataset/maps").resolve()
-)
 
 from navsim.common.dataclasses import SceneFilter, SensorConfig
 from navsim.common.dataloader import SceneLoader

@@ -1,15 +1,4 @@
 #!/usr/bin/env python
-# coding: utf-8
-
-# # Generate Front Camera Thumbnails
-#
-# Save a JPG thumbnail of the front camera (CAM_F0) at t=0 for every token in item_params.csv.
-#
-# **Prerequisites**: Run with the `alpasim_metric_navsim` kernel.
-
-# In[ ]:
-
-
 import os
 from pathlib import Path
 
