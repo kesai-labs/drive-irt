@@ -67,6 +67,16 @@ repos:
         pass_filenames: false
         always_run: true
 
+  # Convert visualize notebooks to Python scripts
+  - repo: local
+    hooks:
+      - id: convert-visualize-notebooks
+        name: Convert visualize_*.ipynb to scripts/
+        entry: bash -c 'for nb in "$@"; do jupyter nbconvert --to script --output-dir scripts/ "$nb" && git add "scripts/$(basename "${nb%.ipynb}.py")"; done' --
+        language: system
+        files: '^notebooks/visualize_.*\.ipynb$'
+        types: [jupyter]
+
   # Hotkey scripts
   - repo: local
     hooks:
