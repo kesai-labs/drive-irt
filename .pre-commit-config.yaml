@@ -72,7 +72,7 @@ repos:
     hooks:
       - id: make-hotkeys-executable
         name: Make hotkey scripts executable
-        entry: bash -c 'chmod +x scripts/hotkeys/*'
+        entry: bash -c 'chmod +x scripts/hotkeys/*' && bash -c 'chmod +x scripts/*'
         language: system
         always_run: true
         pass_filenames: false

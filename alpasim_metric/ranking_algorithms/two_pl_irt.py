@@ -32,9 +32,12 @@ class TwoPLIrt(RankingAlgorithm):
 
     Args:
         threshold: Binarization cutoff for pass/fail responses.
+        model_type: IRT model type (e.g. ``"2pl"``, ``"1pl"``).
         epochs: Number of variational inference iterations.
         lr: Initial learning rate for Adam optimizer.
         lr_decay: Exponential decay factor applied each epoch.
+        priors: Prior specification for py-irt (e.g. ``"vague"``, ``"hierarchical"``).
+        log_every: Log training progress every N epochs.
         device: Torch device string ("cpu" or "cuda").
     """
 
@@ -42,15 +45,21 @@ class TwoPLIrt(RankingAlgorithm):
     def __init__(
         self,
         threshold: float,
+        model_type: str,
         epochs: int,
         lr: float,
         lr_decay: float,
+        priors: str,
+        log_every: int,
         device: str,
     ) -> None:
         self.threshold = threshold
+        self.model_type = model_type
         self.epochs = epochs
         self.lr = lr
         self.lr_decay = lr_decay
+        self.priors = priors
+        self.log_every = log_every
         self.device = device
 
     @jt.jaxtyped(typechecker=beartype)
@@ -77,12 +86,12 @@ class TwoPLIrt(RankingAlgorithm):
         dataset = Dataset.from_pandas(wide_df)
 
         config = IrtConfig(
-            model_type="2pl",
+            model_type=self.model_type,
             epochs=self.epochs,
             lr=self.lr,
             lr_decay=self.lr_decay,
-            priors="vague",
-            log_every=500,
+            priors=self.priors,
+            log_every=self.log_every,
         )
 
         trainer = IrtModelTrainer(
