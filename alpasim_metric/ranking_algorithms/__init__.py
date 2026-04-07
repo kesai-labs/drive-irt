@@ -5,6 +5,7 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingResult,
 )
 from alpasim_metric.ranking_algorithms.avg_epdms import AvgEpdms
+from alpasim_metric.ranking_algorithms.beta3_irt import Beta3Irt
 from alpasim_metric.ranking_algorithms.two_pl_irt import TwoPLIrt
 
-__all__ = ["RankingAlgorithm", "RankingResult", "AvgEpdms", "TwoPLIrt"]
+__all__ = ["RankingAlgorithm", "RankingResult", "AvgEpdms", "Beta3Irt", "TwoPLIrt"]

@@ -1,0 +1,10 @@
+_target_: alpasim_metric.ranking_algorithms.Beta3Irt
+a_prior_mean: 1.0
+a_prior_std: 1.0
+fixed_a: false
+epochs: 10000
+local_iter: 10
+lr: 0.01
+log_every: 100
+seed: 42
+device: cuda
