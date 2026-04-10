@@ -22,13 +22,18 @@ Also see [README.md](README.md) for step-by-step workflow and setup instructions
 ## General python rules
 
 - Always use f-strings for string formatting. Never use `%s`/`%d` printf-style or `str.format()` — including in `log.*()` calls.
+- Fail quick, fail hard. Use direct access (`dict["key"]`, `obj.attr`) instead of defensive patterns (`dict.get("key", None)`, `getattr(obj, "attr", None)`). Let KeyError/AttributeError surface immediately — silent defaults hide bugs.
 
 ## Python scripting rules
 
-This applies for Python scripts / Jupyter notebook outside of the `alpasim_metric` package:
+This applies for Python scripts outside of the `alpasim_metric` package:
 - Simple, pipeline-style coding. Assume data is always complete and minimize exceptions handling.
 - Assume running script from project root, so just access files accordingly, no complicated path handling.
-- When generating code for a notebook, always start with a markdown cell explaining the experiment design: what question the notebook answers, what data it uses, and what the approach is.
+
+## Jupyter notebook rules
+
+- Always start with a markdown cell explaining the experiment design: what question the notebook answers, what data it uses, and what the approach is.
+- Simple, pipeline-style coding. Assume data is always complete and minimize exceptions handling.
 
 ## Typing
 
@@ -37,7 +42,7 @@ Very important: Maximize and
 - Modern union syntax: `str | None`, `list | None`
 - Never use bare `list`, `dict`, `tuple` — always parameterise: `list[int]`, `dict[str, float]`, `numbers.Real`. Try to maximize precision.
 - `jaxtyping` and `numpy.typing` aka. `npt` for shaped arrays. Example: `jt.Float[npt.NDArray, "N 3"]`, `jt.UInt8[npt.NDArray, "H W"]`. Never use bare `np.array` or `torch.Tensor`, always wrap with `jaxtyping` and `shape`.
-- `@beartype` on public/important private methods, matching existing usage in the file
+- `@beartype` on public/important private methods, matching existing usage in the file.
 
 ## Docstrings
 

@@ -56,11 +56,6 @@ def extract_submission_id(eval_dir: str, team_id: str) -> str:
     return eval_dir[len(team_id) + 1 :]
 
 
-# ---------------------------------------------------------------------------
-# Per-source readers
-# ---------------------------------------------------------------------------
-
-
 def read_team_names(teams_path: Path = DEFAULT_TEAMS_PATH) -> dict[str, str]:
     """Read ``teams.json`` and return a mapping of team ID to cleaned name.
 
