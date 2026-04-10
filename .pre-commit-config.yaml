@@ -67,6 +67,16 @@ repos:
         pass_filenames: false
         always_run: true
 
+  # Tests
+  - repo: local
+    hooks:
+      - id: pytest
+        name: Run tests
+        entry: python -m pytest tests/ -x -q
+        language: system
+        always_run: true
+        pass_filenames: false
+
   # Hotkey scripts
   - repo: local
     hooks:

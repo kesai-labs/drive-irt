@@ -28,6 +28,7 @@ Also see [README.md](README.md) for step-by-step workflow and setup instructions
 This applies for Python scripts / Jupyter notebook outside of the `alpasim_metric` package:
 - Simple, pipeline-style coding. Assume data is always complete and minimize exceptions handling.
 - Assume running script from project root, so just access files accordingly, no complicated path handling.
+- When generating code for a notebook, always start with a markdown cell explaining the experiment design: what question the notebook answers, what data it uses, and what the approach is.
 
 ## Typing
 
