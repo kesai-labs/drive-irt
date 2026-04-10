@@ -1,6 +1,6 @@
 # Mission Overview
 
-My task is the development of new metrics for the **AlpaSim leaderboard** to rank driving models in the Alpasim simulator, a closed-loop simulator in a 3DGS environment.
+Development of new metrics for the **AlpaSim leaderboard** to rank driving models in the Alpasim simulator, a closed-loop simulator in a 3DGS environment.
 
 Some points to note of the competition:
 - There will be two infraction types in the competition: collision and off-road. The performance aka. Driving Score of a model on a route will

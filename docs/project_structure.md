@@ -46,7 +46,6 @@ alpasim-metric/
 ├── .claude/
 │   ├── CLAUDE.md                     # This file
 │   ├── skills/                       # Claude skill definitions
-│   └── tasks/                        # Task tracking docs
 │
 ├── environment.yaml                  # Conda env spec for alpasim_metric
 ├── requirements.txt                  # Pip dependencies for alpasim_metric

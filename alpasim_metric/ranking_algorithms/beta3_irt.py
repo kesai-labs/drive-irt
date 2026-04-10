@@ -4,6 +4,11 @@ Implements the Beta^3-IRT model from Chen et al. (AISTATS 2019):
 "Beta^3-IRT: A New Item Response Model and its Applications"
 https://arxiv.org/abs/1903.04016
 
+Mirrors the original TensorFlow/Edward implementation at
+https://github.com/yc14600/beta3_IRT, ported to Pyro.  Uses hierarchical
+SVI (``Hierarchy_SVI`` equivalent): local variables (ability, difficulty)
+are updated ``local_iter`` times per global variable (discrimination) update.
+
 Unlike standard IRT which requires binary responses, Beta3-IRT models
 continuous responses in (0, 1) directly via a Beta likelihood:
 
@@ -150,7 +155,7 @@ class Beta3Irt(RankingAlgorithm):
             theta_loc = pyro.param("theta_loc", torch.randn(S, device=dev) * 0.01)
             theta_scale = pyro.param(
                 "theta_scale",
-                torch.ones(S, device=dev),
+                torch.nn.functional.softplus(torch.ones(S, device=dev)),
                 constraint=dist.constraints.positive,
             )
             pyro.sample(
@@ -164,7 +169,7 @@ class Beta3Irt(RankingAlgorithm):
             delta_loc = pyro.param("delta_loc", torch.randn(N, device=dev) * 0.01)
             delta_scale = pyro.param(
                 "delta_scale",
-                torch.ones(N, device=dev),
+                torch.nn.functional.softplus(torch.ones(N, device=dev)),
                 constraint=dist.constraints.positive,
             )
             pyro.sample(
@@ -187,13 +192,42 @@ class Beta3Irt(RankingAlgorithm):
 
         svi = SVI(model, guide, Adam({"lr": self.lr}), loss=Trace_ELBO())
 
+        # Parameter groups for hierarchical updates (mirrors Hierarchy_SVI)
+        _LOCAL = ("theta_loc", "theta_scale", "delta_loc", "delta_scale")
+        _GLOBAL = ("a_loc", "a_scale")
+
+        if not self.fixed_a:
+            # Run guide once to register all params before the loop
+            guide(data)
+
         best_loss = float("inf")
         for epoch in range(self.epochs):
-            loss = svi.step(data)
+            if not self.fixed_a:
+                # Local updates: optimize ability + difficulty, freeze discrimination
+                for n in _GLOBAL:
+                    pyro.param(n).requires_grad_(False)
+                for n in _LOCAL:
+                    pyro.param(n).requires_grad_(True)
+                for _ in range(self.local_iter):
+                    svi.step(data)
+
+                # Global update: optimize discrimination, freeze ability + difficulty
+                for n in _LOCAL:
+                    pyro.param(n).requires_grad_(False)
+                for n in _GLOBAL:
+                    pyro.param(n).requires_grad_(True)
+                loss = svi.step(data)
+            else:
+                loss = svi.step(data)
+
             if loss < best_loss:
                 best_loss = loss
             if (epoch + 1) % self.log_every == 0 or epoch == 0:
                 log.info(f"Beta3-IRT epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
+
+        if not self.fixed_a:
+            for n in (*_LOCAL, *_GLOBAL):
+                pyro.param(n).requires_grad_(True)
 
         self.best_loss = best_loss
 

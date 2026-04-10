@@ -1,19 +1,10 @@
 # AlpaSim Metric Development
 
-Reference documents in [.claude/agent_docs/](.claude/agent_docs/):
+Reference documents in [docs/](docs/):
 
-- [mission.md](.claude/agent_docs/mission.md) — Mission overview. Read this to understand what we are doing, the design of Alpasim and what we need to take note of.
-
-## Relevant documentations for scientific design
-- [navsim.md](.claude/agent_docs/navsim.md) — NAVSIMv2 discussion. Read this to understand the benchmark and its data. Also here we will discuss its weaknesses and strengths and how the data of this benchmark can be used for our experiment design. More relevant for scientific design.
-- [methodology.md](.claude/agent_docs/methodology.md) - Read this if we discuss metric and experiments design.
-
-## Relevant for coding
-- [common_data_format.md](.claude/agent_docs/common_data_format.md) — JSON schema of driving data of NAVSIM
-- [structure.md](.claude/agent_docs/structure.md) — Repository layout
-
-## Relevant for data visualization
-- [.claude/agent_docs/webapps.md](.claude/agent_docs/webapps.md) — What we need from the webapp
+- [mission.md](docs/mission.md) — Mission overview. Read this to understand what we are doing, the design of Alpasim and what we need to take note of.
+- [navsim.md](docs/navsim.md) — NAVSIMv2 discussion. Read this to understand the benchmark and its data. Also here we will discuss its weaknesses and strengths and how the data of this benchmark can be used for our experiment design.
+- [data_structure.md](docs/data_structure.md) — JSON schema of driving data of NAVSIM
 
 # Rules for Coding
 
