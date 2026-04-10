@@ -69,6 +69,7 @@ class AlpasimMetric:
             try:
                 scores[d.name] = read_scores(d)
             except FileNotFoundError:
+                log.warning(f"Skipping {d} since no *_alpasim.csv found")
                 continue
 
         df = pd.DataFrame(scores).T  # (submissions × scenes)
