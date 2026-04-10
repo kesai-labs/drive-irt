@@ -1,12 +1,14 @@
 ## Table of Content
 
+- [Table of Content](#table-of-content)
 - [Setup Repository](#setup-repository)
-    - [Environments](#environments)
-    - [Main environment (`alpasim_metric`)](#main-environment-alpasim_metric)
-    - [NavSim environment (`alpasim_metric_navsim`)](#navsim-environment-alpasim_metric_navsim)
-    - [Download nuPlan maps](#download-nuplan-maps)
-    - [Cache EPDMS metrics](#cache-epdms-metrics)
-- [Prepare Data](#prepare-data)
+  - [Environments](#environments)
+  - [Main environment (`alpasim_metric`)](#main-environment-alpasim_metric)
+  - [NavSim environment (`alpasim_metric_navsim`)](#navsim-environment-alpasim_metric_navsim)
+  - [Download nuPlan maps and NAVSIM splits](#download-nuplan-maps-and-navsim-splits)
+  - [Cache EPDMS metrics](#cache-epdms-metrics)
+- [Work Flow](#work-flow)
+  - [Prepare Data](#prepare-data)
 
 
 ## Setup Repository
@@ -47,7 +49,7 @@ conda activate alpasim_metric_navsim
 pip install -e 3rd_party/navsim_workspace/navsim/
 ```
 
-### Download nuPlan maps
+### Download nuPlan maps and NAVSIM splits
 
 ```bash
 mkdir -p 3rd_party/navsim_workspace/dataset/
