@@ -28,7 +28,6 @@ Reference documents in [.claude/agent_docs/](.claude/agent_docs/):
 
 ## General python rules
 
-- Do not add `strict=True` to `zip` calls.
 - Always use f-strings for string formatting. Never use `%s`/`%d` printf-style or `str.format()` — including in `log.*()` calls.
 
 ## Python scripting rules
