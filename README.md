@@ -120,11 +120,20 @@ Results are saved to `outputs/ranking/<algorithm>/<timestamp>/`.
 python -m alpasim_metric ranking_algorithm=avg_epdms
 ```
 
+Outputs in `outputs/ranking/avg_epdms/<timestamp>/`:
+- `ranking.csv` — submission_id, score (mean EPDMS, higher = better)
+- `item_params.csv` — scene_token, difficulty (1 − mean score)
+
 **Beta³-IRT** — single run, no sweep needed:
 
 ```bash
 python -m alpasim_metric ranking_algorithm=beta3_irt
 ```
+
+Outputs in `outputs/ranking/beta3_irt/<timestamp>/`:
+- `ranking.csv` — submission_id, score (latent ability, higher = better)
+- `item_params.csv` — scene_token, difficulty, discrimination
+- `loss.txt` — best negative log-likelihood
 
 **2PL-IRT** — sweep binarization threshold from 0.1 to 0.9:
 
@@ -134,4 +143,7 @@ python -m alpasim_metric ranking_algorithm=2pl_irt \
     --multirun
 ```
 
-Multirun results are saved to `outputs/multirun/<timestamp>/`.
+Each threshold run outputs to `outputs/multirun/<timestamp>/<job_num>/`:
+- `ranking.csv` — submission_id, score (latent ability, higher = better)
+- `item_params.csv` — scene_token, difficulty, discrimination
+- `loss.txt` — best negative log-likelihood
