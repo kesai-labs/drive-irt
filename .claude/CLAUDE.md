@@ -38,11 +38,11 @@ This applies for Python scripts / Jupyter notebook outside of the `alpasim_metri
 
 ## Typing
 
+Very important: Maximize and
 - Annotate every parameter and return type, including `-> None`
 - Modern union syntax: `str | None`, `list | None`
-- Never use bare `list`, `dict`, `tuple` — always parameterise: `list[int]`, `dict[str, float]`, `tuple[float, carla.VehicleControl, list[str] | None]`. Try to maximize precision.
-- Domain types: `carla.Actor`, `carla.Transform`, `np.ndarray`, `numbers.Real`
-- `jaxtyping` and `numpy.typing` aka. `npt` for shaped arrays: `jt.Float[npt.NDArray, "N 3"]`, `jt.UInt8[npt.NDArray, "H W"]`
+- Never use bare `list`, `dict`, `tuple` — always parameterise: `list[int]`, `dict[str, float]`, `numbers.Real`. Try to maximize precision.
+- `jaxtyping` and `numpy.typing` aka. `npt` for shaped arrays. Example: `jt.Float[npt.NDArray, "N 3"]`, `jt.UInt8[npt.NDArray, "H W"]`. Never use bare `np.array` or `torch.Tensor`, always wrap with `jaxtyping` and `shape`.
 - `@beartype` on public/important private methods, matching existing usage in the file
 
 ## Docstrings
