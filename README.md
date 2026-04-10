@@ -127,7 +127,7 @@ Outputs in `outputs/ranking/avg_epdms/<timestamp>/`:
 **Beta³-IRT** — single run, no sweep needed:
 
 ```bash
-python -m alpasim_metric ranking_algorithm=beta3_irt
+CUDA_VISIBLE_DEVICES=1 python -m alpasim_metric ranking_algorithm=beta3_irt
 ```
 
 Outputs in `outputs/ranking/beta3_irt/<timestamp>/`:
@@ -138,7 +138,7 @@ Outputs in `outputs/ranking/beta3_irt/<timestamp>/`:
 **2PL-IRT** — sweep binarization threshold from 0.1 to 0.9:
 
 ```bash
-python -m alpasim_metric ranking_algorithm=2pl_irt \
+CUDA_VISIBLE_DEVICES=1 python -m alpasim_metric ranking_algorithm=2pl_irt \
     ranking_algorithm.threshold=0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9 \
     --multirun
 ```
