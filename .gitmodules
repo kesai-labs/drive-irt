@@ -1,3 +1,6 @@
 [submodule "data/navhard"]
 	path = data/navhard
 	url = git@hf.co:datasets/AGC2025/e2e-driving-navhard
+[submodule "3rd_party/beta3_IRT"]
+	path = 3rd_party/beta3_IRT
+	url = git@github.com:ln2697/beta3_IRT.git
