@@ -66,19 +66,37 @@ alpasim-metric/
 │   └── hotkeys/                      # Numbered shell scripts (symlinked to repo root)
 │
 ├── outputs/                          # All outputs (gitignored)
-│   ├── navhard_evaluations/          # Per-submission EPDMS results
-│   │   └── {submission_stem}/
+│   ├── navhard_evaluations/          # Per-submission EPDMS results (from run_pdm_score_from_submission_per_route.py)
+│   │   └── {team_id}-{hash}__{route_id}/
 │   │       ├── {timestamp}.csv       # EPDMS scores per token + 3 summary rows
+│   │       ├── {timestamp}_per_scene.csv  # Per-scene EPDMS breakdown
+│   │       ├── code/hydra/           # Hydra config snapshot for this eval run
+│   │       ├── run_pdm_score_from_submission_per_route.log
+│   │       ├── log.txt
 │   │       ├── local_eval.out
 │   │       └── local_eval.err
-│   ├── ranking/                      # Ranking algorithm outputs
+│   ├── ranking/                      # Ranking algorithm outputs (Hydra single runs)
 │   │   ├── avg_epdms/{timestamp}/
+│   │   │   ├── ranking.csv           # Final team rankings
+│   │   │   └── __main__.log
 │   │   └── beta3_irt/{timestamp}/
+│   │       ├── ranking.csv           # Final team rankings
+│   │       ├── item_params.csv       # Fitted IRT item (route) parameters
+│   │       ├── loss.txt              # Training loss
+│   │       └── __main__.log
 │   ├── multirun/                     # Hydra multirun sweep outputs
+│   │   └── {timestamp}/
+│   │       ├── multirun.yaml         # Sweep config
+│   │       └── {0,1,2,...}/          # One subdir per sweep point
+│   │           ├── ranking.csv
+│   │           ├── item_params.csv
+│   │           ├── loss.txt
+│   │           └── __main__.log
 │   ├── gt_visualizations/            # Ground-truth BEV videos: {token}.mp4
 │   ├── pred_visualizations/          # Prediction BEV videos per submission
-│   │   └── {submission_stem}/
-│   └── thumbnails_front_camera/      # Front-camera thumbnail images
+│   │   └── {team_id}-{hash}__{route_id}/
+│   │       └── {token}.jpg           # Per-token BEV frames
+│   └── thumbnails_front_camera/      # Front-camera thumbnails: {token}.jpg
 │
 ├── docs/                             # Project documentation
 │   ├── mission.md
