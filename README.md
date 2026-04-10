@@ -1,8 +1,18 @@
-# AlpaSim Metric Development
+## Table of Content
+
+- [Table of Content](#table-of-content)
+- [Setup Repository](#setup-repository)
+  - [Environments](#environments)
+  - [Main environment (`alpasim_metric`)](#main-environment-alpasim_metric)
+  - [NavSim environment (`alpasim_metric_navsim`)](#navsim-environment-alpasim_metric_navsim)
+  - [Download nuPlan maps and NAVSIM splits](#download-nuplan-maps-and-navsim-splits)
+  - [Cache EPDMS metrics](#cache-epdms-metrics)
+- [Work Flow](#work-flow)
+  - [Prepare Data](#prepare-data)
+  - [Produce ranking](#produce-ranking)
+
 
 ## Setup Repository
-
-### 1. Human Part
 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
@@ -16,6 +26,124 @@ Source the hook in `~/.bashrc`:
 echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 ```
 
-### 2. Claude Part
+### Environments
 
-See [setup-project](.claude/skills/setup-project/SKILL.md) skill.
+| Conda env               | Python | Purpose                                      |
+|-------------------------|--------|----------------------------------------------|
+| `alpasim_metric`        | 3.10   | Main metric development (this repo)          |
+| `alpasim_metric_navsim` | 3.9    | NavSim evaluation — route-wise EPDMS scoring |
+
+### Main environment (`alpasim_metric`)
+
+```bash
+conda env create -f environment.yaml
+conda activate alpasim_metric
+pip install -e .
+```
+
+### NavSim environment (`alpasim_metric_navsim`)
+
+```bash
+conda env create -n alpasim_metric_navsim \
+    -f 3rd_party/navsim_workspace/navsim/environment.yml
+conda activate alpasim_metric_navsim
+pip install -e 3rd_party/navsim_workspace/navsim/
+```
+
+### Download nuPlan maps and NAVSIM splits
+
+```bash
+mkdir -p 3rd_party/navsim_workspace/dataset/
+cd 3rd_party/navsim_workspace/dataset/
+bash 3rd_party/navsim_workspace/navsim/download/download_maps.sh
+bash 3rd_party/navsim_workspace/navsim/download/download_test_parallel.sh
+bash 3rd_party/navsim_workspace/navsim/download/download_navhard_two_stage.sh
+```
+
+and restructure
+
+```bash
+mkdir -p 3rd_party/navsim_workspace/dataset/navsim_logs/
+
+mv 3rd_party/navsim_workspace/dataset/test_navsim_logs/test \
+   3rd_party/navsim_workspace/dataset/navsim_logs/test
+
+mkdir -p 3rd_party/navsim_workspace/dataset/sensor_blobs/
+
+mv 3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
+   3rd_party/navsim_workspace/dataset/sensor_blobs/test
+```
+
+### Cache EPDMS metrics
+
+Run once before any evaluation. Caches map-based sub-metrics for each scene.
+
+```bash
+conda activate alpasim_metric_navsim
+
+# If on slurm
+sbatch 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
+
+# Otherwise
+bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
+```
+
+Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
+
+## Work Flow
+
+### Prepare Data
+
+Run NavHard evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
+
+```bash
+conda activate alpasim_metric_navsim
+bash scripts/submit_all_navhard_evaluations.sh
+```
+
+Outputs are saved to `outputs/navhard_evaluations/`.
+
+### Produce ranking
+
+All ranking algorithms are run via Hydra:
+
+```bash
+conda activate alpasim_metric
+python -m alpasim_metric ranking_algorithm=<algorithm> [overrides...]
+```
+
+Results are saved to `outputs/ranking/<algorithm>/<timestamp>/`.
+
+**Average EPDMS** — single run, no parameters to tune:
+
+```bash
+python -m alpasim_metric ranking_algorithm=avg_epdms
+```
+
+Outputs in `outputs/ranking/avg_epdms/<timestamp>/`:
+- `ranking.csv` — submission_id, score (mean EPDMS, higher = better)
+- `item_params.csv` — scene_token, difficulty (1 − mean score)
+
+**Beta³-IRT** — single run, no sweep needed:
+
+```bash
+python -m alpasim_metric ranking_algorithm=beta3_irt
+```
+
+Outputs in `outputs/ranking/beta3_irt/<timestamp>/`:
+- `ranking.csv` — submission_id, score (latent ability, higher = better)
+- `item_params.csv` — scene_token, difficulty, discrimination
+- `loss.txt` — best negative log-likelihood
+
+**2PL-IRT** — sweep binarization threshold from 0.1 to 0.9:
+
+```bash
+python -m alpasim_metric ranking_algorithm=2pl_irt \
+    ranking_algorithm.threshold=0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9 \
+    --multirun
+```
+
+Each threshold run outputs to `outputs/multirun/<timestamp>/<job_num>/`:
+- `ranking.csv` — submission_id, score (latent ability, higher = better)
+- `item_params.csv` — scene_token, difficulty, discrimination
+- `loss.txt` — best negative log-likelihood
