@@ -9,6 +9,7 @@
   - [Cache EPDMS metrics](#cache-epdms-metrics)
 - [Work Flow](#work-flow)
   - [Prepare Data](#prepare-data)
+  - [Produce ranking](#produce-ranking)
 
 
 ## Setup Repository
@@ -101,3 +102,36 @@ bash scripts/submit_all_navhard_evaluations.sh
 ```
 
 Outputs are saved to `outputs/navhard_evaluations/`.
+
+### Produce ranking
+
+All ranking algorithms are run via Hydra:
+
+```bash
+conda activate alpasim_metric
+python -m alpasim_metric ranking_algorithm=<algorithm> [overrides...]
+```
+
+Results are saved to `outputs/ranking/<algorithm>/<timestamp>/`.
+
+**Average EPDMS** — single run, no parameters to tune:
+
+```bash
+python -m alpasim_metric ranking_algorithm=avg_epdms
+```
+
+**Beta³-IRT** — single run, no sweep needed:
+
+```bash
+python -m alpasim_metric ranking_algorithm=beta3_irt
+```
+
+**2PL-IRT** — sweep binarization threshold from 0.1 to 0.9:
+
+```bash
+python -m alpasim_metric ranking_algorithm=2pl_irt \
+    ranking_algorithm.threshold=0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9 \
+    --multirun
+```
+
+Multirun results are saved to `outputs/multirun/<timestamp>/`.
