@@ -4,7 +4,7 @@ Reference documents in [docs/](docs/):
 
 - [mission.md](docs/mission.md) — Mission overview. Read this to understand what we are doing, the design of Alpasim and what we need to take note of.
 - [navsim.md](docs/navsim.md) — NAVSIMv2 discussion. Read this to understand the benchmark and its data. Also here we will discuss its weaknesses and strengths and how the data of this benchmark can be used for our experiment design.
-- [data_structure.md](docs/data_structure.md) — JSON schema of driving data of NAVSIM
+- [project_structure.md](docs/project_structure.md) — Repository layout
 
 # Rules for Coding
 
