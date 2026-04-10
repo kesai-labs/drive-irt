@@ -39,6 +39,7 @@ This applies for Python scripts outside of the `alpasim_metric` package:
 
 - Always start with a markdown cell explaining the experiment design: what question the notebook answers, what data it uses, and what the approach is.
 - Simple, pipeline-style coding. Assume data is always complete and minimize exceptions handling.
+- Before writing data loading/processing code, check `alpasim_metric` for existing utilities (I/O, parsing, transforms). Use them instead of reimplementing.
 
 ## Typing
 
