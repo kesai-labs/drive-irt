@@ -20,6 +20,7 @@ import pandas as pd
 from beartype import beartype
 
 from alpasim_metric.common import setup_logging
+from alpasim_metric.io.read import read_scores
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,
     RankingResult,
@@ -27,19 +28,6 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 
 setup_logging()
 log = logging.getLogger(__name__)
-
-
-def _alpasim_scores(csv_path: Path) -> pd.Series:
-    """Return a Series (index=scene_id, values=score) from a per-scene CSV.
-
-    Args:
-        csv_path: Path to the per-scene CSV file.
-
-    Returns:
-        Series with index=scene_id and values=score.
-    """
-    df = pd.read_csv(csv_path, usecols=["scene_id", "score"])  # pyright: ignore[reportCallIssue,reportArgumentType]
-    return df.set_index("scene_id")["score"]
 
 
 class AlpasimMetric:
@@ -76,9 +64,12 @@ class AlpasimMetric:
         """
         scores: dict[str, pd.Series] = {}
         for d in sorted(self.evals_dir.iterdir()):
-            csvs = list(d.glob("*_per_scene.csv"))
-            if csvs:
-                scores[d.name] = _alpasim_scores(csvs[0])
+            if not d.is_dir():
+                continue
+            try:
+                scores[d.name] = read_scores(d)
+            except FileNotFoundError:
+                continue
 
         df = pd.DataFrame(scores).T  # (submissions × scenes)
         self.submission_ids = df.index.tolist()

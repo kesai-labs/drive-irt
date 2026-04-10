@@ -136,7 +136,7 @@ def load_submissions(
         teams_path: Path to ``teams.json``.
         info_dir: Directory with per-team submission-info JSONs.
         dedup: If *True*, remove same-team submissions with identical score
-            vectors via :func:`dedup_submissions`.
+            vectors via :func:`_dedup_submissions`.
 
     Returns:
         One :class:`Submission` per evaluation directory that contains a
@@ -178,11 +178,11 @@ def load_submissions(
         )
 
     if dedup:
-        submissions = dedup_submissions(submissions)
+        submissions = _dedup_submissions(submissions)
     return submissions
 
 
-def dedup_submissions(submissions: list[Submission]) -> list[Submission]:
+def _dedup_submissions(submissions: list[Submission]) -> list[Submission]:
     """Remove same-team submissions whose score vectors are identical.
 
     When two submissions from the same team have exactly the same per-scene

@@ -11,8 +11,8 @@ import pytest
 
 from alpasim_metric.io.data_classes import Submission
 from alpasim_metric.io.read import (
+    _dedup_submissions,
     clean_team_name,
-    dedup_submissions,
     extract_submission_id,
     extract_team_id,
     load_submissions,
@@ -245,7 +245,7 @@ class TestLoadSubmissions:
 
 
 # ---------------------------------------------------------------------------
-# dedup_submissions
+# _dedup_submissions
 # ---------------------------------------------------------------------------
 
 
@@ -277,7 +277,7 @@ class TestDedupSubmissions:
             _make_submission("t1", "t1-a__1", {"s1": 0.5, "s2": 0.9}),
             _make_submission("t1", "t1-b__2", {"s1": 0.5, "s2": 0.9}),
         ]
-        result = dedup_submissions(subs)
+        result = _dedup_submissions(subs)
         assert len(result) == 1
 
     def test_keeps_same_team_different_scores(self) -> None:
@@ -285,7 +285,7 @@ class TestDedupSubmissions:
             _make_submission("t1", "t1-a__1", {"s1": 0.5, "s2": 0.9}),
             _make_submission("t1", "t1-b__2", {"s1": 0.5, "s2": 0.8}),
         ]
-        result = dedup_submissions(subs)
+        result = _dedup_submissions(subs)
         assert len(result) == 2
 
     def test_keeps_different_teams_same_scores(self) -> None:
@@ -293,7 +293,7 @@ class TestDedupSubmissions:
             _make_submission("t1", "t1-a__1", {"s1": 0.5, "s2": 0.9}),
             _make_submission("t2", "t2-a__1", {"s1": 0.5, "s2": 0.9}),
         ]
-        result = dedup_submissions(subs)
+        result = _dedup_submissions(subs)
         assert len(result) == 2
 
     def test_keeps_later_submission(self) -> None:
@@ -303,7 +303,7 @@ class TestDedupSubmissions:
             _make_submission("t1", "t1-a__1", {"s1": 0.5}, submitted_at=late),
             _make_submission("t1", "t1-b__2", {"s1": 0.5}, submitted_at=early),
         ]
-        result = dedup_submissions(subs)
+        result = _dedup_submissions(subs)
         assert len(result) == 1
         assert result[0].eval_dir == "t1-a__1"
 
@@ -313,7 +313,7 @@ class TestDedupSubmissions:
             _make_submission("t1", "t1-a__1", {"s1": 0.5, "s2": 0.9}),
             _make_submission("t1", "t1-b__2", {"s2": 0.9, "s1": 0.5}),
         ]
-        result = dedup_submissions(subs)
+        result = _dedup_submissions(subs)
         assert len(result) == 1
 
     def test_preserves_order(self) -> None:
@@ -322,8 +322,8 @@ class TestDedupSubmissions:
             _make_submission("t2", "t2-a__1", {"s1": 0.2}),
             _make_submission("t1", "t1-b__2", {"s1": 0.3}),
         ]
-        result = dedup_submissions(subs)
+        result = _dedup_submissions(subs)
         assert [s.eval_dir for s in result] == ["t1-a__1", "t2-a__1", "t1-b__2"]
 
     def test_empty_list(self) -> None:
-        assert dedup_submissions([]) == []
+        assert _dedup_submissions([]) == []
