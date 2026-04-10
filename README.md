@@ -6,6 +6,7 @@
     - [NavSim environment (`alpasim_metric_navsim`)](#navsim-environment-alpasim_metric_navsim)
     - [Download nuPlan maps](#download-nuplan-maps)
     - [Cache EPDMS metrics](#cache-epdms-metrics)
+- [Prepare Data](#prepare-data)
 
 
 ## Setup Repository
@@ -22,14 +23,14 @@ Source the hook in `~/.bashrc`:
 echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 ```
 
-#### Environments
+### Environments
 
 | Conda env               | Python | Purpose                                      |
 |-------------------------|--------|----------------------------------------------|
 | `alpasim_metric`        | 3.10   | Main metric development (this repo)          |
 | `alpasim_metric_navsim` | 3.9    | NavSim evaluation — route-wise EPDMS scoring |
 
-#### Main environment (`alpasim_metric`)
+### Main environment (`alpasim_metric`)
 
 ```bash
 conda env create -f environment.yaml
@@ -37,7 +38,7 @@ conda activate alpasim_metric
 pip install -e .
 ```
 
-#### NavSim environment (`alpasim_metric_navsim`)
+### NavSim environment (`alpasim_metric_navsim`)
 
 ```bash
 conda env create -n alpasim_metric_navsim \
@@ -46,7 +47,7 @@ conda activate alpasim_metric_navsim
 pip install -e 3rd_party/navsim_workspace/navsim/
 ```
 
-#### Download nuPlan maps
+### Download nuPlan maps
 
 ```bash
 mkdir -p 3rd_party/navsim_workspace/dataset/
@@ -70,7 +71,7 @@ mv 3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
    3rd_party/navsim_workspace/dataset/sensor_blobs/test
 ```
 
-#### Cache EPDMS metrics
+### Cache EPDMS metrics
 
 Run once before any evaluation. Caches map-based sub-metrics for each scene.
 
@@ -85,3 +86,16 @@ bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_nav
 ```
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
+
+## Work Flow
+
+### Prepare Data
+
+Run NavHard evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
+
+```bash
+conda activate alpasim_metric_navsim
+bash scripts/submit_all_navhard_evaluations.sh
+```
+
+Outputs are saved to `outputs/navhard_evaluations/`.
