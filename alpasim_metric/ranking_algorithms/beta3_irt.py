@@ -196,6 +196,13 @@ class Beta3Irt(RankingAlgorithm):
         _LOCAL = ("theta_loc", "theta_scale", "delta_loc", "delta_scale")
         _GLOBAL = ("a_loc", "a_scale")
 
+        def _set_requires_grad(names: tuple[str, ...], value: bool) -> None:
+            store = pyro.get_param_store()
+            for n in names:
+                # Access the unconstrained leaf tensor so requires_grad_ works
+                # even for constrained params (e.g. positive scale parameters).
+                store._params[n].requires_grad_(value)
+
         if not self.fixed_a:
             # Run guide once to register all params before the loop
             guide(data)
@@ -204,18 +211,14 @@ class Beta3Irt(RankingAlgorithm):
         for epoch in range(self.epochs):
             if not self.fixed_a:
                 # Local updates: optimize ability + difficulty, freeze discrimination
-                for n in _GLOBAL:
-                    pyro.param(n).requires_grad_(False)
-                for n in _LOCAL:
-                    pyro.param(n).requires_grad_(True)
+                _set_requires_grad(_GLOBAL, False)
+                _set_requires_grad(_LOCAL, True)
                 for _ in range(self.local_iter):
                     svi.step(data)
 
                 # Global update: optimize discrimination, freeze ability + difficulty
-                for n in _LOCAL:
-                    pyro.param(n).requires_grad_(False)
-                for n in _GLOBAL:
-                    pyro.param(n).requires_grad_(True)
+                _set_requires_grad(_LOCAL, False)
+                _set_requires_grad(_GLOBAL, True)
                 loss = svi.step(data)
             else:
                 loss = svi.step(data)
@@ -226,8 +229,7 @@ class Beta3Irt(RankingAlgorithm):
                 log.info(f"Beta3-IRT epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
 
         if not self.fixed_a:
-            for n in (*_LOCAL, *_GLOBAL):
-                pyro.param(n).requires_grad_(True)
+            _set_requires_grad((*_LOCAL, *_GLOBAL), True)
 
         self.best_loss = best_loss
 

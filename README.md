@@ -103,7 +103,7 @@ bash scripts/submit_all_navhard_evaluations.sh
 
 Outputs are saved to `outputs/navhard_evaluations/`.
 
-### Produce ranking
+### Produce Ranking
 
 All ranking algorithms are run via Hydra:
 
