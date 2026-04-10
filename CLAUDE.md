@@ -22,7 +22,12 @@ Also see [README.md](README.md) for step-by-step workflow and setup instructions
 ## General python rules
 
 - Always use f-strings for string formatting. Never use `%s`/`%d` printf-style or `str.format()` — including in `log.*()` calls.
-- Fail quick, fail hard. Use direct access (`dict["key"]`, `obj.attr`) instead of defensive patterns (`dict.get("key", None)`, `getattr(obj, "attr", None)`). Let KeyError/AttributeError surface immediately — silent defaults hide bugs.
+- Fail quick, fail hard. Let errors surface immediately — silent defaults hide bugs. Examples of what NOT to do:
+  - `dict.get("key", None)` — use `dict["key"]`
+  - `getattr(obj, "attr", None)` — use `obj.attr`
+  - `if x is not None: x.foo()` when `x` should never be `None`
+  - `try: ... except Exception: pass`
+  - Wrapping internal calls in `try/except` just to return a fallback
 
 ## Python scripting rules
 
