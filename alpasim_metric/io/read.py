@@ -11,17 +11,9 @@ import pandas as pd
 
 from alpasim_metric.io.data_classes import Submission
 
-# ---------------------------------------------------------------------------
-# Default paths (relative to project root)
-# ---------------------------------------------------------------------------
 DEFAULT_TEAMS_PATH = Path("data/navhard/teams.json")
 DEFAULT_INFO_DIR = Path("data/navhard/submission_info")
 DEFAULT_EVALS_DIR = Path("outputs/navhard_evaluations")
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 
 def clean_team_name(name: str) -> str:
@@ -136,15 +128,11 @@ def read_scores(eval_dir: Path) -> pd.Series:
     return df.set_index("scene_id")["score"]
 
 
-# ---------------------------------------------------------------------------
-# Main loader
-# ---------------------------------------------------------------------------
-
-
 def load_submissions(
     evals_dir: Path = DEFAULT_EVALS_DIR,
     teams_path: Path = DEFAULT_TEAMS_PATH,
     info_dir: Path = DEFAULT_INFO_DIR,
+    dedup: bool = False,
 ) -> list[Submission]:
     """Load all evaluated submissions, joining teams, metadata, and scores.
 
@@ -152,6 +140,8 @@ def load_submissions(
         evals_dir: Root directory with one sub-directory per evaluation run.
         teams_path: Path to ``teams.json``.
         info_dir: Directory with per-team submission-info JSONs.
+        dedup: If *True*, remove same-team submissions with identical score
+            vectors via :func:`dedup_submissions`.
 
     Returns:
         One :class:`Submission` per evaluation directory that contains a
@@ -192,4 +182,36 @@ def load_submissions(
             )
         )
 
+    if dedup:
+        submissions = dedup_submissions(submissions)
     return submissions
+
+
+def dedup_submissions(submissions: list[Submission]) -> list[Submission]:
+    """Remove same-team submissions whose score vectors are identical.
+
+    When two submissions from the same team have exactly the same per-scene
+    scores (same values on every route), the later submission (by
+    ``submitted_at``, falling back to ``eval_dir`` sort order) is kept.
+
+    Args:
+        submissions: Full list from :func:`load_submissions`.
+
+    Returns:
+        Filtered list with duplicates removed, original order preserved.
+    """
+    seen: dict[tuple[str, bytes], int] = {}
+    for i, sub in enumerate(submissions):
+        # Align all score vectors to a canonical scene order for comparison
+        scores_sorted = sub.scores.sort_index()
+        key = (sub.team_id, scores_sorted.values.tobytes())
+        if key not in seen:
+            seen[key] = i
+        else:
+            prev = submissions[seen[key]]
+            # Keep the later submission
+            if (sub.submitted_at or datetime.min) > (prev.submitted_at or datetime.min):
+                seen[key] = i
+
+    keep = sorted(seen.values())
+    return [submissions[i] for i in keep]

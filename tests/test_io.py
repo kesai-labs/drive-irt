@@ -12,6 +12,7 @@ import pytest
 from alpasim_metric.io.data_classes import Submission
 from alpasim_metric.io.read import (
     clean_team_name,
+    dedup_submissions,
     extract_submission_id,
     extract_team_id,
     load_submissions,
@@ -241,3 +242,88 @@ class TestLoadSubmissions:
         )
         assert subs[0].team_id == early_team
         assert subs[1].team_id == TEAM_ID
+
+
+# ---------------------------------------------------------------------------
+# dedup_submissions
+# ---------------------------------------------------------------------------
+
+
+def _make_submission(
+    team_id: str,
+    eval_dir: str,
+    scores: dict[str, float],
+    submitted_at: datetime | None = None,
+) -> Submission:
+    """Helper to build a minimal Submission for dedup tests."""
+    return Submission(
+        eval_dir=eval_dir,
+        team_id=team_id,
+        team_name="team",
+        submission_id="sub",
+        repo="",
+        submitted_at=submitted_at,
+        selected=None,
+        comment="",
+        public_score={},
+        private_score={},
+        scores=pd.Series(scores),
+    )
+
+
+class TestDedupSubmissions:
+    def test_removes_same_team_same_scores(self) -> None:
+        subs = [
+            _make_submission("t1", "t1-a__1", {"s1": 0.5, "s2": 0.9}),
+            _make_submission("t1", "t1-b__2", {"s1": 0.5, "s2": 0.9}),
+        ]
+        result = dedup_submissions(subs)
+        assert len(result) == 1
+
+    def test_keeps_same_team_different_scores(self) -> None:
+        subs = [
+            _make_submission("t1", "t1-a__1", {"s1": 0.5, "s2": 0.9}),
+            _make_submission("t1", "t1-b__2", {"s1": 0.5, "s2": 0.8}),
+        ]
+        result = dedup_submissions(subs)
+        assert len(result) == 2
+
+    def test_keeps_different_teams_same_scores(self) -> None:
+        subs = [
+            _make_submission("t1", "t1-a__1", {"s1": 0.5, "s2": 0.9}),
+            _make_submission("t2", "t2-a__1", {"s1": 0.5, "s2": 0.9}),
+        ]
+        result = dedup_submissions(subs)
+        assert len(result) == 2
+
+    def test_keeps_later_submission(self) -> None:
+        early = datetime(2025, 1, 1)
+        late = datetime(2025, 6, 1)
+        subs = [
+            _make_submission("t1", "t1-a__1", {"s1": 0.5}, submitted_at=late),
+            _make_submission("t1", "t1-b__2", {"s1": 0.5}, submitted_at=early),
+        ]
+        result = dedup_submissions(subs)
+        assert len(result) == 1
+        assert result[0].eval_dir == "t1-a__1"
+
+    def test_scene_order_independent(self) -> None:
+        """Same scores in different scene order should still dedup."""
+        subs = [
+            _make_submission("t1", "t1-a__1", {"s1": 0.5, "s2": 0.9}),
+            _make_submission("t1", "t1-b__2", {"s2": 0.9, "s1": 0.5}),
+        ]
+        result = dedup_submissions(subs)
+        assert len(result) == 1
+
+    def test_preserves_order(self) -> None:
+        subs = [
+            _make_submission("t1", "t1-a__1", {"s1": 0.1}),
+            _make_submission("t2", "t2-a__1", {"s1": 0.2}),
+            _make_submission("t1", "t1-b__2", {"s1": 0.3}),
+        ]
+        result = dedup_submissions(subs)
+        assert [s.eval_dir for s in result] == ["t1-a__1", "t2-a__1", "t1-b__2"]
+
+    def test_empty_list(self) -> None:
+        assert dedup_submissions([]) == []
