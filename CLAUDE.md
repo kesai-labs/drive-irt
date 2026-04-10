@@ -6,6 +6,8 @@ Reference documents in [docs/](docs/):
 - [navsim.md](docs/navsim.md) — NAVSIMv2 discussion. Read this to understand the benchmark and its data. Also here we will discuss its weaknesses and strengths and how the data of this benchmark can be used for our experiment design.
 - [project_structure.md](docs/project_structure.md) — Repository layout
 
+Also see [README.md](README.md) for step-by-step workflow and setup instructions.
+
 # Rules for Coding
 
 ## General Rules

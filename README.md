@@ -1,8 +1,14 @@
-# AlpaSim Metric Development
+## Table of Content
+
+- [Setup Repository](#setup-repository)
+    - [Environments](#environments)
+    - [Main environment (`alpasim_metric`)](#main-environment-alpasim_metric)
+    - [NavSim environment (`alpasim_metric_navsim`)](#navsim-environment-alpasim_metric_navsim)
+    - [Download nuPlan maps](#download-nuplan-maps)
+    - [Cache EPDMS metrics](#cache-epdms-metrics)
+
 
 ## Setup Repository
-
-### 1. Human Part
 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
@@ -15,8 +21,6 @@ Source the hook in `~/.bashrc`:
 ```bash
 echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 ```
-
-### 2. Environment Setup
 
 #### Environments
 
