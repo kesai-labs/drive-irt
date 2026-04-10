@@ -1,7 +1,7 @@
 _target_: alpasim_metric.ranking_algorithms.Beta3Irt
 a_prior_mean: 1.0
 a_prior_std: 1.0
-fixed_a: false
+fixed_a: True
 epochs: 1000
 local_iter: 10
 lr: 0.01
