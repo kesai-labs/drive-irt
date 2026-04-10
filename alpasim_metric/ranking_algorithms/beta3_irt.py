@@ -34,7 +34,7 @@ import pyro
 import pyro.distributions as dist
 import torch
 from beartype import beartype
-from pyro.infer import SVI, Trace_ELBO
+from pyro.infer import SVI, JitTrace_ELBO
 from pyro.optim import Adam
 
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
@@ -190,7 +190,7 @@ class Beta3Irt(RankingAlgorithm):
                 )
                 pyro.sample("a", dist.Normal(a_loc, a_scale).to_event(1))
 
-        svi = SVI(model, guide, Adam({"lr": self.lr}), loss=Trace_ELBO())
+        svi = SVI(model, guide, Adam({"lr": self.lr}), loss=JitTrace_ELBO())
 
         # Parameter groups for hierarchical updates (mirrors Hierarchy_SVI)
         _LOCAL = ("theta_loc", "theta_scale", "delta_loc", "delta_scale")
