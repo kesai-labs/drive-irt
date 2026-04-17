@@ -44,6 +44,7 @@ alpasim-metric/
 │       └── conf.json
 │
 ├── 3rd_party/
+│   ├── beta3_IRT/                    # Beta3-IRT reference implementation (git submodule)
 │   └── navsim_workspace/
 │       ├── navsim/                   # NavSim evaluation framework
 │       │   ├── scripts/evaluation/   # run_metric_caching.sh and other eval scripts

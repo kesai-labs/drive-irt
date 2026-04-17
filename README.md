@@ -7,6 +7,7 @@
   - [NavSim environment (`alpasim_metric_navsim`)](#navsim-environment-alpasim_metric_navsim)
   - [Download nuPlan maps and NAVSIM splits](#download-nuplan-maps-and-navsim-splits)
   - [Cache EPDMS metrics](#cache-epdms-metrics)
+- [uv Cheatsheet](#uv-cheatsheet)
 - [Work Flow](#work-flow)
   - [Prepare Data](#prepare-data)
   - [Produce ranking](#produce-ranking)
@@ -35,10 +36,33 @@ echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 
 ### Main environment (`alpasim_metric`)
 
+Runtime and dev dependencies are declared entirely in `pyproject.toml`. We use Miniconda for Python + system tools, then `uv` for Python dependency management.
+
 ```bash
-conda env create -f environment.yaml
+# Optional: accept conda terms
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+
+# Create conda environment
+conda create -n alpasim_metric python=3.10 -y
 conda activate alpasim_metric
-pip install -e .
+
+# Install system tools
+conda install -c conda-forge ffmpeg parallel tree gcc zip unzip git-lfs uv
+
+# Configure uv to use the active conda env as its virtualenv
+mkdir -p $CONDA_PREFIX/etc/conda/activate.d $CONDA_PREFIX/etc/conda/deactivate.d
+echo 'export VIRTUAL_ENV=$CONDA_PREFIX' > $CONDA_PREFIX/etc/conda/activate.d/uv.sh
+echo 'unset VIRTUAL_ENV'                > $CONDA_PREFIX/etc/conda/deactivate.d/uv.sh
+
+# Reactivate so the export takes effect
+conda activate alpasim_metric
+
+# Install Python dependencies (runtime + dev)
+uv sync --active --extra dev
+
+# Optional: activate git hooks
+pre-commit install
 ```
 
 ### NavSim environment (`alpasim_metric_navsim`)
@@ -90,6 +114,15 @@ bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_nav
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
 
+## uv Cheatsheet
+
+```bash
+uv add --active <pkg>                  # Add a runtime dependency
+uv add --active --optional dev <pkg>   # Add a dev dependency
+uv sync --active --extra dev           # Re-install from pyproject.toml + uv.lock
+uv lock                                # Refresh the lock file
+```
+
 ## Work Flow
 
 ### Prepare Data
@@ -103,7 +136,7 @@ bash scripts/submit_all_navhard_evaluations.sh
 
 Outputs are saved to `outputs/navhard_evaluations/`.
 
-### Produce ranking
+### Produce Ranking
 
 All ranking algorithms are run via Hydra:
 
@@ -127,7 +160,7 @@ Outputs in `outputs/ranking/avg_epdms/<timestamp>/`:
 **Beta³-IRT** — single run, no sweep needed:
 
 ```bash
-python -m alpasim_metric ranking_algorithm=beta3_irt
+CUDA_VISIBLE_DEVICES=1 python -m alpasim_metric ranking_algorithm=beta3_irt
 ```
 
 Outputs in `outputs/ranking/beta3_irt/<timestamp>/`:
@@ -138,7 +171,7 @@ Outputs in `outputs/ranking/beta3_irt/<timestamp>/`:
 **2PL-IRT** — sweep binarization threshold from 0.1 to 0.9:
 
 ```bash
-python -m alpasim_metric ranking_algorithm=2pl_irt \
+CUDA_VISIBLE_DEVICES=1 python -m alpasim_metric ranking_algorithm=2pl_irt \
     ranking_algorithm.threshold=0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9 \
     --multirun
 ```
