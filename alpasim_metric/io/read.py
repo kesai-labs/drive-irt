@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+import pickle
 import re
 from datetime import datetime
+from functools import lru_cache
+from math import hypot
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -14,6 +18,11 @@ from alpasim_metric.io.data_classes import Submission
 DEFAULT_TEAMS_PATH = Path("data/navhard/teams.json")
 DEFAULT_INFO_DIR = Path("data/navhard/submission_info")
 DEFAULT_EVALS_DIR = Path("outputs/navhard_evaluations")
+DEFAULT_ATTR_CSV = Path(
+    "3rd_party/navsim_workspace/dataset/navhard_two_stage/synthetic_scenes_attributes.csv"
+)
+DEFAULT_LOGS_DIR = Path("3rd_party/navsim_workspace/dataset/navsim_logs/test")
+DRIVING_CMD_LABELS = ("LEFT", "STRAIGHT", "RIGHT", "UNKNOWN")
 
 
 def clean_team_name(name: str) -> str:
@@ -180,6 +189,60 @@ def load_submissions(
     if dedup:
         submissions = _dedup_submissions(submissions)
     return submissions
+
+
+@lru_cache(maxsize=1)
+def _read_scene_to_log(attr_csv: Path = DEFAULT_ATTR_CSV) -> dict[str, str]:
+    """Build a ``scene_token -> log_name`` map from the attributes CSV."""
+    df = pd.read_csv(
+        attr_csv, usecols=["log_name", "previous_original_scene_initial_token"]
+    ).drop_duplicates("previous_original_scene_initial_token")
+    return dict(zip(df["previous_original_scene_initial_token"], df["log_name"]))
+
+
+@lru_cache(maxsize=64)
+def _read_log_frames(log_path: Path) -> dict[str, dict]:
+    """Load a navsim log pickle and index frames by ``token``."""
+    frames = pickle.loads(log_path.read_bytes())
+    return {f["token"]: f for f in frames}
+
+
+def read_ego_state(
+    token: str,
+    attr_csv: Path = DEFAULT_ATTR_CSV,
+    logs_dir: Path = DEFAULT_LOGS_DIR,
+) -> dict[str, Any]:
+    """Return ego speed, navigation command, and related metadata at t=0.
+
+    Args:
+        token: Scene token (``previous_original_scene_initial_token`` from the
+            synthetic-scenes attribute table).
+        attr_csv: Path to ``synthetic_scenes_attributes.csv``.
+        logs_dir: Directory containing the navsim log pickles.
+
+    Returns:
+        Dict with keys ``token``, ``log_name``, ``frame_idx``, ``timestamp``,
+        ``speed_mps``, ``vx``, ``vy``, ``ax``, ``ay``, ``driving_command``
+        (one-hot array), ``driving_command_label`` (``LEFT``/``STRAIGHT``/
+        ``RIGHT``/``UNKNOWN``).
+    """
+    log_name = _read_scene_to_log(attr_csv)[token]
+    frame = _read_log_frames(logs_dir / f"{log_name}.pkl")[token]
+    vx, vy, ax, ay = frame["ego_dynamic_state"]
+    cmd = frame["driving_command"]
+    return {
+        "token": token,
+        "log_name": log_name,
+        "frame_idx": frame["frame_idx"],
+        "timestamp": frame["timestamp"],
+        "speed_mps": hypot(vx, vy),
+        "vx": vx,
+        "vy": vy,
+        "ax": ax,
+        "ay": ay,
+        "driving_command": cmd,
+        "driving_command_label": DRIVING_CMD_LABELS[int(cmd.argmax())],
+    }
 
 
 def _dedup_submissions(submissions: list[Submission]) -> list[Submission]:
