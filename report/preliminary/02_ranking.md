@@ -28,7 +28,7 @@ For navhard (~50 models × ~225 routes, continuous EPDMS) IRT is the natural fit
 
 ## Problems
 
-1. **Low-N is hostile to 2PL.** 2PL wants ≥500 subjects; 1PL works at 100–200 with Bayesian priors. At 50 models, alpasim is well below the comfort zone — robustness issues are textbook-predictable.
+1. **Low-N is hostile to 2PL.** 2PL wants ≥500 subjects; 1PL works at 100–200 with Bayesian priors. At 50 models, navhard is well below the comfort zone — robustness issues are textbook-predictable.
 2. **Mean-field VI has a known failure mode.** py-irt's factorized posterior cannot capture the ability–difficulty correlation. Different seeds → different valid-but-incomparable modes.
 3. **Scale indeterminacy.** IRT models are invariant to joint shifts/rescales of ability and difficulty. Every fit picks its own origin and scale unless anchored.
 4. **Binarizing continuous responses loses information.** py-irt is binary-only; EPDMS is continuous. β³-IRT exists but is thinly adopted (~80 citations, original code unmaintained).
@@ -40,21 +40,6 @@ For navhard (~50 models × ~225 routes, continuous EPDMS) IRT is the natural fit
 :::{important}
 **The paradigm is right, the implementation isn't.** IRT-style latent ranking fits 50×225 continuous EPDMS. But py-irt 2PL via mean-field Pyro SVI is a poor match for the data regime — the observed robustness issue is well-predicted by textbook psychometrics.
 :::
-
-### Fixes, in ascending effort
-
-- **Drop to 1PL/Rasch first.** Stable at 100–200 subjects with Bayesian priors. If rankings stabilize, ship 1PL. *Low effort, high information.*
-- **Swap mean-field VI for NUTS.** On 50×225, numpyro NUTS runs in seconds. ~50 LOC rewrite. Attacks the VI failure mode and gives honest posterior CIs.
-- **Bootstrap over items.** Resample the 225 routes, refit, record ranks. Model-agnostic rank CIs — the Chatbot Arena pattern.
-- **β³-IRT for continuous scores.** ~100 LOC in Pyro. Only if the above don't close the gap; budget implementation time.
-- **Anchor items.** Pin 5–10 golden routes across runs for comparability. Not a robustness fix.
-- **`mirt` as sanity baseline.** If py-irt and `mirt` disagree on ranking, trust `mirt`.
-
-### Strategic positioning
-
-- The **item-rich, subject-poor, continuous-response** regime is nearly unstudied.
-- A clean contribution — "robust IRT-style ranking with ~50 subjects and graded scores" — would pair naturally with a NAVSIM-v3 / Bench2Drive-style release.
-- **Avoid** the neural / amortized IRT line — crowded, presumes large model pools driving labs don't have.
 
 ## Where to read more
 
