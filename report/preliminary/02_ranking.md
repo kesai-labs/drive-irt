@@ -108,7 +108,10 @@ Active directions in 2024–2026:
 ## Conclusions
 
 :::{important}
-Averaging fails structurally at both model- and item-ranking. Latent-variable models (IRT, BT, graph/rank-aggregation) have been the right answer since Thurstone. The live question is *which* model and *which* inference method for a given regime — response type, subject/item ratio, paired vs per-item.
+- Averaging fails structurally at both model- and item-ranking — not a tuning issue.
+- Latent-variable models (IRT, BT, graph/rank-aggregation) have been the right frame since Thurstone (1927).
+- The live question is *which* latent model + *which* inference method fit a given regime.
+- Three axes pick the method: response type (binary/pairwise/ranked/continuous), subject/item ratio, paired vs per-item evaluation.
 :::
 
 ## Implications for AlpaSim / navhard
