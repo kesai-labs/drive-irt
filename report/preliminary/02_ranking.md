@@ -129,13 +129,6 @@ Actions, ascending effort:
 
 Opening: classical IRT made honestly robust in the *item-rich, subject-poor, continuous-response* corner — untouched by the LLM-eval wave, directly relevant to driving benchmarks.
 
-## Where to read more
-
-- Psychometrics foundations: Embretson & Reise, *Item Response Theory for Psychologists* [^embretson2000]; Hambleton, Swaminathan & Rogers, *Fundamentals of IRT* [^hambleton1991].
-- Explanatory IRT / GLMM view: De Boeck & Wilson, *Explanatory Item Response Models* [^deboeck2004].
-- LLM-eval IRT: Rodriguez et al. ACL 2021 [^rodriguez2021]; Polo et al. *tinyBenchmarks* ICML 2024 [^polo2024].
-- Sample-size guidance: Schroeders & Gnambs AMPPS 2025 [^schroeders2025].
-
 ## References
 
 [^thurstone1927]: Thurstone, L. L. (1927). A law of comparative judgment. *Psychological Review*, 34(4).
