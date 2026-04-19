@@ -1,7 +1,7 @@
 ---
 myst:
   html_meta:
-    description: "Research report for AlpaSim Metric: IRT-based evaluation for NAVSIM."
+    description: "Research report for AlpaSim Metric."
 ---
 
 # AlpaSim Metric
