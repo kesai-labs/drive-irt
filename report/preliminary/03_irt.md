@@ -1,4 +1,4 @@
-# IRT: Maths and Inference - a Tutorial
+# 3. IRT: Introduction
 
 Goal: a complete working picture of Item Response Theory without prior background. We cover four variants (**1PL**, **2PL**, **$\beta^3$-IRT**, **non-parametric IRT**), two fitting algorithms (**mean-field VI, NUTS**), and how to put **error bars** on the ranking.
 
