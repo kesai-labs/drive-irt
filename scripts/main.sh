@@ -13,3 +13,6 @@ export OPENSCENE_DATA_ROOT="$PROJECT_ROOT/3rd_party/navsim_workspace/dataset"
 
 # Activate conda environment
 conda activate alpasim_metric
+
+# Hydra settings
+export HYDRA_FULL_ERROR=1
