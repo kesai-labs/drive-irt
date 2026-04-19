@@ -19,6 +19,7 @@ from py_irt.dataset import Dataset
 from py_irt.training import IrtModelTrainer
 from scipy.special import expit
 
+from alpasim_metric.common.help import set_seed
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,
     RankingResult,
@@ -38,6 +39,7 @@ class TwoPLIrt(RankingAlgorithm):
         lr_decay: Exponential decay factor applied each epoch.
         priors: Prior specification for py-irt (e.g. ``"vague"``, ``"hierarchical"``).
         log_every: Log training progress every N epochs.
+        seed: Random seed for reproducibility.
         device: Torch device string ("cpu" or "cuda").
     """
 
@@ -51,6 +53,7 @@ class TwoPLIrt(RankingAlgorithm):
         lr_decay: float,
         priors: str,
         log_every: int,
+        seed: int,
         device: str,
     ) -> None:
         self.threshold = threshold
@@ -60,6 +63,7 @@ class TwoPLIrt(RankingAlgorithm):
         self.lr_decay = lr_decay
         self.priors = priors
         self.log_every = log_every
+        self.seed = seed
         self.device = device
 
     @jt.jaxtyped(typechecker=beartype)
@@ -80,6 +84,8 @@ class TwoPLIrt(RankingAlgorithm):
             Ranking ordered by IRT ability (best first). item_params
             contains "difficulty" and "discrimination" in scene_tokens order.
         """
+        set_seed(self.seed)
+
         binary = (response_matrix >= self.threshold).astype(float)
 
         wide_df = pd.DataFrame(binary, index=submission_ids, columns=scene_tokens)

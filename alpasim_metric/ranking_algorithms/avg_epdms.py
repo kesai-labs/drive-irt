@@ -7,6 +7,7 @@ import numpy as np
 import numpy.typing as npt
 from beartype import beartype
 
+from alpasim_metric.common.help import set_seed
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,
     RankingResult,
@@ -14,7 +15,16 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 
 
 class AvgEpdms(RankingAlgorithm):
-    """Rank submissions by their mean score across all scenes."""
+    """Rank submissions by their mean score across all scenes.
+
+    Args:
+        seed: Random seed for reproducibility (no randomness here; kept for
+            interface consistency with stochastic ranking algorithms).
+    """
+
+    @beartype
+    def __init__(self, seed: int) -> None:
+        self.seed = seed
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -33,6 +43,8 @@ class AvgEpdms(RankingAlgorithm):
         Returns:
             Ranking ordered by mean score (best first).
         """
+        set_seed(self.seed)
+
         mean_scores = response_matrix.mean(axis=1)
         order = np.argsort(-mean_scores)
 
