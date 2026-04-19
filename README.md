@@ -9,8 +9,8 @@
   - [Cache EPDMS metrics](#cache-epdms-metrics)
 - [uv Cheatsheet](#uv-cheatsheet)
 - [Work Flow](#work-flow)
-  - [Prepare Data](#prepare-data)
-  - [Produce ranking](#produce-ranking)
+  - [Prepare NAVHARD Data](#prepare-navhard-data)
+  - [Produce Ranking](#produce-ranking)
 
 
 ## Setup Repository
@@ -125,7 +125,7 @@ uv lock                                # Refresh the lock file
 
 ## Work Flow
 
-### Prepare NAVHARD Data
+### Prepare NavHard Data
 
 Run NavHard evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
 

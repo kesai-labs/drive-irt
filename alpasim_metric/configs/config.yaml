@@ -1,5 +1,5 @@
 defaults:
-  - ranking_algorithms: 2pl_irt
+  - ranking_algorithms: 1pl_irt
   - datasets: navhard_leaderboard
   - _self_
 
