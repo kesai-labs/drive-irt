@@ -1,1 +1,15 @@
 _target_: alpasim_metric.datasets.NavHardLeaderboard
+deduplicate_submissions: true
+exclude_submission: [
+  "1ec8c5e5-7c41-400a-a6e1-76057f2af49e-022c4beabdbac81614984f5c89244be7c8c8851d__d80515fc-1406-43ba-909d-66984cd4078e",
+  "bc4c20d3-e9da-4f27-a46d-8189da6c0653-b853efdf8248b1de208e819613923c242c888992__35968a81-1bc1-47e0-b4e0-5dfc81d93006",
+  "a7543bfa-8568-4667-bdd4-6fcac536aa4d-c0361b4644644df71dc468f31ec15aa3032b6bbb__12cc16e4-1114-4482-b94e-f5a9902ae5cc",
+  "65ba2d97-a452-437a-bc86-32160b2bf029-46fce26bc791749541e1ec5a0f9b398adb7253d4__8ce1bf52-67f6-4c00-810b-a4a7d8bd12b6",
+  "e11e1bed-e6cc-4002-b9b2-d02679040a27-a8284dad8f84213e8f1024a1a2df0be384729453__e8e1b27b-3b94-4825-a347-1de8a5a7c6bd",
+
+]
+team_names_conversion: {
+  "**DrivoR**": "DrivoR",
+  "davar": "Davar",
+  "anbc": "ANBC",
+}
