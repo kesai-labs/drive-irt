@@ -19,7 +19,7 @@ class NavHardLeaderboard(Dataset):
 
     Paths are hardcoded in :mod:`.paths`. Each sub-directory under
     :data:`.paths.EVALS_DIR` corresponds to one submission and contains a
-    ``*_per_scene.csv`` file with per-scene AlpaSim scores.
+    ``*_per_scene.csv`` file with per-scene Alpasim scores.
 
     Args:
         deduplicate_submissions: Collapse same-team submissions with identical

@@ -158,7 +158,7 @@ data/navhard/
 outputs/navhard_evaluations/
 └── {team_id}-{commit_sha}__{eval_run_uuid}/
     ├── {timestamp}.csv             # NAVSIM original per-scene scores (5,915 rows, see below)
-    ├── {timestamp}_alpasim.csv     # AlpaSim re-evaluation scores (450 rows, see below)
+    ├── {timestamp}_alpasim.csv     # Alpasim re-evaluation scores (450 rows, see below)
     ├── code/                       # snapshot of evaluation code
     ├── run_pdm_score_from_submission_per_route.log
     └── log.txt, local_eval.out, local_eval.err

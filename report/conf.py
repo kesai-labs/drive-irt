@@ -1,6 +1,6 @@
-"""Sphinx configuration for the AlpaSim Metric research report."""
+"""Sphinx configuration for the Alpasim Metric research report."""
 
-project = "AlpaSim Metric"
+project = "Alpasim Metric"
 author = "Long Nguyen"
 copyright = "2026, Long Nguyen"
 
@@ -29,7 +29,7 @@ templates_path = ["_templates"]
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
 html_theme = "furo"
-html_title = "AlpaSim Metric"
+html_title = "Alpasim Metric"
 html_static_path = ["_static"]
 html_css_files = ["custom.css"]
 html_show_sourcelink = False

@@ -1,10 +1,10 @@
 ---
 myst:
   html_meta:
-    description: "Research report for AlpaSim Metric."
+    description: "Research report for Alpasim Metric."
 ---
 
-# AlpaSim Metric
+# Alpasim Metric
 
 Research report accompanying the [alpasim-metric](https://github.com/ln2697/alpasim-metric) repository.
 

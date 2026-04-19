@@ -1,4 +1,4 @@
-# AlpaSim Metric Development
+# Alpasim Metric Development
 
 Reference documents in [docs/](docs/):
 

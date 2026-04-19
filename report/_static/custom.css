@@ -71,6 +71,52 @@ article table.docutils tbody tr:nth-child(even) {
 }
 
 /* ==========================================================================
+   Captions: always bottom, for both figures and tables
+   ========================================================================== */
+
+/* Sphinx renders table captions inside a <caption> element by default at top.
+   Force it to render below the table. */
+article table.docutils caption,
+article .table-wrapper caption,
+article table caption {
+    caption-side: bottom;
+    padding-top: 0.6em;
+    padding-bottom: 0.2em;
+    text-align: left;
+    font-size: 0.92em;
+    color: var(--color-foreground-secondary);
+}
+
+/* Sphinx also wraps table-with-caption in a <figure class="table"> whose
+   <figcaption> lives at the top of the DOM. Re-order visually. */
+article figure.table,
+article figure.align-default:has(> table) {
+    display: flex;
+    flex-direction: column;
+}
+
+article figure.table > figcaption,
+article figure.align-default:has(> table) > figcaption {
+    order: 2;
+    padding-top: 0.6em;
+    font-size: 0.92em;
+    color: var(--color-foreground-secondary);
+}
+
+article figure.table > table,
+article figure.align-default:has(> table) > table {
+    order: 1;
+}
+
+/* Figure captions (images) are already below by default in Sphinx/Furo,
+   but normalise styling for consistency. */
+article figure > figcaption {
+    font-size: 0.92em;
+    color: var(--color-foreground-secondary);
+    padding-top: 0.4em;
+}
+
+/* ==========================================================================
    Grid cards (sphinx-design) polish
    ========================================================================== */
 
