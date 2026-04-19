@@ -38,4 +38,3 @@ Consequences:
 
 - Full research overview: [Notion: Efficient ML Model Evaluation](https://www.notion.so/338be691ec9d81b98c12c299e4ba4bb8)
 - Critical meta-analysis: [How Benchmark Prediction Misses the Mark (NeurIPS'25)](https://arxiv.org/abs/2506.07673)
-- Integrated tooling: EleutherAI `lm-evaluation-harness` (metabench), Stanford CRFM HELM (REEval)
