@@ -1,6 +1,6 @@
 # Efficient Evaluation: Literature Research
 
-## What it is
+## Overview
 
 Large benchmarks (MMLU 14k, HELM, Open LLM Leaderboard) are expensive to run at scale. **Efficient evaluation** asks: can we recover accurate scores and rankings from a **small fraction** of items? Techniques borrow from psychometrics (IRT), information theory, and active learning. Current best results: **80–99% cost reduction at 1–3% error** on interpolation.
 
@@ -25,7 +25,7 @@ Large benchmarks (MMLU 14k, HELM, Open LLM Leaderboard) are expensive to run at 
 5. **Contamination blind spot.** If the selected subset contains training-leaked items, the compressed benchmark *amplifies* the bias.
 6. **Modality gap.** Almost all work is NLP. Driving, robotics, embodied AI benchmarks are untouched.
 
-## Actionable for alpasim-metric
+## Conclusions
 
 **Bottom line: efficient evaluation is out of range for our current scale.** The methods above exist to compress benchmarks of 10³–10⁵ items. NAVSIM has **225 routes**; alpasim will have **~900 routes**. A "1% subset" is 2–9 items — meaningless. There is nothing to compress.
 

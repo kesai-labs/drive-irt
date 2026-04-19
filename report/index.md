@@ -8,8 +8,6 @@ myst:
 
 Research report accompanying the [alpasim-metric](https://github.com/ln2697/alpasim-metric) repository.
 
-AlpaSim extends NAVSIM-style closed-loop evaluation with **route-level difficulty**, **robust ranking**, and **calibrated uncertainty** — aimed at ~50 planners × ~900 routes with continuous EPDMS scores.
-
 ::::{grid} 1 1 2 2
 :gutter: 3
 :margin: 2
@@ -18,7 +16,7 @@ AlpaSim extends NAVSIM-style closed-loop evaluation with **route-level difficult
 :link: preliminary/index
 :link-type: doc
 
-Literature digests on efficient evaluation and ranking. Where the field is, what's in scope for AlpaSim, what to avoid.
+Literature digests on efficient evaluation, ranking, theory, etc.
 :::
 
 :::{grid-item-card} 🧪 Experiments
