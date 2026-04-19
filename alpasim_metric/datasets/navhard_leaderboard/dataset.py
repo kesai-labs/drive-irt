@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from beartype import beartype
 
 from alpasim_metric.datasets.abstract_dataset import Dataset
+from alpasim_metric.datasets.navhard_leaderboard.paths import EVALS_DIR
 from alpasim_metric.datasets.navhard_leaderboard.read import read_scores
 
 log = logging.getLogger(__name__)
@@ -18,17 +17,13 @@ log = logging.getLogger(__name__)
 class NavHardLeaderboard(Dataset):
     """NavHard leaderboard evaluations on disk.
 
-    Each sub-directory under ``evals_dir`` corresponds to one submission and
-    contains a ``*_per_scene.csv`` file with per-scene AlpaSim scores.
-
-    Args:
-        evals_dir: Root directory containing one sub-directory per
-            evaluation run.
+    Paths are hardcoded in :mod:`.paths`. Each sub-directory under
+    :data:`.paths.EVALS_DIR` corresponds to one submission and contains a
+    ``*_per_scene.csv`` file with per-scene AlpaSim scores.
     """
 
-    @beartype
-    def __init__(self, evals_dir: Path | str) -> None:
-        self.evals_dir = Path(evals_dir)
+    def __init__(self) -> None:
+        self.evals_dir = EVALS_DIR
 
     def load(self) -> None:
         """Scan ``evals_dir`` and build the (S, T) response matrix."""

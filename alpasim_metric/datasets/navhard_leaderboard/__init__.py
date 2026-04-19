@@ -2,11 +2,14 @@
 
 from alpasim_metric.datasets.navhard_leaderboard.data_classes import Submission
 from alpasim_metric.datasets.navhard_leaderboard.dataset import NavHardLeaderboard
+from alpasim_metric.datasets.navhard_leaderboard.paths import (
+    ATTR_CSV,
+    EVALS_DIR,
+    INFO_DIR,
+    LOGS_DIR,
+    TEAMS_PATH,
+)
 from alpasim_metric.datasets.navhard_leaderboard.read import (
-    DEFAULT_ATTR_CSV,
-    DEFAULT_INFO_DIR,
-    DEFAULT_LOGS_DIR,
-    DEFAULT_TEAMS_PATH,
     DrivingCommand,
     clean_team_name,
     extract_submission_id,
@@ -21,10 +24,11 @@ from alpasim_metric.datasets.navhard_leaderboard.read import (
 __all__ = [
     "NavHardLeaderboard",
     "Submission",
-    "DEFAULT_ATTR_CSV",
-    "DEFAULT_INFO_DIR",
-    "DEFAULT_LOGS_DIR",
-    "DEFAULT_TEAMS_PATH",
+    "ATTR_CSV",
+    "EVALS_DIR",
+    "INFO_DIR",
+    "LOGS_DIR",
+    "TEAMS_PATH",
     "DrivingCommand",
     "clean_team_name",
     "extract_submission_id",

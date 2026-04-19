@@ -15,13 +15,12 @@ from typing import Any
 import pandas as pd
 
 from alpasim_metric.datasets.navhard_leaderboard.data_classes import Submission
-
-DEFAULT_TEAMS_PATH = Path("data/navhard/teams.json")
-DEFAULT_INFO_DIR = Path("data/navhard/submission_info")
-DEFAULT_ATTR_CSV = Path(
-    "3rd_party/navsim_workspace/dataset/navhard_two_stage/synthetic_scenes_attributes.csv"
+from alpasim_metric.datasets.navhard_leaderboard.paths import (
+    ATTR_CSV,
+    INFO_DIR,
+    LOGS_DIR,
+    TEAMS_PATH,
 )
-DEFAULT_LOGS_DIR = Path("3rd_party/navsim_workspace/dataset/navsim_logs/test")
 
 
 class DrivingCommand(enum.IntEnum):
@@ -78,7 +77,7 @@ def extract_submission_id(eval_dir: str, team_id: str) -> str:
     return eval_dir[len(team_id) + 1 :]
 
 
-def read_team_names(teams_path: Path = DEFAULT_TEAMS_PATH) -> dict[str, str]:
+def read_team_names(teams_path: Path = TEAMS_PATH) -> dict[str, str]:
     """Read ``teams.json`` and return a mapping of team ID to cleaned name.
 
     Args:
@@ -98,7 +97,7 @@ def _parse_submission_datetime(dt_str: str) -> datetime:
 
 
 def read_submission_info(
-    info_dir: Path = DEFAULT_INFO_DIR,
+    info_dir: Path = INFO_DIR,
 ) -> dict[str, dict]:
     """Read all submission-info JSONs and return metadata keyed by submission ID.
 
@@ -147,8 +146,8 @@ def read_scores(eval_dir: Path) -> pd.Series:
 
 def load_submissions(
     evals_dir: Path,
-    teams_path: Path = DEFAULT_TEAMS_PATH,
-    info_dir: Path = DEFAULT_INFO_DIR,
+    teams_path: Path = TEAMS_PATH,
+    info_dir: Path = INFO_DIR,
     dedup: bool = False,
 ) -> list[Submission]:
     """Load all evaluated submissions, joining teams, metadata, and scores.
@@ -205,7 +204,7 @@ def load_submissions(
 
 
 @lru_cache(maxsize=1)
-def _read_scene_to_log(attr_csv: Path = DEFAULT_ATTR_CSV) -> dict[str, str]:
+def _read_scene_to_log(attr_csv: Path = ATTR_CSV) -> dict[str, str]:
     """Build a ``scene_token -> log_name`` map from the attributes CSV."""
     df = pd.read_csv(
         attr_csv, usecols=["log_name", "previous_original_scene_initial_token"]
@@ -222,8 +221,8 @@ def _read_log_frames(log_path: Path) -> dict[str, dict]:
 
 def read_ego_state(
     token: str,
-    attr_csv: Path = DEFAULT_ATTR_CSV,
-    logs_dir: Path = DEFAULT_LOGS_DIR,
+    attr_csv: Path = ATTR_CSV,
+    logs_dir: Path = LOGS_DIR,
 ) -> dict[str, Any]:
     """Return ego speed, navigation command, and related metadata at t=0.
 
