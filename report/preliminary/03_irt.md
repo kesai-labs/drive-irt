@@ -1,6 +1,6 @@
 # 3. IRT: Maths and Inference - a Tutorial
 
-Goal: a complete working picture of Item Response Theory without prior background. We cover four variants (**1PL**, **2PL**, **$\beta^3$-IRT**, **non-parametric IRT**), two inference machines (**mean-field VI, NUTS**), and how to put **error bars** on the ranking.
+Goal: a complete working picture of Item Response Theory without prior background. We cover four variants (**1PL**, **2PL**, **$\beta^3$-IRT**, **non-parametric IRT**), two fitting algorithms (**mean-field VI, NUTS**), and how to put **error bars** on the ranking.
 
 References: [nd-ball/py-irt](https://github.com/nd-ball/py-irt), [yc14600/beta3_IRT](https://github.com/yc14600/beta3_IRT).
 
@@ -113,9 +113,11 @@ The **Item Characteristic Curve (ICC)** is $\theta \mapsto \mathbb{E}[X_{s,n} \m
 | $0 < \alpha_n < 1$ | anti-sigmoid | weak discrimination |
 | $\alpha_n < 0$ | **mirrored** | **flags noisy / mis-labelled items** |
 
-### 3.2.4 Non-parametric IRT
+### 3.2.4 Non-parametric IRT: the Mokken $H$ diagnostic
 
-**Idea.** Drop the logistic/Beta assumption. Keep only the *ordering*.
+**Context.** Non-parametric IRT (NIRT) is a 1970s-90s research program that drops the logistic/Beta link and keeps only monotonicity. As a *ranking* method it offers little beyond "add up the scores," and modern flexible-ICC work uses $\beta^3$-IRT or GP-IRT instead of Ramsay's 1991 kernel smoother. The Python ecosystem reflects this: `py-irt` and `girth` are parametric-only, and there is no mainstream NIRT package.
+
+**What NIRT does give you that parametric IRT doesn't:** a standard test of whether the "one latent $\theta$ drives all responses" assumption - which every parametric IRT model makes - actually holds. That test is the **Loevinger-Mokken $H$ coefficient**, and it is worth keeping even if nothing else from NIRT is.
 
 **Mokken (1971) - monotone homogeneity.** Assume:
 
@@ -123,9 +125,9 @@ The **Item Characteristic Curve (ICC)** is $\theta \mapsto \mathbb{E}[X_{s,n} \m
 2. Given $\theta$, item responses are independent.
 3. $P_n(\theta)$ is non-decreasing in $\theta$ for every $n$.
 
-Consequence: **rank subjects by raw sum score** $X_+^{(s)} = \sum_n X_{s,n}$. No $\theta$ estimation, no gradients.
+Under (1)-(3), raw sum score $X_+^{(s)} = \sum_n X_{s,n}$ is a sufficient ordering of subjects - so if the assumptions hold, the full parametric machinery is not strictly needed to *rank*. The practical value is the converse: if sum-score ordering and 1PL $\hat\theta$ ordering disagree badly, one of the assumptions is violated.
 
-**Scale quality** is measured by the **Loevinger-Mokken $H$ coefficients**:
+**The $H$ coefficients** quantify how close the data is to a Guttman-scalable pattern (strong, weak alike always failing hard items; strong always passing easy ones):
 
 $$H_{ij} = \frac{\mathrm{Cov}(X_i, X_j)}{\mathrm{Cov}(X_i, X_j)_{\max}}, \qquad H_i = \frac{\sum_{j \ne i} \mathrm{Cov}(X_i, X_j)}{\sum_{j \ne i} \mathrm{Cov}(X_i, X_j)_{\max}}, \qquad H = \frac{\sum_{i<j} \mathrm{Cov}(X_i, X_j)}{\sum_{i<j} \mathrm{Cov}(X_i, X_j)_{\max}}.$$
 
@@ -138,15 +140,9 @@ $\mathrm{Cov}_{\max}$ is the largest covariance compatible with the marginals (a
 | $[0.4, 0.5)$ | medium |
 | $\ge 0.5$ | strong |
 
-**Ramsay (1991) - kernel-smoothed ICC.** Map sum scores to pseudo-abilities $\theta_s = \Phi^{-1}(\mathrm{rank}(X_+^{(s)}) / (N+1))$, then smooth [^ramsay1991]:
+Item-level $H_i < 0.3$ flags a bad item (not driven by $\theta$, e.g. noisy or measuring something else); scale-level $H < 0.3$ flags a bad *benchmark* (multi-dimensional, no single ability to estimate). Rolling $H$ from scratch is ~20 lines.
 
-$$\hat P_n(\theta) \;=\; \frac{\sum_s K\!\big((\theta - \theta_s) / h\big)\, X_{s,n}}{\sum_s K\!\big((\theta - \theta_s) / h\big)}.$$
-
-Gaussian or Epanechnikov kernel; Silverman bandwidth $h = 1.06\,\hat\sigma\,N^{-1/5}$.
-
-**Python status**: no mainstream NIRT package. `py-irt`, `girth` are parametric only. Rolling your own $H$ coefficient takes ~20 lines.
-
-## 3.3 Inference
+## 3.3 Fitting algorithms
 
 Same latents, same priors - two ways to actually fit them.
 
@@ -234,9 +230,9 @@ for epoch in range(T):
 
 See [`beta3_irt.py:197-223`](../../alpasim_metric/ranking_algorithms/beta3_irt.py#L197-L223) for the `requires_grad` toggling.
 
-### 3.3.4 Non-parametric IRT - no real inference
+### 3.3.4 Non-parametric IRT - no fitting
 
-Rank subjects by $X_+^{(s)}$. Compute $H$. If $H_i < 0.3$ for any item, drop it or abandon unidimensionality. For Ramsay's kernel ICC, pick a bandwidth and evaluate.
+Rank subjects by $X_+^{(s)}$. Compute $H$. If $H_i < 0.3$ for any item, drop it or abandon unidimensionality.
 
 ## 3.4 Intervals
 
@@ -331,7 +327,7 @@ Regime: $S \approx 20$-$50$, $N = 225$ routes ($\sim 900$ after expansion), cont
 - **1PL** is the right default in subject-poor regimes.
 - **2PL** adds per-item discrimination at the cost of needing more subjects.
 - **$\beta^3$-IRT** is the native model for continuous $(0, 1)$ responses; negative $\alpha_n$ flags noisy items.
-- **Non-parametric IRT** gives assumption-checking and rank-by-sum-score without a functional form; the Python ecosystem is a gap.
+- **Non-parametric IRT** is mostly historical as a ranking method, but its **Mokken $H$ coefficient** is the standard unidimensionality check for any IRT model - keep it as a diagnostic gate.
 - **Mean-field VI** is fast but biased - underestimates variance, loses the $\theta$-$\beta$ correlation ridge; never the only fitter reported.
 - **NUTS** is the honest ground truth at our scale: minutes of compute, correct intervals, identifiability diagnostics for free.
 - **Hierarchy-SVI** is the specific fix for $\beta^3$'s sign-flip non-identifiability - not a general-purpose scheme.

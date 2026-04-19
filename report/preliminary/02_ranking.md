@@ -82,17 +82,6 @@ graph TD
 
 Two axes dominate the choice: **response type** (binary / pairwise / ranked / continuous) and **subject-to-item ratio**. Sample-size thresholds above follow Schroeders & Gnambs [^schroeders2025] and classical psychometrics guidance [^hambleton1991]. Rank-aggregation and graph methods (Kemeny–Young, Rank Centrality, HodgeRank) are orthogonal fallbacks when the data is ordinal/partial and no parametric model is wanted.
 
-## Futures
-
-Active directions in 2024–2026:
-
-- **Amortised / neural IRT.** Replace per-item MCMC with inference networks (PSN-IRT, ATLAS-style); scales to huge item banks but still assumes many subjects.
-- **Continuous-response IRT.** $\beta^3$-IRT [^b3irt2019] and successors operationalise graded responses natively; well-suited to continuous-score benchmarks.
-- **Active benchmark curation.** Coresets and IRT-guided item selection [^frick2024] shrink benchmarks while preserving ranking fidelity.
-- **Pairwise/arena evaluation for LLMs.** Chatbot Arena [^arena2024], MT-Bench [^mtbench2023], AlpacaEval length-controlled [^alpaca2024]: BT-style, rapidly-scaling, with ongoing work on intransitivity and judge reliability.
-- **Uncertainty-first IRT.** Full-Bayesian NUTS replacing VI, bootstrap subject/item CIs, posterior-predictive checks.
-- **Small-subject psychometrics.** Recent simulation work [^schroeders2025] and Bayesian-prior hierarchical IRT are the natural fit for item-rich, subject-poor regimes.
-
 ## Implications
 
 Regime: small subject pool, many items, continuous scores in $[0, 1]$; the left branch of the decision tree, opposite diagonal from the 2024–2026 LLM-eval wave. Paradigm (IRT) right; the off-the-shelf default (`py-irt` 2PL + mean-field SVI) is wrong for this regime [^schroeders2025][^blei2017].
