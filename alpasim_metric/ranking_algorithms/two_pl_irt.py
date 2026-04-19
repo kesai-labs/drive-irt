@@ -82,7 +82,7 @@ class TwoPLIrt(RankingAlgorithm):
         """
         binary = (response_matrix >= self.threshold).astype(float)
 
-        wide_df = pd.DataFrame(binary, index=submission_ids, columns=scene_tokens)  # pyright: ignore[reportArgumentType]
+        wide_df = pd.DataFrame(binary, index=submission_ids, columns=scene_tokens)
         dataset = Dataset.from_pandas(wide_df)
 
         config = IrtConfig(
