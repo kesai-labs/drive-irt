@@ -1,8 +1,10 @@
-# 3. IRT: Maths and Inference - a Tutorial
+# IRT: Maths and Inference - a Tutorial
 
 Goal: a complete working picture of Item Response Theory without prior background. We cover four variants (**1PL**, **2PL**, **$\beta^3$-IRT**, **non-parametric IRT**), two fitting algorithms (**mean-field VI, NUTS**), and how to put **error bars** on the ranking.
 
 References: [nd-ball/py-irt](https://github.com/nd-ball/py-irt), [yc14600/beta3_IRT](https://github.com/yc14600/beta3_IRT).
+
+**Context for this note.** We are building a benchmark-evaluation layer on top of NAVSIMv2 (an open-loop autonomous-driving planner benchmark). The per-scene score produced by NAVSIMv2 is called **EPDMS** and lives in $[0, 1]$ (higher = better). **navhard** is the hard subset of NAVSIMv2 scenes. In the language below: a *subject* is a driving planner we evaluate; an *item* is a scene/route in navhard; the response $X_{s,n}$ is the planner's EPDMS on that scene. We want a defensible ranking of planners, with error bars - IRT is the tool we are evaluating for that job. Section numbering (§3.x) is retained from the parent document; nothing outside this note is required to follow it.
 
 ## 3.1 Setup
 
@@ -34,7 +36,7 @@ Each model specifies the two ingredients that *define* the posterior via Bayes' 
 - **Likelihood** $p(X \mid \theta, \beta, \alpha)$ - the data-generating story;
 - **Priors** $p(\theta), p(\beta), p(\alpha)$ - before-data beliefs; also fixes scale/support (e.g. $\alpha > 0$).
 
-**Vague vs hierarchical priors.** All models in this section use **vague (flat) priors** - hyperparameters are hard-coded, e.g. $\theta_s \sim \mathcal{N}(0, 1)$. A **hierarchical prior** instead learns those hyperparameters from data: $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$ with $\mu_\theta, \sigma_\theta$ themselves drawn from priors. This is what `py-irt`'s `hierarchical` model does [^pyirt2019] - the population mean/variance of ability is inferred, not fixed. Useful when subjects come from a structured population; overkill in our regime ($S \approx 30$).
+**Vague vs hierarchical priors.** All models in this section use **vague (flat) priors** - hyperparameters are hard-coded, e.g. $\theta_s \sim \mathcal{N}(0, 1)$. A **hierarchical prior** instead learns those hyperparameters from data: $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$ with $\mu_\theta, \sigma_\theta$ themselves drawn from priors. This is what `py-irt`'s `hierarchical` model does [^pyirt2019] - the population mean/variance of ability is inferred, not fixed. Useful when subjects come from a structured population.
 
 The posterior itself is intractable (non-conjugate, high-dimensional), so §3.3 introduces two machines to reach it: **SVI** approximates it with a tractable family $q_\phi$ - the **guide** - tuned by ELBO maximisation; **NUTS** draws exact samples and needs no guide.
 
@@ -82,7 +84,7 @@ $$q(\theta, \beta, \alpha) \;=\; \prod_k \mathcal{N}(\mu_k, \sigma_k) \qquad \te
 
 ### 3.2.3 $\beta^3$-IRT (continuous responses)
 
-**Motivation.** Our EPDMS scores live in $[0, 1]$, not $\{0, 1\}$. Binarising at some threshold $\tau$ makes the ranking depend on $\tau$ (empirically deltas of up to 50 positions between threshold choices). $\beta^3$-IRT [^b3irt2019] models the continuous response directly with a Beta likelihood. Latents $\theta, \beta$ live on the same $(0, 1)$ scale as the response; $\alpha$ is a power-exponent.
+**Motivation.** EPDMS scores live in $[0, 1]$, not $\{0, 1\}$, so 1PL/2PL do not apply directly. Binarising at some threshold $\tau$ makes the ranking depend on $\tau$ (empirically, deltas of up to 50 positions between threshold choices). $\beta^3$-IRT [^b3irt2019] models the continuous response directly with a Beta likelihood. Latents $\theta, \beta$ live on the same $(0, 1)$ scale as the response; $\alpha$ is a power-exponent.
 
 **Likelihood** (Eq. 3 of the paper):
 
@@ -96,7 +98,7 @@ $$\mathbb{E}[X_{s,n}] \;=\; \sigma\!\big(\alpha_n (\mathrm{logit}(\theta_s) - \m
 
 $$\theta_s \sim \mathrm{Beta}(1, 1), \qquad \beta_n \sim \mathrm{Beta}\!\left(\sum_s (1 - X_{s,n}),\; \sum_s X_{s,n}\right), \qquad \alpha_n \sim \mathcal{N}(1,\, \sigma_\alpha).$$
 
-Data-informed prior on $\beta$: an item everyone fails starts near 1 (hard); one everyone passes starts near 0 (easy). See [`beta3_irt.py:122-126`](../../alpasim_metric/ranking_algorithms/beta3_irt.py#L122-L126).
+Data-informed prior on $\beta$: an item everyone fails starts near 1 (hard); one everyone passes starts near 0 (easy). This is a notable departure from the typical uninformative-prior recipe and is what the original paper recommends.
 
 **Guide** (logit-Normal keeps $\theta, \beta \in (0, 1)$ and enables reparameterisation):
 
@@ -206,12 +208,12 @@ Posterior mean $\to$ point estimate. Posterior quantile / HDI $\to$ credible int
 
 **Use over VI when**: small $S$; you need correct intervals; identifiability is suspect ($\beta^3$'s sign-flip, §3.3.3).
 
-**Where to find it**: NumPyro or PyMC. `py-irt` has `fit_MCMC` but it's not in the CLI.
+**Where to find it**: NumPyro or PyMC. `py-irt` has `fit_MCMC` but it is not exposed in its CLI.
 
 ### 3.3.3 Hierarchy-SVI (the $\beta^3$-IRT special)
 
 :::{warning}
-The name is misleading: "hierarchical SVI" here is an **optimisation schedule**, not a hierarchical *prior* (see §3.2 for that distinction). Same flat priors as everyone else; only the ELBO update order changes.
+The name is misleading: "hierarchical SVI" here is an **optimisation schedule**, not a hierarchical *prior* (§3.2's vague-vs-hierarchical box). Same flat priors as everyone else; only the ELBO update order changes.
 :::
 
 $\beta^3$-IRT has a **non-identifiability**: flipping the sign of $\alpha_n$ and reflecting the $\theta$/$\beta$ relationship gives the same likelihood. Joint SVI can drift into the mirror mode. Fix [^b3irt2019]: alternate between updating the local latents $(\theta, \beta)$ and the global $\alpha$ (a block-coordinate-ascent trick, borrowed from the global/local split in amortised VI).
@@ -228,7 +230,7 @@ for epoch in range(T):
     svi.step(data)                              # global ELBO
 ```
 
-See [`beta3_irt.py:197-223`](../../alpasim_metric/ranking_algorithms/beta3_irt.py#L197-L223) for the `requires_grad` toggling.
+The freeze/unfreeze is implemented by toggling `requires_grad` on the variational parameters each phase.
 
 ### 3.3.4 Non-parametric IRT - no fitting
 
@@ -263,14 +265,14 @@ Trusts the model. Cheap when `fit_irt` is fast.
 ### 3.4.3 Non-parametric bootstrap over items (Arena recipe)
 
 ```python
-for b in range(B):                              # prefer B >= 500; Arena uses 100
+for b in range(B):                              # prefer B >= 500; Chatbot Arena uses 100
     idx        = randint(0, N, size=N)          # resample items with replacement
     theta_b[b] = fit_irt( X[:, idx] ).theta
 
 CI_theta = percentile( theta_b, [2.5, 97.5] )
 ```
 
-**Model-agnostic.** Resample **items** for "what if the benchmark had different routes"; resample **subjects** for "what if the model pool were different". [^arena2024].
+**Model-agnostic.** Resample **items** for "what if the benchmark had different routes"; resample **subjects** for "what if the model pool were different". This is the recipe used by LMSYS Chatbot Arena for their LLM leaderboard confidence intervals [^arena2024].
 
 ### 3.4.4 Posterior credible intervals (NUTS)
 
@@ -311,9 +313,9 @@ Arena's "statistically tied" = rank CIs overlap.
 
 **Default for a paper**: NUTS posterior + HDI on $\theta$ + rank-quantile bars. Fall back to non-parametric item bootstrap ($B \ge 500$) if NUTS is too slow.
 
-## 3.5 Applied to AlpaSim / navhard
+## 3.5 Applied to our benchmark (navhard)
 
-Regime: $S \approx 20$-$50$, $N = 225$ routes ($\sim 900$ after expansion), continuous scores in $[0, 1]$.
+Regime: $S \approx 20$-$50$ planners, $N = 225$ navhard routes ($\sim 900$ after expansion to multiple variants per route), continuous EPDMS scores in $[0, 1]$.
 
 1. **Ranking backbone**: $\beta^3$-IRT on native continuous scores.
 2. **Sanity anchor**: 1PL on binarised scores, fitted with **NUTS** (not mean-field).
