@@ -20,11 +20,18 @@ class RankingResult:
         scores: Corresponding score for each submission (higher = better).
         item_params: Per-scene parameter dict, keys depend on the model.
             Always contains "difficulty". May contain "discrimination", etc.
+        score_uncertainty: Posterior std of each score, aligned with ``scores``.
+            ``None`` if the algorithm does not expose uncertainty.
+        item_param_uncertainty: Per-scene uncertainty for each entry in
+            ``item_params``. Keys must be a subset of ``item_params``'s keys.
+            ``None`` if the algorithm does not expose uncertainty.
     """
 
     submission_ids: list[str]
     scores: jt.Float[npt.NDArray, " S"]
     item_params: dict[str, jt.Float[npt.NDArray, " N"]]
+    score_uncertainty: jt.Float[npt.NDArray, " S"] | None = None
+    item_param_uncertainty: dict[str, jt.Float[npt.NDArray, " N"]] | None = None
 
 
 class RankingAlgorithm(ABC):

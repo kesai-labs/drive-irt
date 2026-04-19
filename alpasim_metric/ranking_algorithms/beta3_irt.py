@@ -242,10 +242,27 @@ class Beta3Irt(RankingAlgorithm):
         else:
             discrimination = pyro.param("a_loc").detach().cpu().numpy()
 
+        # Posterior std. theta/delta live in logit space (pre-sigmoid Normal);
+        # propagate to the displayed (0,1)-space via delta method:
+        # std(sigmoid(x)) ≈ sigmoid(x) * (1 - sigmoid(x)) * std(x).
+        theta_scale = pyro.param("theta_scale").detach().cpu().numpy()
+        delta_scale = pyro.param("delta_scale").detach().cpu().numpy()
+        ability_std = (abilities * (1.0 - abilities) * theta_scale).astype(np.float32)
+        difficulty_std = (difficulty * (1.0 - difficulty) * delta_scale).astype(
+            np.float32
+        )
+        item_param_uncertainty = {"difficulty": difficulty_std}
+        if not self.fixed_a:
+            item_param_uncertainty["discrimination"] = (
+                pyro.param("a_scale").detach().cpu().numpy().astype(np.float32)
+            )
+
         order = np.argsort(-abilities)
 
         return RankingResult(
             submission_ids=[submission_ids[i] for i in order],
             scores=abilities[order],
             item_params={"difficulty": difficulty, "discrimination": discrimination},
+            score_uncertainty=ability_std[order],
+            item_param_uncertainty=item_param_uncertainty,
         )

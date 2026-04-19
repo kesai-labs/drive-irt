@@ -13,6 +13,7 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+import pyro
 from beartype import beartype
 from py_irt.config import IrtConfig
 from py_irt.dataset import Dataset
@@ -119,6 +120,18 @@ class TwoPLIrt(RankingAlgorithm):
         diff = np.array([params["diff"][item_id_to_ix[t]] for t in scene_tokens])
         disc = np.array([params["disc"][item_id_to_ix[t]] for t in scene_tokens])
 
+        # Posterior std from the pyro guide. Ability/diff are Normal — scale_*
+        # is directly the std. Discrimination is LogNormal(loc_slope, scale_slope);
+        # propagate via delta method: std(disc) ≈ disc * scale_slope.
+        ability_std = pyro.param("scale_ability").detach().cpu().numpy()
+        diff_std_raw = pyro.param("scale_diff").detach().cpu().numpy()
+        disc_log_std_raw = pyro.param("scale_slope").detach().cpu().numpy()
+        diff_std = np.array([diff_std_raw[item_id_to_ix[t]] for t in scene_tokens])
+        disc_log_std = np.array(
+            [disc_log_std_raw[item_id_to_ix[t]] for t in scene_tokens]
+        )
+        disc_std = disc * disc_log_std
+
         # Compute 2PL negative log-likelihood from fitted params
         # P(correct) = sigmoid(disc * (ability - diff))
         prob = expit(disc[None, :] * (abilities[:, None] - diff[None, :]))
@@ -129,4 +142,9 @@ class TwoPLIrt(RankingAlgorithm):
             submission_ids=[submission_ids[i] for i in order],
             scores=abilities[order],
             item_params={"difficulty": diff, "discrimination": disc},
+            score_uncertainty=ability_std[order].astype(np.float32),
+            item_param_uncertainty={
+                "difficulty": diff_std.astype(np.float32),
+                "discrimination": disc_std.astype(np.float32),
+            },
         )
