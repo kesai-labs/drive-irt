@@ -1,409 +1,347 @@
-# 3. IRT: Maths and Inference — A Tutorial
+# 3. IRT: Maths and Inference - a Tutorial
 
-This chapter is the maths companion to [2. Ranking](02_ranking.md). It walks through the four IRT variants we actually use or consider — **1PL**, **2PL**, **β³-IRT**, and **non-parametric IRT** — and the three inference machines that fit them: **mean-field variational inference (SVI)**, **NUTS** (full-Bayesian HMC), and **Hierarchy-SVI** (the β³-specific coordinate-ascent trick). We close with **credible / confidence intervals**, because a point estimate without an interval is not a ranking.
+Goal: a complete working picture of Item Response Theory without prior background. We cover four variants (**1PL**, **2PL**, **$\beta^3$-IRT**, **non-parametric IRT**), two inference machines (**mean-field VI, NUTS**), and how to put **error bars** on the ranking.
 
-Companion meeting notes: [06.04.26 Meeting Kashyap](https://www.notion.so/06-04-26-Meeting-Kashyap-33abe691ec9d80a08423ed27b9f0891f). Reference implementations: [nd-ball/py-irt](https://github.com/nd-ball/py-irt) and [yc14600/beta3_IRT](https://github.com/yc14600/beta3_IRT).
+References: [nd-ball/py-irt](https://github.com/nd-ball/py-irt), [yc14600/beta3_IRT](https://github.com/yc14600/beta3_IRT).
 
-## 3.1 The setup in one picture
+## 3.1 Setup
 
-We have a response matrix $X \in \mathbb{R}^{S \times N}$ — **S subjects** (for us: submissions / planners) × **N items** (for us: scenes / routes). Entry $X_{s,n}$ is the score of subject $s$ on item $n$. IRT explains $X_{s,n}$ with **latent variables**:
+- Response matrix $X$ of shape $S \times N$.
+  - $S$ = number of **subjects** (submissions / planners).
+  - $N$ = number of **items** (scenes / routes).
+  - $X_{s,n}$ = score of subject $s$ on item $n$. Binary for 1PL/2PL; continuous in $[0,1]$ for $\beta^3$.
+- We want: a ranking of **subjects** by ability and of **items** by difficulty.
+- Models differ in how many hidden numbers they use:
 
-| Symbol | Name | Per | Support | Meaning |
+| Symbol | Name | Per | Means | Used by |
 |---|---|---|---|---|
-| $\theta_s$ | ability | subject | $\mathbb{R}$ (or $(0,1)$ for β³) | how good the subject is |
-| $\beta_n$ (or $\delta_n$) | difficulty | item | same as $\theta$ | how hard the item is |
-| $\alpha_n$ (or $a_n$) | discrimination | item | $\mathbb{R}_{&gt;0}$ | how sharply the item separates subjects |
-| $c_n$ | guessing | item | $(0,1)$ | floor probability (only 3PL) |
+| $\theta_s$ | ability | subject | how good subject $s$ is | all |
+| $\beta_n$ | difficulty | item | how hard item $n$ is | 1PL, 2PL, $\beta^3$ |
+| $\alpha_n$ | discrimination | item | how sharply item $n$ separates strong from weak | 2PL, $\beta^3$ only |
 
-The **item characteristic curve (ICC)** is the probability of success as a function of ability. Every IRT variant is a different choice of ICC and a different likelihood on top of it.
+1PL has two (ability, difficulty); 2PL and $\beta^3$ add discrimination; non-parametric IRT uses only the sum score.
 
-:::{note}
-Intuition: averaging per-item scores treats all items as equally informative. IRT lets the data tell you which items matter — an item everybody solves contributes nothing; an item that splits top from bottom contributes a lot.
-:::
+## 3.2 The models
 
-## 3.2 The model zoo
+**What we want is the posterior** $p(\theta, \beta, \alpha \mid X)$. A point estimate of $\theta$ alone is not enough - the ranking is a function of uncertain latents, so we need a *distribution* over them to get error bars, rank CIs, and "model $i$ beats model $j$" probabilities. Concretely:
 
-### 3.2.1 1PL / Rasch — the baseline
+- posterior **mean** $\mathbb{E}[\theta_s \mid X]$ $\to$ the ranking score;
+- posterior **spread** (quantile, HDI) $\to$ the error bar on that score;
+- posterior **samples** $\to$ rank-CI and $P(\mathrm{rank} \le k)$ by per-draw argsort (§3.4.6).
 
-**ICC**:
-$$P(X_{s,n} = 1 \mid \theta_s, \beta_n) = \sigma(\theta_s - \beta_n), \qquad \sigma(z) = \frac{1}{1+e^{-z}}.$$
+Each model specifies the two ingredients that *define* the posterior via Bayes' rule:
 
-Only one item parameter (difficulty). Discrimination is fixed at 1. This is the "fewest knobs" model and the **right default in subject-poor regimes** — see [Schroeders & Gnambs 2025][^schroeders2025].
+- **Likelihood** $p(X \mid \theta, \beta, \alpha)$ - the data-generating story;
+- **Priors** $p(\theta), p(\beta), p(\alpha)$ - before-data beliefs; also fixes scale/support (e.g. $\alpha > 0$).
 
-**Priors** (py-irt `vague`):
-$$\theta_s \sim \mathcal{N}(0, 1), \qquad \beta_n \sim \mathcal{N}(0, 10^3).$$
+**Vague vs hierarchical priors.** All models in this section use **vague (flat) priors** - hyperparameters are hard-coded, e.g. $\theta_s \sim \mathcal{N}(0, 1)$. A **hierarchical prior** instead learns those hyperparameters from data: $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$ with $\mu_\theta, \sigma_\theta$ themselves drawn from priors. This is what `py-irt`'s `hierarchical` model does [^pyirt2019] - the population mean/variance of ability is inferred, not fixed. Useful when subjects come from a structured population; overkill in our regime ($S \approx 30$).
 
-**Pyro model / guide** (condensed from [`py_irt/models/one_param_logistic.py`](https://github.com/nd-ball/py-irt/blob/master/py_irt/models/one_param_logistic.py)):
+The posterior itself is intractable (non-conjugate, high-dimensional), so §3.3 introduces two machines to reach it: **SVI** approximates it with a tractable family $q_\phi$ - the **guide** - tuned by ELBO maximisation; **NUTS** draws exact samples and needs no guide.
 
-```python
-# ---- generative model ----
-with plate("subjects", S):
-    theta = sample("theta", Normal(0., 1.))
-with plate("items", N):
-    beta  = sample("beta",  Normal(0., 1e3))          # vague
-with plate("obs", len(X)):
-    sample("y", Bernoulli(logits=theta[s_idx] - beta[n_idx]), obs=y)
+### 3.2.1 1-parameter logistic (1PL)
 
-# ---- mean-field guide ----
-mu_theta = param("mu_theta", zeros(S));  sd_theta = param("sd_theta", ones(S),  positive)
-mu_beta  = param("mu_beta",  zeros(N));  sd_beta  = param("sd_beta",  1e3*ones(N), positive)
-sample("theta", Normal(mu_theta, sd_theta))
-sample("beta",  Normal(mu_beta,  sd_beta))
-```
+**Likelihood.** A subject passes if its ability beats the item's difficulty:
 
-After training, the 1PL estimate of subject ability is just $\hat\theta_s = \mu_{\theta,s}$.
+$$P(X_{s,n} = 1 \mid \theta_s, \beta_n) \;=\; \sigma(\theta_s - \beta_n), \qquad \sigma(z) = \frac{1}{1 + e^{-z}}.$$
 
-### 3.2.2 2PL — add discrimination
+**Priors** (Normal latents):
 
-**ICC**:
-$$P(X_{s,n} = 1 \mid \theta_s, \alpha_n, \beta_n) = \sigma\big(\alpha_n (\theta_s - \beta_n)\big).$$
+$$\theta_s \sim \mathcal{N}(0,\,1), \qquad \beta_n \sim \mathcal{N}(0,\,\sigma_\beta).$$
 
-Each item now has its own slope $\alpha_n$: steep = sharply discriminating, flat = weakly informative.
+**Guide** (mean-field - independent Normal factors):
 
-**Priors** (py-irt `vague`):
-$$\theta_s \sim \mathcal{N}(0, 1), \qquad \beta_n \sim \mathcal{N}(0, 0.1), \qquad \alpha_n \sim \mathrm{LogNormal}(0, 0.1).$$
+$$q(\theta, \beta) \;=\; \prod_s \mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s}) \;\cdot\; \prod_n \mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n}).$$
+
+**Output**: $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$.
+
+**Use when**: $S$ is small (tens). Fewer parameters, more stable [^schroeders2025].
+
+### 3.2.2 2-parameter logistic (2PL)
+
+Each item now has its own slope $\alpha_n$: steep = sharply discriminating, flat = uninformative.
+
+**Likelihood.**
+
+$$P(X_{s,n} = 1 \mid \theta_s, \alpha_n, \beta_n) \;=\; \sigma\!\big(\alpha_n (\theta_s - \beta_n)\big).$$
+
+**Priors** (LogNormal on $\alpha$ to keep it positive):
+
+$$\theta_s \sim \mathcal{N}(0,\,1), \qquad \beta_n \sim \mathcal{N}(0,\,\sigma_\beta), \qquad \alpha_n \sim \mathrm{LogNormal}(0,\,\sigma_\alpha).$$
+
+**Guide** (mean-field):
+
+$$q(\theta, \beta, \alpha) \;=\; \prod_k \mathcal{N}(\mu_k, \sigma_k) \qquad \text{(LogNormal factor for }\alpha\text{)}.$$
+
+**Output**: $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$, $\hat\alpha_n = \exp(\mu_{\alpha,n})$.
 
 :::{tip}
-Why LogNormal on $\alpha$? Discrimination must be positive — a negative slope would mean stronger subjects do *worse* on the item, which breaks the whole IRT story. `LogNormal` is the log-transformed Normal, which lives on $(0, \infty)$, so the sampler never sees a negative draw.
+**Why LogNormal on $\alpha$?** Negative slope would mean strong subjects do worse - breaks the IRT story. LogNormal lives on $(0, \infty)$.
 :::
 
-**Pyro model / guide** ([`two_param_logistic.py`](https://github.com/nd-ball/py-irt/blob/master/py_irt/models/two_param_logistic.py)):
+**Use when**: $S$ in the hundreds. Default in [py-irt][^pyirt2019]. **3PL** adds a guessing floor $c_n$: $P = c_n + (1-c_n)\,\sigma(\alpha_n(\theta - \beta))$ - multiple-choice only.
 
-```python
-with plate("subjects", S):
-    theta = sample("theta", Normal(0., 1.))
-with plate("items", N):
-    beta  = sample("beta",  Normal(0., 0.1))
-    alpha = sample("alpha", LogNormal(0., 0.1))        # positive slope
-with plate("obs", len(X)):
-    sample("y", Bernoulli(logits=alpha[n_idx]*(theta[s_idx] - beta[n_idx])), obs=y)
+### 3.2.3 $\beta^3$-IRT (continuous responses)
 
-# Guide: independent Normals for theta, beta; LogNormal for alpha
-# => q(theta, beta, alpha) = Prod_k Normal/LogNormal(mu_k, sd_k)
-```
+**Motivation.** Our EPDMS scores live in $[0, 1]$, not $\{0, 1\}$. Binarising at some threshold $\tau$ makes the ranking depend on $\tau$ (empirically deltas of up to 50 positions between threshold choices). $\beta^3$-IRT [^b3irt2019] models the continuous response directly with a Beta likelihood. Latents $\theta, \beta$ live on the same $(0, 1)$ scale as the response; $\alpha$ is a power-exponent.
 
-**Output**:
-$$\hat\theta_s = \mu_{\theta,s}, \qquad \hat\beta_n = \mu_{\beta,n}, \qquad \hat\alpha_n = \exp(\mu_{\alpha,n}).$$
+**Likelihood** (Eq. 3 of the paper):
 
-2PL is the default in [py-irt][^pyirt2019] and what [Kashyap's note](https://www.notion.so/06-04-26-Meeting-Kashyap-33abe691ec9d80a08423ed27b9f0891f) calls out as the working horse. **3PL** just adds $c_n$ (guessing floor) and replaces $\sigma(\cdot)$ with $c_n + (1-c_n)\sigma(\cdot)$ — rarely needed outside multiple-choice testing.
+$$X_{s,n} \sim \mathrm{Beta}(p_{s,n},\, q_{s,n}), \qquad p_{s,n} = \left(\frac{\theta_s}{\beta_n}\right)^{\alpha_n}, \qquad q_{s,n} = \left(\frac{1 - \theta_s}{1 - \beta_n}\right)^{\alpha_n}.$$
 
-### 3.2.3 β³-IRT — continuous responses, no binarisation
+Expected response (Eq. 4):
 
-**The problem with 2PL on navhard-style data**: our EPDMS scores are in $[0,1]$, not $\{0,1\}$. To fit 2PL you first binarise (threshold at $\tau$), and the ranking depends strongly on the choice of $\tau$ (Kashyap's meeting documents deltas up to 50 positions between thresholds). β³-IRT [Chen et al. 2019][^b3irt2019] models the continuous response directly.
-
-**Generative model** (Eq. 3 of the paper):
-$$X_{s,n} \sim \mathrm{Beta}(\alpha_{s,n}, \beta_{s,n}), \qquad \alpha_{s,n} = \left(\frac{\theta_s}{\delta_n}\right)^{a_n}, \qquad \beta_{s,n} = \left(\frac{1-\theta_s}{1-\delta_n}\right)^{a_n}.$$
-
-Now **$\theta_s, \delta_n \in (0,1)$** — same scale as the response. The discrimination $a_n \in \mathbb{R}$ is a *power exponent*, not a slope.
-
-**Expected response** (Eq. 4) has a clean form:
-$$\mathbb{E}[X_{s,n}] = \frac{\alpha}{\alpha+\beta} = \sigma\!\big(a_n \cdot (\mathrm{logit}(\theta_s) - \mathrm{logit}(\delta_n))\big).$$
-
-So β³ is *equivalent to 2PL in logit-space for the mean*, but uses a Beta likelihood around that mean — you get to keep the full continuous information.
-
-**ICC regimes** (Fig. 2 of the paper) — this is what makes β³ richer than 2PL:
-
-| $a_n$ range | ICC shape | Interpretation |
-|---|---|---|
-| $a_n &gt; 1$ | sigmoid (like 2PL) | standard discriminating item |
-| $a_n = 1$ | parabolic, vertex at 0.5 | medium discrimination |
-| $0 &lt; a_n &lt; 1$ | anti-sigmoid | weak discrimination |
-| $a_n &lt; 0$ | **mirrored** — stronger subjects score lower | **flags noisy / mis-labelled items** |
+$$\mathbb{E}[X_{s,n}] \;=\; \sigma\!\big(\alpha_n (\mathrm{logit}(\theta_s) - \mathrm{logit}(\beta_n))\big).$$
 
 **Priors**:
-$$\theta_s \sim \mathrm{Beta}(1,1) \quad\text{(uniform)}, \qquad a_n \sim \mathcal{N}(1, \sigma_a^2).$$
 
-For $\delta_n$, both the [official repo](https://github.com/yc14600/beta3_IRT/blob/master/betairt_test.py) and our Pyro port use a **data-informed prior**:
+$$\theta_s \sim \mathrm{Beta}(1, 1), \qquad \beta_n \sim \mathrm{Beta}\!\left(\sum_s (1 - X_{s,n}),\; \sum_s X_{s,n}\right), \qquad \alpha_n \sim \mathcal{N}(1,\, \sigma_\alpha).$$
 
-$$\delta_n \sim \mathrm{Beta}\Big(\sum_{s}(1-X_{s,n}),\;\sum_{s} X_{s,n}\Big).$$
+Data-informed prior on $\beta$: an item everyone fails starts near 1 (hard); one everyone passes starts near 0 (easy). See [`beta3_irt.py:122-126`](../../alpasim_metric/ranking_algorithms/beta3_irt.py#L122-L126).
 
-An item that everyone fails has prior mass near 1 (hard); an item everyone passes has prior mass near 0 (easy). See [`alpasim_metric/ranking_algorithms/beta3_irt.py:122-126`](../../alpasim_metric/ranking_algorithms/beta3_irt.py#L122-L126).
+**Guide** (logit-Normal keeps $\theta, \beta \in (0, 1)$ and enables reparameterisation):
 
-**Why not a Beta guide?** Because we want the reparameterisation trick to give cheap gradients (§3.3.1). The Pyro port maps $(0,1)$-valued latents through a Logit-Normal:
+$$q(\theta_s) = \sigma\!\big(\mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s})\big), \quad q(\beta_n) = \sigma\!\big(\mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n})\big), \quad q(\alpha_n) = \mathcal{N}(\mu_{\alpha,n}, \sigma_{\alpha,n}).$$
 
-$$q(\theta_s) = \sigma\big(\mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s})\big), \qquad q(\delta_n) = \sigma\big(\mathcal{N}(\mu_{\delta,n}, \sigma_{\delta,n})\big), \qquad q(a_n) = \mathcal{N}(\mu_{a,n}, \sigma_{a,n}).$$
+**Output**: $\hat\theta_s = \sigma(\mu_{\theta,s})$, $\hat\beta_n = \sigma(\mu_{\beta,n})$, $\hat\alpha_n = \mu_{\alpha,n}$.
 
-### 3.2.4 Non-parametric IRT — no logistic, no Beta, no functional form
+The **Item Characteristic Curve (ICC)** is $\theta \mapsto \mathbb{E}[X_{s,n} \mid \theta]$ at fixed item $n$. In 2PL it is always a sigmoid (slope $\alpha_n$, midpoint $\beta_n$); $\beta^3$-IRT admits a richer family of shapes:
 
-All of the above assume a specific ICC (logistic or sigmoid-of-logit). **Non-parametric IRT (NIRT)** drops the functional form and keeps only the *ordering*. Two schools:
+| $\alpha_n$ | ICC shape | Meaning |
+|---|---|---|
+| $\alpha_n > 1$ | sigmoid | standard discriminating item |
+| $\alpha_n = 1$ | parabola, vertex at 0.5 | medium discrimination |
+| $0 < \alpha_n < 1$ | anti-sigmoid | weak discrimination |
+| $\alpha_n < 0$ | **mirrored** | **flags noisy / mis-labelled items** |
 
-**(a) Mokken (1971) — monotone homogeneity (MHM).** Assume:
+### 3.2.4 Non-parametric IRT
 
-1. **Unidimensionality** — one $\theta$ drives all responses.
-2. **Local independence** — $P(X \mid \theta) = \prod_n P(X_n \mid \theta)$.
-3. **Monotonicity** — $P_n(\theta)$ is non-decreasing in $\theta$, for every $n$.
+**Idea.** Drop the logistic/Beta assumption. Keep only the *ordering*.
 
-Under MHM, the **sum score $X_+^{(s)} = \sum_n X_{s,n}$ stochastically orders $\theta$** (SOL theorem). Consequence: **you can rank subjects by raw sum score without ever estimating $\theta$**. No parameters, no gradient descent.
+**Mokken (1971) - monotone homogeneity.** Assume:
 
-The quality of the scale is measured by **Loevinger–Mokken H coefficients**:
+1. One latent $\theta$ drives all responses.
+2. Given $\theta$, item responses are independent.
+3. $P_n(\theta)$ is non-decreasing in $\theta$ for every $n$.
 
-$$H_{ij} = \frac{\mathrm{Cov}(X_i, X_j)}{\mathrm{Cov}(X_i, X_j)_{\max}}, \qquad H_i = \frac{\sum_{j \ne i}\mathrm{Cov}(X_i, X_j)}{\sum_{j \ne i}\mathrm{Cov}(X_i, X_j)_{\max}}, \qquad H = \frac{\sum_{i&lt;j}\mathrm{Cov}(X_i, X_j)}{\sum_{i&lt;j}\mathrm{Cov}(X_i, X_j)_{\max}}.$$
+Consequence: **rank subjects by raw sum score** $X_+^{(s)} = \sum_n X_{s,n}$. No $\theta$ estimation, no gradients.
 
-where $\mathrm{Cov}_{\max}$ is the largest covariance compatible with the marginals (attained by a perfect Guttman pattern — everyone passes the easy items and fails the hard ones, in strict order).
+**Scale quality** is measured by the **Loevinger-Mokken $H$ coefficients**:
 
-**Rules of thumb** [Sijtsma & Molenaar 2002][^sijtsma2002]:
+$$H_{ij} = \frac{\mathrm{Cov}(X_i, X_j)}{\mathrm{Cov}(X_i, X_j)_{\max}}, \qquad H_i = \frac{\sum_{j \ne i} \mathrm{Cov}(X_i, X_j)}{\sum_{j \ne i} \mathrm{Cov}(X_i, X_j)_{\max}}, \qquad H = \frac{\sum_{i<j} \mathrm{Cov}(X_i, X_j)}{\sum_{i<j} \mathrm{Cov}(X_i, X_j)_{\max}}.$$
 
-| $H$ | Scale quality |
+$\mathrm{Cov}_{\max}$ is the largest covariance compatible with the marginals (attained by a perfect Guttman pattern). Rules of thumb [^sijtsma2002]:
+
+| $H$ | Quality |
 |---|---|
-| $&lt; 0.3$ | not a scale |
+| $< 0.3$ | not a scale |
 | $[0.3, 0.4)$ | weak |
 | $[0.4, 0.5)$ | medium |
 | $\ge 0.5$ | strong |
 
-**(b) Ramsay (1991) — kernel-smoothed ICCs.** Rank-transform sum scores into pseudo-abilities $\theta_s = \Phi^{-1}\big(\mathrm{rank}(X_+^{(s)}) / (N+1)\big)$, then smooth:
+**Ramsay (1991) - kernel-smoothed ICC.** Map sum scores to pseudo-abilities $\theta_s = \Phi^{-1}(\mathrm{rank}(X_+^{(s)}) / (N+1))$, then smooth [^ramsay1991]:
 
-$$\hat{P}_n(\theta) = \frac{\sum_s K\!\left(\tfrac{\theta - \theta_s}{h}\right) X_{s,n}}{\sum_s K\!\left(\tfrac{\theta - \theta_s}{h}\right)}.$$
+$$\hat P_n(\theta) \;=\; \frac{\sum_s K\!\big((\theta - \theta_s) / h\big)\, X_{s,n}}{\sum_s K\!\big((\theta - \theta_s) / h\big)}.$$
 
-This is Nadaraya–Watson regression of the response on rank-ability. **Gaussian** or **Epanechnikov** kernel, **Silverman bandwidth** $h = 1.06\,\hat\sigma\,N^{-1/5}$. See [Ramsay 1991][^ramsay1991]; R reference is [`KernSmoothIRT`](https://cran.r-project.org/package=KernSmoothIRT).
+Gaussian or Epanechnikov kernel; Silverman bandwidth $h = 1.06\,\hat\sigma\,N^{-1/5}$.
 
-:::{tip}
-Link: monotone ICC estimation *is* binary isotonic regression on rank-ability — solvable exactly by the Pool-Adjacent-Violators algorithm in $O(N)$. Ramsay's kernel smoother is the smoothed version of PAV. Modern monotone neural nets are the natural multidimensional extension, but are not yet standard practice.
-:::
+**Python status**: no mainstream NIRT package. `py-irt`, `girth` are parametric only. Rolling your own $H$ coefficient takes ~20 lines.
 
-**Python status**: no mainstream NIRT package. `py-irt` and `girth` are parametric-only. Rolling your own H coefficient takes ~20 lines; the kernel smoother takes another ~20.
+## 3.3 Inference
 
-## 3.3 Inference — how to fit these models
+Same latents, same priors - two ways to actually fit them.
 
-We now have the *models*. The next question is: given data $X$, how do we get estimates (and intervals) for the latents? Three machines.
+### 3.3.1 Mean-field VI (SVI) - fast, biased
 
-### 3.3.1 Mean-field VI (SVI) — the default
+**Idea.** The true posterior $p(\theta, \beta, \alpha \mid X)$ is intractable. Replace with a simple factorised $q$; train $q$ to maximise the **ELBO**.
 
-**The problem**: the posterior
-$$p(\theta, \alpha, \beta \mid X) = \frac{p(X \mid \theta, \alpha, \beta)\,p(\theta, \alpha, \beta)}{p(X)}$$
+$$\mathrm{ELBO}(q) \;=\; \underbrace{\mathbb{E}_q\big[\log p(X \mid \theta, \beta, \alpha)\big]}_{\text{reconstruction: explain the data}} \;-\; \underbrace{\mathrm{KL}\!\big(q(\theta, \beta, \alpha)\;\|\;p(\theta, \beta, \alpha)\big)}_{\text{regularisation: stay near the prior}}.$$
 
-is intractable because $p(X) = \int p(X, \theta, \alpha, \beta)\,d\theta\,d\alpha\,d\beta$ is a high-dimensional integral. **Variational inference** picks a tractable family $\mathcal{Q}$ and finds the member closest to the true posterior in KL divergence:
+Maximising $\mathrm{ELBO}$ = minimising $\mathrm{KL}(q \,\|\, p(\cdot \mid X))$.
 
-$$q^\star = \arg\min_{q \in \mathcal{Q}} \mathrm{KL}\big(q(\theta, \alpha, \beta)\;\|\;p(\theta, \alpha, \beta \mid X)\big).$$
+**Mean-field** assumes every latent is independent:
 
-Minimising that KL is equivalent to maximising the **ELBO** (evidence lower bound):
+$$q(\theta, \beta, \alpha) \;=\; \prod_s q(\theta_s) \cdot \prod_n q(\beta_n) \cdot \prod_n q(\alpha_n).$$
 
-$$\underbrace{\mathbb{E}_q[\log p(X \mid \theta, \alpha, \beta)]}_{\text{reconstruction: explain the data}} \;-\; \underbrace{\mathrm{KL}\big(q(\theta, \alpha, \beta) \,\|\, p(\theta, \alpha, \beta)\big)}_{\text{regularisation: stay near prior}}.$$
+**Solver**:
 
-**Mean-field assumption**: $q$ factorises across latents,
-$$q(\theta, \alpha, \beta) = \prod_s q(\theta_s) \cdot \prod_n q(\alpha_n) \cdot \prod_n q(\beta_n),$$
-and each factor is a simple distribution (Normal / LogNormal for 2PL; Logit-Normal for β³).
+```python
+initialise all (mu_k, sigma_k) to small values
 
-**Reparameterisation trick** — the thing that makes it actually work. Writing $\theta_s = \mu_s + \sigma_s \varepsilon$ with $\varepsilon \sim \mathcal{N}(0,1)$ makes $\mathbb{E}_q[\cdot]$ an expectation over the fixed noise $\varepsilon$; gradients of $\mu_s, \sigma_s$ flow through autodiff without the high-variance REINFORCE estimator.
-
-**Training loop** (direct match to the scaffold from [Kashyap's meeting notes](https://www.notion.so/06-04-26-Meeting-Kashyap-33abe691ec9d80a08423ed27b9f0891f)):
-
-```text
-# --- Mean-field SVI, one epoch ---
-for epoch in range(T):                                # py-irt default T = 2000
-    # 1. Sample theta, alpha, beta via reparameterisation
-    #    theta_s = mu_theta_s + sd_theta_s * eps,  eps ~ N(0,1)
-    # 2. Forward through the likelihood: compute ELBO
+for epoch in range(T):                          # py-irt default: T = 2000
+    # 1. sample latents via reparameterisation
+    #       theta_s = mu_theta_s + sigma_theta_s * eps,   eps ~ N(0, 1)
+    #       (same for beta, alpha)
+    # 2. forward: compute ELBO
     loss = -ELBO(model, guide, X)
-    # 3. Backprop through reparameterisation → gradients w.r.t. all (mu_k, sd_k)
+    # 3. backprop gives gradients w.r.t. every (mu_k, sigma_k)
     loss.backward()
-    # 4. Adam step (py-irt: lr=0.1, lr_decay=0.9999 exponential)
+    # 4. Adam step (py-irt: lr=0.1, lr_decay=0.9999)
     adam.step()
 
-# Output: point estimates from the guide
-theta_hat = mu_theta
-beta_hat  = mu_beta
-alpha_hat = exp(mu_alpha)                              # LogNormal → exp of loc
+return theta_hat = mu_theta,  beta_hat = mu_beta,  alpha_hat = exp(mu_alpha)
 ```
 
-ELBO decomposition, with the scaffold's mnemonic:
-
-```text
-ELBO =  E_q[ log p(X | θ, α, β) ]   -    KL( q(θ,α,β) || prior(θ,α,β) )
-       \_________________________/       \________________________________/
-       "do the params explain             "don't drift too far from
-        the observed responses?"           the priors"
-```
-
-**TL;DR: gradient descent + KL regulariser.** Seconds on $S \times N = 10^4 \times 10^2$. Scales linearly. But —
+**TL;DR: gradient descent + KL regulariser.** Runtime: seconds on $10^4 \times 10^2$. You get point estimates; the per-factor $\sigma_k$ is available but optimistic.
 
 :::{important}
-**Known pathologies of mean-field VI** [Blei et al. 2017][^blei2017]:
-- **Mode-seeking** — $\mathrm{KL}(q \| p)$ penalises $q$ mass where $p$ has none; $q$ collapses onto one mode of a multimodal posterior.
-- **Variance underestimation** — $q$ is too compact; credible intervals are overconfident.
-- **No posterior correlations** — mean-field forces $\mathrm{Cov}_q(\theta_s, \beta_n) = 0$. But in IRT, raising $\theta_s$ is *equivalent* to lowering $\beta_n$ under the likelihood $\sigma(\theta - \beta)$ — the posterior has a correlation ridge. Mean-field axis-aligns and loses it.
+**Three failure modes of mean-field VI** [^blei2017]:
+- **Mode-seeking**: $q$ collapses onto one mode.
+- **Variance underestimation**: credible intervals are overconfident.
+- **No posterior correlations**: mean-field forces $\mathrm{Cov}_q(\theta_s, \beta_n) = 0$, but in IRT raising $\theta_s$ is *equivalent* to lowering $\beta_n$ - the true posterior has a ridge. Mean-field loses it.
 
-Evidence this bites IRT specifically: [Natesan et al. 2016][^natesan2016] find VB ability-SE = 1.02 vs MCMC = 0.47 for 2PL.
+Evidence on IRT: [Natesan et al. 2016][^natesan2016] - VB ability-SE = 1.02 vs MCMC = 0.47 on 2PL.
 :::
 
-### 3.3.2 NUTS — full-Bayesian HMC
+### 3.3.2 NUTS - slow, honest
 
-When you need honest intervals — especially in the **subject-poor regime** we care about — step up to NUTS (No-U-Turn Sampler), an adaptive Hamiltonian Monte Carlo. No functional-form approximation; output is direct samples from the posterior.
+**Idea.** Instead of approximating the posterior with a simple $q$, *draw samples* from it. Given enough samples, any summary (mean, quantile, rank) is just an empirical average - no closed form required.
 
-**Hamiltonian picture.** Treat latents $q = (\theta, \alpha, \beta)$ as position. Add auxiliary **momentum** $p \sim \mathcal{N}(0, M)$. Hamiltonian:
+**One-paragraph mental model.** Hamiltonian Monte Carlo (HMC) treats the negative log-posterior as a potential energy landscape; the sampler is a particle that gets kicked by random momentum and rolls through the landscape. Each stopping point is a posterior sample. Long trajectories mix well but waste compute; short ones get stuck. **NUTS** [^nuts2014] removes the tuning knob: it keeps extending the trajectory until it curves back on itself (a "U-turn"), then stops.
 
-$$H(q, p) = \underbrace{-\log \pi(q \mid X)}_{\text{potential }U(q)} + \underbrace{\tfrac{1}{2} p^\top M^{-1} p}_{\text{kinetic }K(p)}.$$
-
-The stationary distribution of Hamiltonian dynamics is $\exp(-H)$ — marginalising $p$ gives back the target posterior $\pi(q\mid X)$. So simulating the physics (via **leapfrog** integration for reversibility) generates samples from the posterior.
-
-**NUTS's clever bit** [Hoffman & Gelman 2014][^nuts2014]: instead of fixing the trajectory length $L$ by hand (standard HMC's failure mode), **build a balanced binary tree** by doubling: at depth $j$ simulate $2^j$ leapfrog steps, in a random direction. Stop at a **U-turn** — when the trajectory starts curving back on itself:
-
-$$(q^+ - q^-) \cdot p^- &lt; 0 \quad \text{OR} \quad (q^+ - q^-) \cdot p^+ &lt; 0.$$
-
-Step size $\varepsilon$ is adapted during warmup via **dual averaging** to hit target acceptance 0.8.
-
-**Pseudocode**:
-
-```text
-# --- NUTS warmup + sampling ---
-for t in range(T_warmup):                           # e.g. 1000
-    p  = sample N(0, M)                             # fresh momentum
-    build binary tree from (q, p), doubling
-        direction random, until U-turn / divergence
-    q  = sample uniformly from tree (slice sampling)
-    update ε via dual averaging   → target accept 0.8
-    (optionally adapt M from running cov)
-
-for s in range(S_samples):                          # e.g. 1000
-    (same tree-building, ε and M frozen)
-    store q^(s)
-
-# Output: posterior samples {q^(s)} = {theta^(s), alpha^(s), beta^(s)}
-# Point estimate: posterior mean = (1/S) Σ q^(s)
-# Interval:       posterior quantile or HDI
+```python
+# Warmup:   auto-tune step-size eps and mass matrix M   (e.g. 1000 steps)
+# Sampling: eps, M frozen; produce S draws              (e.g. 1000 draws)
+# Each draw is one (theta, beta, alpha) sample from p(. | X).
 ```
 
-**Diagnostics** you must check:
+Posterior mean $\to$ point estimate. Posterior quantile / HDI $\to$ credible interval. Ranks are computed per-draw, so rank uncertainty comes for free.
 
-- **$\hat R$ (Gelman–Rubin)**: compares within- vs between-chain variance. Want $\hat R &lt; 1.01$.
-- **ESS (effective sample size)** after autocorrelation. Want $&gt;$ few hundred per quantity of interest.
-- **Divergent transitions**: signals step size too large for a funnel — reparameterise (centered → non-centered).
+**Sanity checks**: $\hat R < 1.01$ (chains agree), ESS of a few hundred per latent (samples are not autocorrelated to death), zero divergences (no pathological geometry).
 
-**When to use NUTS over VI**: small $S$ (subject-poor), when you need correct intervals, or when identifiability is suspect (β³ has known sign-flip symmetry, §3.3.3). **Cost**: minutes to hours, vs VI's seconds. **py-irt has a `fit_MCMC` method** but it's not wired into the CLI — use NumPyro / PyMC directly.
+**Use over VI when**: small $S$; you need correct intervals; identifiability is suspect ($\beta^3$'s sign-flip, §3.3.3).
 
-### 3.3.3 Hierarchy-SVI — the β³-IRT special
+**Where to find it**: NumPyro or PyMC. `py-irt` has `fit_MCMC` but it's not in the CLI.
 
-β³-IRT has a **non-identifiability**: flipping the sign of $a_n$ and swapping how $\theta$ and $\delta$ enter the likelihood gives the same data likelihood. Joint SVI can drift into the mirror mode. [Chen et al. 2019][^b3irt2019] fix this by **alternating**: optimise local variables $(\theta, \delta)$ many steps, then take one step on global $a$. This lets local geometry stabilise *given* $a$ before $a$ moves.
+### 3.3.3 Hierarchy-SVI (the $\beta^3$-IRT special)
 
-**Two ELBOs**, one local, one global:
-$$\mathcal{L}_{\text{local}} = \sum_{s,n} \mathbb{E}_q[\log p(X_{s,n} \mid \theta_s, \delta_n)] - \sum_s \mathrm{KL}(q(\theta_s)\|p(\theta_s)) - \sum_n \mathrm{KL}(q(\delta_n)\|p(\delta_n))$$
-$$\mathcal{L}_{\text{global}} = \sum_{s,n} \mathbb{E}_q[\log p(X_{s,n} \mid a_n)] - \sum_n \mathrm{KL}(q(a_n)\|p(a_n))$$
+:::{warning}
+The name is misleading: "hierarchical SVI" here is an **optimisation schedule**, not a hierarchical *prior* (see §3.2 for that distinction). Same flat priors as everyone else; only the ELBO update order changes.
+:::
 
-**Algorithm**:
+$\beta^3$-IRT has a **non-identifiability**: flipping the sign of $\alpha_n$ and reflecting the $\theta$/$\beta$ relationship gives the same likelihood. Joint SVI can drift into the mirror mode. Fix [^b3irt2019]: alternate between updating the local latents $(\theta, \beta)$ and the global $\alpha$ (a block-coordinate-ascent trick, borrowed from the global/local split in amortised VI).
 
-```text
-# --- Hierarchy-SVI (Chen et al. 2019, Alg. 1) ---
+```python
 for epoch in range(T):
-    # Local phase: freeze a, update (theta, delta) for `local_iter` steps
-    freeze(a_loc, a_scale)
-    for _ in range(local_iter):                     # repo hardcoded to 10
-        svi.step(data, loss=-L_local)
-    # Global phase: freeze (theta, delta), take one step on a
-    unfreeze(a_loc, a_scale); freeze(theta/delta params)
-    svi.step(data, loss=-L_global)
+    # (a) local phase: hold alpha fixed, update theta, beta
+    freeze(alpha_params)
+    for _ in range(local_iter):                 # repo hardcodes 10
+        svi.step(data)                          # local ELBO
+
+    # (b) global phase: hold theta, beta fixed, update alpha once
+    freeze(theta_params, beta_params); unfreeze(alpha_params)
+    svi.step(data)                              # global ELBO
 ```
 
-This is exactly what [`alpasim_metric/ranking_algorithms/beta3_irt.py:197-223`](../../alpasim_metric/ranking_algorithms/beta3_irt.py#L197-L223) implements via `requires_grad` toggling.
+See [`beta3_irt.py:197-223`](../../alpasim_metric/ranking_algorithms/beta3_irt.py#L197-L223) for the `requires_grad` toggling.
 
-### 3.3.4 Non-parametric IRT — no inference, only ranking
+### 3.3.4 Non-parametric IRT - no real inference
 
-For Mokken-style NIRT the "inference" is just counting: rank subjects by $X_+^{(s)}$; compute $H$ from the response matrix; if $H_i &lt; 0.3$ for any item, either drop it or abandon the unidimensionality assumption. For Ramsay, the "inference" is a bandwidth choice and a kernel evaluation. No ELBO, no gradients.
+Rank subjects by $X_+^{(s)}$. Compute $H$. If $H_i < 0.3$ for any item, drop it or abandon unidimensionality. For Ramsay's kernel ICC, pick a bandwidth and evaluate.
 
-## 3.4 Uncertainty — credible and confidence intervals
+## 3.4 Intervals
 
-A point estimate without an interval is not a ranking. Below are the five machines and when to use each.
+Six machines for putting error bars on $\hat\theta$; pick one that matches your fitter.
 
 ### 3.4.1 Fisher information (MLE story)
 
 For 2PL:
-$$I_n(\theta \mid \alpha_n, \beta_n) = \alpha_n^2\, P_n(\theta)\,Q_n(\theta), \qquad Q_n = 1 - P_n.$$
 
-Total test information is additive: $I(\theta) = \sum_n I_n(\theta)$. **Cramér–Rao**:
-$$\mathrm{SE}(\hat\theta) \approx 1 / \sqrt{I(\theta)}.$$
+$$I_n(\theta \mid \alpha_n, \beta_n) \;=\; \alpha_n^2 \, P_n(\theta)\,(1 - P_n(\theta)), \qquad I(\theta) = \sum_n I_n(\theta), \qquad \mathrm{SE}(\hat\theta) \approx \frac{1}{\sqrt{I(\theta)}}.$$
 
-Peak height is $\alpha_n^2 / 4$ at $\theta = \beta_n$. **Practical implication**: if your benchmark clusters items at $\beta \approx 0$ but you are evaluating a very strong subject ($\theta \gg 0$), the SE is huge — rank differences at the top are not significant.
+If items cluster at $\beta \approx 0$ but you evaluate a very strong subject ($\theta \gg 0$), $I(\theta)$ is small - SE blows up; rank differences at the top are not significant.
 
 ### 3.4.2 Parametric bootstrap
 
-```text
-theta_hat, alpha_hat, beta_hat = fit_irt(X)          # any inference engine
-boot = []
-for b in range(B):                                   # B ~ 500-2000
-    # simulate new response matrix from the fitted model
-    X_b = bernoulli(sigma(alpha_hat * (theta_hat[:,None] - beta_hat)))
-    boot.append(fit_irt(X_b).theta)
-theta_ci = percentile(boot, [2.5, 97.5], axis=0)
+```python
+theta_hat, beta_hat, alpha_hat = fit_irt(X)     # fit once
+
+for b in range(B):                              # B = 500 ... 2000
+    X_b        = Bernoulli( sigmoid( alpha_hat * (theta_hat[:, None] - beta_hat) ) )
+    theta_b[b] = fit_irt(X_b).theta
+
+CI_theta = percentile( theta_b, [2.5, 97.5] )
 ```
 
-Assumes the model is correct. Cheap when `fit_irt` is fast (MLE/MAP/SVI).
+Trusts the model. Cheap when `fit_irt` is fast.
 
-### 3.4.3 Non-parametric bootstrap over items — the Arena recipe
+### 3.4.3 Non-parametric bootstrap over items (Arena recipe)
 
-```text
-boot = []
-for b in range(B):                                   # Arena uses B=100; prefer B≥500
-    idx   = randint(0, N, size=N)                    # resample items with replacement
-    theta = fit_irt(X[:, idx]).theta
-    boot.append(theta)
-lo, hi = percentile(boot, [2.5, 97.5], axis=0)
+```python
+for b in range(B):                              # prefer B >= 500; Arena uses 100
+    idx        = randint(0, N, size=N)          # resample items with replacement
+    theta_b[b] = fit_irt( X[:, idx] ).theta
+
+CI_theta = percentile( theta_b, [2.5, 97.5] )
 ```
 
-**Model-agnostic**: trusts only that items are exchangeable. Resample **items** for "what if I had chosen different routes"; resample **subjects** for "what if I had a different model pool". This is [Chatbot Arena][^arena2024]'s pattern, applicable to any fitter.
+**Model-agnostic.** Resample **items** for "what if the benchmark had different routes"; resample **subjects** for "what if the model pool were different". [^arena2024].
 
 ### 3.4.4 Posterior credible intervals (NUTS)
 
-Given samples $\{\theta^{(s)}, \alpha^{(s)}, \beta^{(s)}\}_{s=1}^S$:
+Given samples $\{(\theta^{(s)}, \beta^{(s)}, \alpha^{(s)})\}$:
 
 - **Percentile CI**: `np.percentile(samples, [2.5, 97.5])`.
-- **HDI (highest density interval)**: narrowest interval holding 95% mass; `arviz.hdi(samples, 0.95)`. Preferred when posterior is skewed — common for $\theta$ at the tails where Fisher information is low.
+- **HDI**: narrowest interval holding 95% mass (`arviz.hdi`). Preferred when the posterior is skewed.
 
 ### 3.4.5 Laplace approximation
 
-If you already have a MAP $\hat\phi$, build the Hessian and invert:
-$$\Sigma \approx \big[-\nabla^2 \log p(\phi \mid X)\big]^{-1}\Big|_{\hat\phi}, \qquad \mathrm{CI}(\phi_k) = \hat\phi_k \pm 1.96 \sqrt{\Sigma_{kk}}.$$
+Around a MAP point $\hat\phi$:
 
-Good when the posterior is unimodal and near-Gaussian. Fails at the edges of $\theta$ and for low-info items.
+$$\Sigma \;\approx\; \big[-\nabla^2 \log p(\phi \mid X)\big]^{-1}\Big|_{\phi = \hat\phi}, \qquad \mathrm{CI}(\phi_k) \;=\; \hat\phi_k \pm 1.96\,\sqrt{\Sigma_{kk}}.$$
 
-### 3.4.6 Rank CIs — the metabench / Arena bar plot
+Good when the posterior is unimodal and near-Gaussian. Fails in the tails.
 
-Rank is a discrete function of $\theta$. Given *any* set of replicates (bootstrap or posterior):
+### 3.4.6 Rank CIs
 
-```text
-thetas = stack(boot)                                  # shape S × N_models
-ranks  = argsort(-thetas, axis=1).argsort(axis=1) + 1 # shape S × N_models
-rank_ci = percentile(ranks, [2.5, 97.5], axis=0)      # per model
-P_top_k = (ranks &lt;= k).mean(axis=0)                   # prob model i is top-k
+Given any replicates (bootstrap or posterior):
+
+```python
+thetas  = stack(replicates)                     # shape (B, n_models)
+ranks   = argsort(-thetas, axis=1).argsort(axis=1) + 1
+rank_CI = percentile(ranks, [2.5, 97.5], axis=0)
+P_top_k = mean(ranks <= k, axis=0)              # prob model i is top-k
 ```
 
-Arena's "statistically tied" is exactly the condition "rank CIs overlap".
+Arena's "statistically tied" = rank CIs overlap.
 
 ### 3.4.7 Recipe table
 
-| Inference | Parameter CI | Rank CI |
+| Fitter | Parameter CI | Rank CI |
 |---|---|---|
-| MLE | Fisher / CRLB; parametric bootstrap | non-param bootstrap over items → rank quantiles |
-| MAP | Laplace ($H^{-1}$ at MAP) | parametric bootstrap → rank quantiles |
-| SVI (mean-field) | percentile of variational samples (optimistic!) | sample $\theta^{(s)} \sim q$, rank, quantile |
-| NUTS | percentile or HDI of posterior | rank every draw, per-model quantiles + $P(\mathrm{rank} \le k)$ |
+| MLE | Fisher / CRLB; parametric bootstrap | bootstrap over items $\to$ rank quantiles |
+| MAP | Laplace ($H^{-1}$ at MAP) | parametric bootstrap $\to$ rank quantiles |
+| Mean-field VI | percentile of variational samples (optimistic!) | sample $\theta^{(b)} \sim q$, rank, quantile |
+| NUTS | percentile or HDI of posterior | rank every draw; also $P(\mathrm{rank} \le k)$ |
 
-**Default for an IRT-for-LLM paper**: NUTS posterior + HDI for $\theta$ + rank-quantile bars. Fall back to non-parametric item bootstrap ($B \ge 500$) if NUTS is too slow.
+**Default for a paper**: NUTS posterior + HDI on $\theta$ + rank-quantile bars. Fall back to non-parametric item bootstrap ($B \ge 500$) if NUTS is too slow.
 
 ## 3.5 Applied to AlpaSim / navhard
 
-Our regime: $S \approx 20$–50, $N = 225$ routes (900 after expansion), continuous scores in $[0,1]$. Left branch of the [decision tree](02_ranking.md#choosing-a-method--decision-tree). Concrete recommendations:
+Regime: $S \approx 20$-$50$, $N = 225$ routes ($\sim 900$ after expansion), continuous scores in $[0, 1]$.
 
-1. **Ranking backbone**: β³-IRT on native continuous scores (no binarisation, no threshold sensitivity). Matches the Kashyap meeting's "must look deeper" TODO.
-2. **Sanity anchor**: 1PL / Rasch on binarised scores, fit with **NUTS** (not mean-field), to get an honest reference ranking with credible intervals.
-3. **Mokken $H$ as a scale-quality gate**: if $H &lt; 0.4$, unidimensionality is suspect and the single-θ story is weak — flag before reporting rankings.
-4. **Intervals**: NUTS posterior HDIs on $\theta$; non-parametric bootstrap over items for a model-agnostic cross-check (Arena pattern).
-5. **Stability probe**: follow the Kashyap meeting's open questions — "how variable is ranking across optimisations? How important is init?" — by reporting seed spread *alongside* the posterior intervals. If seed spread exceeds posterior width, the optimisation is the dominant source of noise, not the data.
+1. **Ranking backbone**: $\beta^3$-IRT on native continuous scores.
+2. **Sanity anchor**: 1PL on binarised scores, fitted with **NUTS** (not mean-field).
+3. **Scale-quality gate**: compute Mokken $H$. If $H < 0.4$, flag unidimensionality.
+4. **Intervals**: NUTS posterior HDIs on $\theta$, plus non-parametric bootstrap over items as a model-agnostic cross-check.
+5. **Stability probe**: report seed spread alongside posterior intervals. If seed spread > posterior width, the optimiser is the dominant noise source.
 
 ## 3.6 Conclusions
 
 :::{important}
-- **1PL is the right default** in subject-poor regimes — fewer knobs, more stable, compatible with 2PL as a nested model.
-- **2PL adds discrimination** at the cost of sample-size demand; LogNormal prior on $\alpha$ keeps slopes positive.
-- **β³-IRT is the native model for continuous (0,1) responses** — no binarisation threshold, richer ICC family, negative $a_n$ flags noisy items.
-- **Non-parametric IRT (Mokken + Ramsay)** buys assumption-checking and rank-by-sum-score without any functional-form commitment; the Python ecosystem is a gap worth filling.
-- **Mean-field VI is fast but biased** — underestimates variance, loses the θ–β correlation ridge, should not be the only fitter reported.
-- **NUTS is the honest ground truth** at our scale (small $S$): minutes of compute, correct intervals, identifiability diagnostics for free.
-- **Hierarchy-SVI** is specifically the fix for β³'s sign-flip non-identifiability — not a general-purpose inference scheme.
-- **Report intervals, not point estimates** — Fisher / bootstrap / HDI / Laplace / rank CIs are all cheap; micro-benchmark papers that ship point-only rankings [^microbench2025] are not reproducible in any honest sense.
+- **1PL** is the right default in subject-poor regimes.
+- **2PL** adds per-item discrimination at the cost of needing more subjects.
+- **$\beta^3$-IRT** is the native model for continuous $(0, 1)$ responses; negative $\alpha_n$ flags noisy items.
+- **Non-parametric IRT** gives assumption-checking and rank-by-sum-score without a functional form; the Python ecosystem is a gap.
+- **Mean-field VI** is fast but biased - underestimates variance, loses the $\theta$-$\beta$ correlation ridge; never the only fitter reported.
+- **NUTS** is the honest ground truth at our scale: minutes of compute, correct intervals, identifiability diagnostics for free.
+- **Hierarchy-SVI** is the specific fix for $\beta^3$'s sign-flip non-identifiability - not a general-purpose scheme.
+- **Always report intervals.** Point-only rankings are not reproducible [^microbench2025].
 :::
 
 ## References
 
 [^pyirt2019]: Lalor, J. P., Wu, H. & Yu, H. (2019). Learning latent parameters without human response patterns. *EMNLP*. [`nd-ball/py-irt`](https://github.com/nd-ball/py-irt).
-[^b3irt2019]: Chen, Y., Prudencio, R., Diethe, T. & Flach, P. (2019). β³-IRT: A new item response model and its applications. *AISTATS*. [arXiv:1903.04016](https://arxiv.org/abs/1903.04016). Code: [`yc14600/beta3_IRT`](https://github.com/yc14600/beta3_IRT).
+[^b3irt2019]: Chen, Y., Prudencio, R., Diethe, T. & Flach, P. (2019). $\beta^3$-IRT: A new item response model and its applications. *AISTATS*. [arXiv:1903.04016](https://arxiv.org/abs/1903.04016). Code: [`yc14600/beta3_IRT`](https://github.com/yc14600/beta3_IRT).
 [^blei2017]: Blei, D. M., Kucukelbir, A. & McAuliffe, J. D. (2017). Variational inference: A review for statisticians. *JASA*, 112. [arXiv:1601.00670](https://arxiv.org/abs/1601.00670).
 [^nuts2014]: Hoffman, M. D. & Gelman, A. (2014). The No-U-Turn Sampler. *JMLR*, 15. [arXiv:1111.4246](https://arxiv.org/abs/1111.4246).
 [^natesan2016]: Natesan, P., Nandakumar, R., Minka, T. & Rubright, J. D. (2016). Bayesian prior choice in IRT estimation using MCMC and variational Bayes. *Frontiers in Psychology*, 7. [link](https://www.frontiersin.org/articles/10.3389/fpsyg.2016.01422/full).

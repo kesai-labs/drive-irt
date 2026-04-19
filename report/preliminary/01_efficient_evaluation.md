@@ -8,18 +8,6 @@ Large benchmarks (MMLU 14k, HELM, Open LLM Leaderboard) are expensive to run at 
 
 Current best: **80–99% cost reduction at 1–3% error** — on interpolation only.
 
-## Methods landscape
-
-| Family | Key idea | Representative work |
-|---|---|---|
-| **IRT compression** | Fit item difficulty/discrimination on a calibration pool, keep most informative items | tinyBenchmarks (ICML'24), metabench (ICLR'25) |
-| **Amortized IRT** | Predict item params from text embeddings; no need to run every model | REEval (ICML'25) |
-| **Disagreement-based** | Keep items where models disagree most (PDS) | DISCO (Oct'25) — 99.3% MMLU reduction |
-| **Item-centric / model-free** | Cognitive-scale embeddings, no model history needed | Scales++ (Oct'25), SubLIME (ACL'25) |
-| **Adaptive / RL** | Sequentially pick next item per model | Active Evaluation Acquisition (2024) |
-| **Prompt-axis** | Compress over prompt templates, not items | PromptEval (NeurIPS'24) |
-| **Beyond LLM** | Vision & T2I benchmarks | Sort & Search (NeurIPS'24) — 1000× on ImageNet |
-
 ## Problems
 
 1. **Extrapolation frontier (fundamental).** "Misses the Mark" (NeurIPS'25): *all* methods break when evaluating models stronger than the calibration pool. Random sample + Ridge often matches the fancier methods. Subset quality decays as the frontier moves.
