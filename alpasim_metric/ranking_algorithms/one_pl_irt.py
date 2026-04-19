@@ -1,0 +1,125 @@
+"""1PL Item Response Theory ranking using py-irt.
+
+Fits a one-parameter logistic IRT model (Rasch) via variational inference.
+Subjects = submissions, items = scenes, responses = binarized scores.
+Submissions are ranked by estimated latent ability (theta).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import jaxtyping as jt
+import numpy as np
+import numpy.typing as npt
+import pandas as pd
+from beartype import beartype
+from py_irt.config import IrtConfig
+from py_irt.dataset import Dataset
+from py_irt.training import IrtModelTrainer
+from scipy.special import expit
+
+from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
+    RankingAlgorithm,
+    RankingResult,
+)
+
+
+class OnePLIrt(RankingAlgorithm):
+    """Rank submissions using a 1PL IRT model (Rasch).
+
+    Continuous scores are binarized before fitting: score >= threshold → 1.
+    Discrimination is implicitly fixed at 1 — only ability and difficulty
+    are learned, so the model places every route on a single latent
+    difficulty axis shared with the submissions' abilities.
+
+    Args:
+        threshold: Binarization cutoff for pass/fail responses.
+        epochs: Number of variational inference iterations.
+        lr: Initial learning rate for Adam optimizer.
+        lr_decay: Exponential decay factor applied each epoch.
+        priors: Prior specification for py-irt (e.g. ``"vague"``, ``"hierarchical"``).
+        log_every: Log training progress every N epochs.
+        device: Torch device string ("cpu" or "cuda").
+    """
+
+    @beartype
+    def __init__(
+        self,
+        threshold: float,
+        epochs: int,
+        lr: float,
+        lr_decay: float,
+        priors: str,
+        log_every: int,
+        device: str,
+    ) -> None:
+        self.threshold = threshold
+        self.epochs = epochs
+        self.lr = lr
+        self.lr_decay = lr_decay
+        self.priors = priors
+        self.log_every = log_every
+        self.device = device
+
+    @jt.jaxtyped(typechecker=beartype)
+    def fit(
+        self,
+        response_matrix: jt.Float[npt.NDArray, "S N"],
+        submission_ids: list[str],
+        scene_tokens: list[str],
+    ) -> RankingResult:
+        """Fit 1PL IRT and rank by latent ability.
+
+        Args:
+            response_matrix: Per-submission per-scene float32 scores.
+            submission_ids: Submission directory names.
+            scene_tokens: Scene token strings.
+
+        Returns:
+            Ranking ordered by IRT ability (best first). item_params contains
+            only "difficulty" in scene_tokens order.
+        """
+        binary = (response_matrix >= self.threshold).astype(float)
+
+        wide_df = pd.DataFrame(binary, index=submission_ids, columns=scene_tokens)  # pyright: ignore[reportArgumentType]
+        dataset = Dataset.from_pandas(wide_df)
+
+        config = IrtConfig(
+            model_type="1pl",
+            epochs=self.epochs,
+            lr=self.lr,
+            lr_decay=self.lr_decay,
+            priors=self.priors,
+            log_every=self.log_every,
+        )
+
+        trainer = IrtModelTrainer(
+            data_path=Path("."),
+            config=config,
+            dataset=dataset,
+        )
+        trainer.train(device=self.device, epochs=self.epochs)
+        params = trainer.best_params
+        assert params is not None, "IRT training produced no parameters"
+
+        abilities = np.array(params["ability"])
+        order = np.argsort(-abilities)
+
+        # Build item params in original scene_tokens order
+        item_id_to_ix = {
+            params["item_ids"][i]: i for i in range(len(params["item_ids"]))
+        }
+        diff = np.array([params["diff"][item_id_to_ix[t]] for t in scene_tokens])
+
+        # Compute 1PL negative log-likelihood from fitted params
+        # P(correct) = sigmoid(ability - diff)
+        prob = expit(abilities[:, None] - diff[None, :])
+        log_lik = np.where(binary, np.log(prob + 1e-12), np.log(1 - prob + 1e-12))
+        self.best_loss = -float(log_lik.sum())
+
+        return RankingResult(
+            submission_ids=[submission_ids[i] for i in order],
+            scores=abilities[order],
+            item_params={"difficulty": diff},
+        )
