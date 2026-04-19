@@ -10,15 +10,26 @@ alpasim-metric/
 │   │   └── logging.py
 │   ├── configs/
 │   │   ├── config.yaml               # Hydra root config
+│   │   ├── datasets/                 # Per-dataset Hydra configs
+│   │   │   ├── navhard_leaderboard.yml
+│   │   │   └── synthetic.yml
 │   │   └── ranking_algorithms/       # Per-algorithm Hydra configs
 │   │       ├── avg_epdms.yaml
 │   │       ├── 1pl_irt.yaml
 │   │       ├── 2pl_irt.yaml
 │   │       └── beta3_irt.yaml
+│   ├── datasets/                     # Dataset abstraction + concrete datasets
+│   │   ├── abstract_dataset.py       # Dataset ABC (response_matrix, subject_ids, task_ids, metas_dict)
+│   │   ├── navhard_leaderboard/      # NavHard leaderboard scores + submission metadata
+│   │   │   ├── data_classes.py
+│   │   │   ├── dataset.py            # NavHardLeaderboard(Dataset)
+│   │   │   └── read.py
+│   │   └── synthetic/                # Synthetic toy dataset (reserved)
 │   └── ranking_algorithms/
 │       ├── abstract_ranking_algorithm.py
 │       ├── avg_epdms.py
 │       ├── beta3_irt.py
+│       ├── one_pl_irt.py
 │       └── two_pl_irt.py
 │
 ├── notebooks/                        # Analysis Jupyter notebooks

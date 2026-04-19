@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import enum
 import json
 import pickle
 import re
@@ -13,16 +14,28 @@ from typing import Any
 
 import pandas as pd
 
-from alpasim_metric.io.data_classes import Submission
+from alpasim_metric.datasets.navhard_leaderboard.data_classes import Submission
 
 DEFAULT_TEAMS_PATH = Path("data/navhard/teams.json")
 DEFAULT_INFO_DIR = Path("data/navhard/submission_info")
-DEFAULT_EVALS_DIR = Path("outputs/navhard_evaluations")
 DEFAULT_ATTR_CSV = Path(
     "3rd_party/navsim_workspace/dataset/navhard_two_stage/synthetic_scenes_attributes.csv"
 )
 DEFAULT_LOGS_DIR = Path("3rd_party/navsim_workspace/dataset/navsim_logs/test")
-DRIVING_CMD_LABELS = ("LEFT", "STRAIGHT", "RIGHT", "UNKNOWN")
+
+
+class DrivingCommand(enum.IntEnum):
+    """Navigation command at a navsim frame.
+
+    Values correspond to the index in the one-hot ``driving_command``
+    array stored on each frame — use ``DrivingCommand(int(cmd.argmax()))``
+    to decode.
+    """
+
+    LEFT = 0
+    STRAIGHT = 1
+    RIGHT = 2
+    UNKNOWN = 3
 
 
 def clean_team_name(name: str) -> str:
@@ -133,7 +146,7 @@ def read_scores(eval_dir: Path) -> pd.Series:
 
 
 def load_submissions(
-    evals_dir: Path = DEFAULT_EVALS_DIR,
+    evals_dir: Path,
     teams_path: Path = DEFAULT_TEAMS_PATH,
     info_dir: Path = DEFAULT_INFO_DIR,
     dedup: bool = False,
@@ -223,8 +236,8 @@ def read_ego_state(
     Returns:
         Dict with keys ``token``, ``log_name``, ``frame_idx``, ``timestamp``,
         ``speed_mps``, ``vx``, ``vy``, ``ax``, ``ay``, ``driving_command``
-        (one-hot array), ``driving_command_label`` (``LEFT``/``STRAIGHT``/
-        ``RIGHT``/``UNKNOWN``).
+        (one-hot array), ``driving_command_label`` (:class:`DrivingCommand`
+        enum member).
     """
     log_name = _read_scene_to_log(attr_csv)[token]
     frame = _read_log_frames(logs_dir / f"{log_name}.pkl")[token]
@@ -241,7 +254,7 @@ def read_ego_state(
         "ax": ax,
         "ay": ay,
         "driving_command": cmd,
-        "driving_command_label": DRIVING_CMD_LABELS[int(cmd.argmax())],
+        "driving_command_label": DrivingCommand(int(cmd.argmax())),
     }
 
 

@@ -1,0 +1,2 @@
+_target_: alpasim_metric.datasets.NavHardLeaderboard
+evals_dir: outputs/navhard_evaluations
