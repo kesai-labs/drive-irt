@@ -28,18 +28,11 @@ Experiment logs, results, and methodology notes.
 
 ::::
 
+## Contents
+
 ```{toctree}
-:caption: Preliminary
 :maxdepth: 2
-:hidden:
 
 preliminary/index
-```
-
-```{toctree}
-:caption: Experiments
-:maxdepth: 2
-:hidden:
-
 experiments/index
 ```

@@ -1,13 +1,8 @@
-# Ranking: Literature Research
+# 2. Ranking: Literature Research
 
-## What it is
+## Overview
 
-Given `N` subjects (models, drivers) × `M` items (routes, scenarios), produce a **ranking** of subjects and optionally a **difficulty score** per item. Two paradigms:
-
-- **IRT (Item Response Theory)** — latent-trait models factor the response matrix into subject ability θ and item parameters (difficulty `b`, discrimination `a`). 1PL/Rasch, 2PL, 3PL, 4PL. Continuous-response variant: β³-IRT.
-- **Paired-comparison models** — Bradley–Terry, Plackett–Luce, Elo, TrueSkill. Rank from who-beats-whom, no latent ability axis. Backbone of Chatbot Arena.
-
-For alpasim-metric (**~50 models × ~225 routes, continuous EPDMS**), the paradigm is IRT, but the regime is **item-rich, subject-poor** — the opposite of the 2024–2026 LLM-eval wave.
+**Ranking** asks: given many models evaluated on many items, how do we produce a reliable ordering of the models? Two paradigms dominate — **Item Response Theory** (the psychometrics tradition, backbone of tinyBenchmarks and metabench) and **paired-comparison models** like Bradley–Terry or Elo (the Chatbot Arena backbone). For alpasim-metric (~50 models × ~225 routes, continuous EPDMS scores) IRT is the natural fit, but the regime is **item-rich, subject-poor** — the opposite of the 2024–2026 LLM-eval wave.
 
 ## Methods landscape
 
@@ -30,23 +25,22 @@ For alpasim-metric (**~50 models × ~225 routes, continuous EPDMS**), the paradi
 5. **Benchmark-curation methods assume large subject pools.** tinyBenchmarks, metabench, ATLAS, amortized IRT all presume 100+ calibration subjects. None answer "what do I do with 50."
 6. **Uncertainty is usually done badly.** Most papers report point estimates + seed-spread. Proper posterior CIs (MCMC) or bootstrap CIs are rare in IRT-for-ML. "How Reliable is LM Micro-Benchmarking?" (arXiv 2510.08730) shows reported confidence is routinely overstated.
 
-## Actionable for alpasim-metric
+## Conclusions
 
-**Attacking the 2PL robustness issue**, in ascending effort:
+**Bottom line: the paradigm is right, the implementation isn't.** IRT-style latent ranking is the right framing for 50×225 continuous-EPDMS, but py-irt 2PL via mean-field Pyro SVI is a poor match for the data regime — the robustness issue is well-predicted by textbook psychometrics.
 
-1. **Drop to 1PL/Rasch first.** Stable at 100–200 subjects with Bayesian priors. Run it, compare seed-spread histograms. If rankings stabilize, ship 1PL and keep 2PL exploratory. **Low effort, high information.**
-2. **Replace mean-field VI with NUTS.** On 50×225, numpyro NUTS finishes in seconds. ~50 LOC rewrite. Directly attacks the θ↔b correlation failure and gives honest posterior CIs.
-3. **Bootstrap over items.** B=500 resamples of the 225 routes, refit, record ranks. Model-agnostic rank CIs. This is the Chatbot Arena pattern.
-4. **β³-IRT for continuous scores.** ~100 LOC in Pyro; Chen's repo as reference. Do this only if (1)+(2) don't fully close the gap. Budget implementation time — you'll maintain it yourself.
-5. **Anchor items.** py-irt v0.7 supports pinning `(b, a)` for 5–10 golden routes across runs. Comparability fix, not a robustness fix.
-6. **`mirt` as sanity baseline.** If py-irt and `mirt` disagree on ranking, trust `mirt`.
+Attacking the 2PL robustness issue, in ascending effort:
+
+- **Drop to 1PL/Rasch first.** Stable at 100–200 subjects with Bayesian priors. If rankings stabilize, ship 1PL and keep 2PL exploratory. **Low effort, high information.**
+- **Replace mean-field VI with NUTS.** On 50×225, numpyro NUTS finishes in seconds. ~50 LOC rewrite. Directly attacks the θ↔b correlation failure and gives honest posterior CIs.
+- **Bootstrap over items.** B=500 resamples of the 225 routes, refit, record ranks. Model-agnostic rank CIs — the Chatbot Arena pattern.
+- **β³-IRT for continuous scores.** ~100 LOC in Pyro; Chen's repo as reference. Do this only if the above don't fully close the gap. Budget implementation time — you'll maintain it yourself.
+- **Anchor items.** py-irt v0.7 supports pinning `(b, a)` for 5–10 golden routes across runs. Comparability fix, not a robustness fix.
+- **`mirt` as sanity baseline.** If py-irt and `mirt` disagree on ranking, trust `mirt`.
 
 **Strategic positioning.** The **item-rich, subject-poor, continuous-response** regime is nearly unstudied. A clean methodological contribution — "robust IRT-style ranking with ~50 subjects and graded scores" — is a natural companion paper to a future NAVSIM-v3 / Bench2Drive-style release. **Avoid** the neural/amortized IRT line — crowded and presumes large model pools that driving labs don't have.
 
 ## Where to read more
 
-- Full research overview: [Notion — IRT and Alternatives for Ranking Small-N Models on Many Items](https://www.notion.so/347be691ec9d8191b315cb2b125ee6a0)
+- Full research overview: [Notion: IRT and Alternatives for Ranking Small-N Models on Many Items](https://www.notion.so/347be691ec9d8191b315cb2b125ee6a0)
 - Sample-size guidance: [Schroeders & Gnambs, AMPPS'25](https://journals.sagepub.com/doi/10.1177/25152459251314798)
-- Continuous-response IRT: [Chen et al., β³-IRT (AISTATS'19)](https://arxiv.org/abs/1903.04016), [code](https://github.com/yc14600/beta3_IRT)
-- Paired-comparison gold standard: [Chatbot Arena (ICML'24)](https://arxiv.org/abs/2403.04132), [Evalica](https://arxiv.org/abs/2412.11314)
-- Critical on uncertainty: [How Reliable is LM Micro-Benchmarking? (arXiv 2510.08730)](https://arxiv.org/abs/2510.08730)
