@@ -2,7 +2,11 @@
 
 ## Overview
 
-Large benchmarks (MMLU 14k, HELM, Open LLM Leaderboard) are expensive to run at scale. **Efficient evaluation** asks: can we recover accurate scores and rankings from a **small fraction** of items? Techniques borrow from psychometrics (IRT), information theory, and active learning. Current best results: **80–99% cost reduction at 1–3% error** on interpolation.
+Large benchmarks (MMLU 14k, HELM, Open LLM Leaderboard) are expensive to run at scale.
+
+**Efficient evaluation** asks: can we recover accurate scores and rankings from a *small fraction* of items? Techniques borrow from psychometrics (IRT), information theory, and active learning.
+
+Current best: **80–99% cost reduction at 1–3% error** — on interpolation only.
 
 ## Methods landscape
 
@@ -27,12 +31,14 @@ Large benchmarks (MMLU 14k, HELM, Open LLM Leaderboard) are expensive to run at 
 
 ## Conclusions
 
-**Bottom line: efficient evaluation is out of range for our current scale.** The methods above exist to compress benchmarks of 10³–10⁵ items. NAVSIM has **225 routes**; alpasim will have **~900 routes**. A "1% subset" is 2–9 items — meaningless. There is nothing to compress.
+:::{important}
+**Efficient evaluation is out of range for our current scale.** These methods compress benchmarks of 10³–10⁵ items. NAVSIM has **225 routes**; alpasim will have **~900**. A "1% subset" is 2–9 items — meaningless. Nothing to compress.
+:::
 
-Consequences:
+### Consequences
 
-- **Don't pursue benchmark compression now.** No tinyBenchmarks / metabench / DISCO-style work on NAVSIM or alpasim at this scale. The savings target doesn't exist.
-- **Revisit only if scale grows.** If alpasim expands to 10k+ routes (e.g. scenario mining from long-tail log data) or closed-loop sim dominates cost, efficient evaluation becomes relevant — Sort & Search's 1000× gains on vision benchmarks are the right precedent.
+- **Don't pursue benchmark compression now.** No tinyBenchmarks / metabench / DISCO-style work at this scale. The savings target doesn't exist.
+- **Revisit only if scale grows.** 10k+ routes (e.g. long-tail log mining) or closed-loop sim dominating cost → efficient evaluation becomes relevant. Sort & Search's 1000× gains on vision benchmarks are the precedent.
 
 ## Where to read more
 
