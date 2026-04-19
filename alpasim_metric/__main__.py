@@ -19,13 +19,13 @@ from alpasim_metric.alpasim_metric import AlpasimMetric
     version_base="1.3",
 )
 def main(cfg: DictConfig) -> None:
-    """Load evaluation data, rank submissions, and print results."""
-    ranking_algorithm = instantiate(cfg.ranking_algorithm)
+    """Load a dataset, rank subjects, and print results."""
+    ranking_algorithm = instantiate(cfg.ranking_algorithms)
+    dataset = instantiate(cfg.datasets)
     output_dir = Path(HydraConfig.get().runtime.output_dir)
-    evals_dir = Path(cfg.evals_dir)
     metric = AlpasimMetric(
         ranking_algorithm=ranking_algorithm,
-        evals_dir=evals_dir,
+        dataset=dataset,
     )
     result = metric.rank()
 
@@ -41,7 +41,7 @@ def main(cfg: DictConfig) -> None:
     ranking_df.to_csv(output_dir / "ranking.csv", index=False)
 
     item_df = pd.DataFrame(result.item_params)
-    item_df.insert(0, "scene_token", metric.scene_tokens)
+    item_df.insert(0, "task_id", [str(t) for t in metric.dataset.task_ids])
     item_df.to_csv(output_dir / "item_params.csv", index=False)
 
     if hasattr(ranking_algorithm, "best_loss"):

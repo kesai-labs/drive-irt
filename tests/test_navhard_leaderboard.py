@@ -1,4 +1,4 @@
-"""Tests for alpasim_metric.io.read and data_classes."""
+"""Tests for alpasim_metric.datasets.navhard_leaderboard (readers + data classes)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from alpasim_metric.io.data_classes import Submission
-from alpasim_metric.io.read import (
+from alpasim_metric.datasets.navhard_leaderboard.data_classes import Submission
+from alpasim_metric.datasets.navhard_leaderboard.read import (
     _dedup_submissions,
     clean_team_name,
     extract_submission_id,

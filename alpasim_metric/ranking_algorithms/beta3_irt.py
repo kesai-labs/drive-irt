@@ -37,6 +37,7 @@ from beartype import beartype
 from pyro.infer import SVI, JitTrace_ELBO
 from pyro.optim import Adam
 
+from alpasim_metric.common.help import set_seed
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,
     RankingResult,
@@ -106,7 +107,7 @@ class Beta3Irt(RankingAlgorithm):
             Ranking ordered by ability (best first). item_params contains
             "difficulty" and "discrimination" in scene_tokens order.
         """
-        pyro.set_rng_seed(self.seed)
+        set_seed(self.seed)
         pyro.clear_param_store()
         dev = torch.device(self.device)
 

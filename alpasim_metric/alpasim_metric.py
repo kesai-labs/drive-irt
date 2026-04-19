@@ -1,26 +1,15 @@
 """
-alpasim_metric.py — Main class that loads AlpaSim evaluation data and ranks submissions.
-
-Each evaluation directory contains a ``{timestamp}_per_scene.csv`` with columns:
-``scene_id, score``.  The ``scene_id`` column identifies individual scenes;
-``score`` is the AlpaSim score for that scene.
-
-Output response matrix shape: (n_submissions, n_scenes) float32.
+alpasim_metric.py — Rank submissions using a configurable dataset + ranking algorithm.
 """
 
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
-import jaxtyping as jt
-import numpy as np
-import numpy.typing as npt
-import pandas as pd
 from beartype import beartype
 
 from alpasim_metric.common import setup_logging
-from alpasim_metric.io.read import read_scores
+from alpasim_metric.datasets.abstract_dataset import Dataset
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,
     RankingResult,
@@ -31,72 +20,38 @@ log = logging.getLogger(__name__)
 
 
 class AlpasimMetric:
-    """Load AlpaSim evaluation scores and rank submissions.
-
-    Each sub-directory under ``evals_dir`` corresponds to one submission and
-    contains a ``*_per_scene.csv`` file with per-scene AlpaSim scores.
+    """Rank subjects from a dataset's response matrix.
 
     Args:
-        ranking_algorithm: Strategy used to rank submissions from the
+        ranking_algorithm: Strategy used to rank subjects from the
             response matrix.
-        evals_dir: Root directory containing one sub-directory per
-            evaluation run.
+        dataset: Source of the response matrix and associated IDs.
     """
 
     @beartype
     def __init__(
         self,
         ranking_algorithm: RankingAlgorithm,
-        evals_dir: Path = Path("outputs/navhard_evaluations"),
+        dataset: Dataset,
     ) -> None:
         self.ranking_algorithm = ranking_algorithm
-        self.evals_dir = evals_dir
-
-        self.response_matrix: jt.Float[npt.NDArray, "S N"] | None = None
-        self.submission_ids: list[str] | None = None
-        self.scene_tokens: list[str] | None = None
-
-    def load(self) -> None:
-        """Read all ``*_alpasim.csv`` files and build the response matrix.
-
-        Populates ``response_matrix``, ``submission_ids``, and
-        ``scene_tokens``.
-        """
-        scores: dict[str, pd.Series] = {}
-        for d in sorted(self.evals_dir.iterdir()):
-            if not d.is_dir():
-                continue
-            try:
-                scores[d.name] = read_scores(d)
-            except FileNotFoundError:
-                log.warning(f"Skipping {d} since no *_alpasim.csv found")
-                continue
-
-        df = pd.DataFrame(scores).T  # (submissions × scenes)
-        self.submission_ids = df.index.tolist()
-        self.scene_tokens = df.columns.tolist()
-        self.response_matrix = df.to_numpy(dtype=np.float32)
-
-        log.info(
-            f"Matrix: {len(self.submission_ids)} submissions"
-            f" × {len(self.scene_tokens)} scenes,"
-            f" range [{self.response_matrix.min():.3f},"
-            f" {self.response_matrix.max():.3f}]"
-        )
+        self.dataset = dataset
 
     def rank(self) -> RankingResult:
-        """Run the ranking algorithm on the loaded response matrix.
+        """Lazy-load the dataset (if needed) and run the ranking algorithm.
 
         Returns:
-            Ranking result with submissions ordered best-first.
+            Ranking result with subjects ordered best-first.
         """
-        if self.response_matrix is None:
-            self.load()
-        assert self.response_matrix is not None
-        assert self.submission_ids is not None
-        assert self.scene_tokens is not None
+        if self.dataset.response_matrix is None:
+            self.dataset.load()
+        assert self.dataset.response_matrix is not None
+        assert self.dataset.subject_ids is not None
+        assert self.dataset.task_ids is not None
 
         log.info(f"Ranking with {type(self.ranking_algorithm).__name__}")
         return self.ranking_algorithm.fit(
-            self.response_matrix, self.submission_ids, self.scene_tokens
+            self.dataset.response_matrix,
+            [str(s) for s in self.dataset.subject_ids],
+            [str(t) for t in self.dataset.task_ids],
         )

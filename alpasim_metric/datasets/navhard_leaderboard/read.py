@@ -2,18 +2,39 @@
 
 from __future__ import annotations
 
+import enum
 import json
+import pickle
 import re
 from datetime import datetime
+from functools import lru_cache
+from math import hypot
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
-from alpasim_metric.io.data_classes import Submission
+from alpasim_metric.datasets.navhard_leaderboard.data_classes import Submission
+from alpasim_metric.datasets.navhard_leaderboard.paths import (
+    ATTR_CSV,
+    INFO_DIR,
+    LOGS_DIR,
+    TEAMS_PATH,
+)
 
-DEFAULT_TEAMS_PATH = Path("data/navhard/teams.json")
-DEFAULT_INFO_DIR = Path("data/navhard/submission_info")
-DEFAULT_EVALS_DIR = Path("outputs/navhard_evaluations")
+
+class DrivingCommand(enum.IntEnum):
+    """Navigation command at a navsim frame.
+
+    Values correspond to the index in the one-hot ``driving_command``
+    array stored on each frame — use ``DrivingCommand(int(cmd.argmax()))``
+    to decode.
+    """
+
+    LEFT = 0
+    STRAIGHT = 1
+    RIGHT = 2
+    UNKNOWN = 3
 
 
 def clean_team_name(name: str) -> str:
@@ -56,7 +77,7 @@ def extract_submission_id(eval_dir: str, team_id: str) -> str:
     return eval_dir[len(team_id) + 1 :]
 
 
-def read_team_names(teams_path: Path = DEFAULT_TEAMS_PATH) -> dict[str, str]:
+def read_team_names(teams_path: Path = TEAMS_PATH) -> dict[str, str]:
     """Read ``teams.json`` and return a mapping of team ID to cleaned name.
 
     Args:
@@ -76,7 +97,7 @@ def _parse_submission_datetime(dt_str: str) -> datetime:
 
 
 def read_submission_info(
-    info_dir: Path = DEFAULT_INFO_DIR,
+    info_dir: Path = INFO_DIR,
 ) -> dict[str, dict]:
     """Read all submission-info JSONs and return metadata keyed by submission ID.
 
@@ -124,9 +145,9 @@ def read_scores(eval_dir: Path) -> pd.Series:
 
 
 def load_submissions(
-    evals_dir: Path = DEFAULT_EVALS_DIR,
-    teams_path: Path = DEFAULT_TEAMS_PATH,
-    info_dir: Path = DEFAULT_INFO_DIR,
+    evals_dir: Path,
+    teams_path: Path = TEAMS_PATH,
+    info_dir: Path = INFO_DIR,
     dedup: bool = False,
 ) -> list[Submission]:
     """Load all evaluated submissions, joining teams, metadata, and scores.
@@ -180,6 +201,60 @@ def load_submissions(
     if dedup:
         submissions = _dedup_submissions(submissions)
     return submissions
+
+
+@lru_cache(maxsize=1)
+def _read_scene_to_log(attr_csv: Path = ATTR_CSV) -> dict[str, str]:
+    """Build a ``scene_token -> log_name`` map from the attributes CSV."""
+    df = pd.read_csv(
+        attr_csv, usecols=["log_name", "previous_original_scene_initial_token"]
+    ).drop_duplicates("previous_original_scene_initial_token")
+    return dict(zip(df["previous_original_scene_initial_token"], df["log_name"]))
+
+
+@lru_cache(maxsize=64)
+def _read_log_frames(log_path: Path) -> dict[str, dict]:
+    """Load a navsim log pickle and index frames by ``token``."""
+    frames = pickle.loads(log_path.read_bytes())
+    return {f["token"]: f for f in frames}
+
+
+def read_ego_state(
+    token: str,
+    attr_csv: Path = ATTR_CSV,
+    logs_dir: Path = LOGS_DIR,
+) -> dict[str, Any]:
+    """Return ego speed, navigation command, and related metadata at t=0.
+
+    Args:
+        token: Scene token (``previous_original_scene_initial_token`` from the
+            synthetic-scenes attribute table).
+        attr_csv: Path to ``synthetic_scenes_attributes.csv``.
+        logs_dir: Directory containing the navsim log pickles.
+
+    Returns:
+        Dict with keys ``token``, ``log_name``, ``frame_idx``, ``timestamp``,
+        ``speed_mps``, ``vx``, ``vy``, ``ax``, ``ay``, ``driving_command``
+        (one-hot array), ``driving_command_label`` (:class:`DrivingCommand`
+        enum member).
+    """
+    log_name = _read_scene_to_log(attr_csv)[token]
+    frame = _read_log_frames(logs_dir / f"{log_name}.pkl")[token]
+    vx, vy, ax, ay = frame["ego_dynamic_state"]
+    cmd = frame["driving_command"]
+    return {
+        "token": token,
+        "log_name": log_name,
+        "frame_idx": frame["frame_idx"],
+        "timestamp": frame["timestamp"],
+        "speed_mps": hypot(vx, vy),
+        "vx": vx,
+        "vy": vy,
+        "ax": ax,
+        "ay": ay,
+        "driving_command": cmd,
+        "driving_command_label": DrivingCommand(int(cmd.argmax())),
+    }
 
 
 def _dedup_submissions(submissions: list[Submission]) -> list[Submission]:
