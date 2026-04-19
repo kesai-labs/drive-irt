@@ -10,10 +10,11 @@ alpasim-metric/
 │   │   └── logging.py
 │   ├── configs/
 │   │   ├── config.yaml               # Hydra root config
-│   │   └── ranking_algorithm/        # Per-algorithm Hydra configs
+│   │   └── ranking_algorithms/       # Per-algorithm Hydra configs
 │   │       ├── avg_epdms.yaml
-│   │       ├── beta3_irt.yaml
-│   │       └── 2pl_irt.yaml
+│   │       ├── 1pl_irt.yaml
+│   │       ├── 2pl_irt.yaml
+│   │       └── beta3_irt.yaml
 │   └── ranking_algorithms/
 │       ├── abstract_ranking_algorithm.py
 │       ├── avg_epdms.py

@@ -142,7 +142,7 @@ All ranking algorithms are run via Hydra:
 
 ```bash
 conda activate alpasim_metric
-python -m alpasim_metric ranking_algorithm=<algorithm> [overrides...]
+python -m alpasim_metric ranking_algorithms=<algorithm> [overrides...]
 ```
 
 Results are saved to `outputs/ranking/<algorithm>/<timestamp>/`.
@@ -150,7 +150,7 @@ Results are saved to `outputs/ranking/<algorithm>/<timestamp>/`.
 **Average EPDMS** — single run, no parameters to tune:
 
 ```bash
-python -m alpasim_metric ranking_algorithm=avg_epdms
+python -m alpasim_metric ranking_algorithms=avg_epdms
 ```
 
 Outputs in `outputs/ranking/avg_epdms/<timestamp>/`:
@@ -160,7 +160,7 @@ Outputs in `outputs/ranking/avg_epdms/<timestamp>/`:
 **Beta³-IRT** — single run, no sweep needed:
 
 ```bash
-CUDA_VISIBLE_DEVICES=1 python -m alpasim_metric ranking_algorithm=beta3_irt
+CUDA_VISIBLE_DEVICES=1 python -m alpasim_metric ranking_algorithms=beta3_irt
 ```
 
 Outputs in `outputs/ranking/beta3_irt/<timestamp>/`:
@@ -171,8 +171,8 @@ Outputs in `outputs/ranking/beta3_irt/<timestamp>/`:
 **2PL-IRT** — sweep binarization threshold from 0.1 to 0.9:
 
 ```bash
-CUDA_VISIBLE_DEVICES=1 python -m alpasim_metric ranking_algorithm=2pl_irt \
-    ranking_algorithm.threshold=0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9 \
+CUDA_VISIBLE_DEVICES=1 python -m alpasim_metric ranking_algorithms=2pl_irt \
+    ranking_algorithms.threshold=0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9 \
     --multirun
 ```
 

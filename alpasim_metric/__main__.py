@@ -20,7 +20,7 @@ from alpasim_metric.alpasim_metric import AlpasimMetric
 )
 def main(cfg: DictConfig) -> None:
     """Load evaluation data, rank submissions, and print results."""
-    ranking_algorithm = instantiate(cfg.ranking_algorithm)
+    ranking_algorithm = instantiate(cfg.ranking_algorithms)
     output_dir = Path(HydraConfig.get().runtime.output_dir)
     evals_dir = Path(cfg.evals_dir)
     metric = AlpasimMetric(
