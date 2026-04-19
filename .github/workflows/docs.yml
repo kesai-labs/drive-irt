@@ -2,7 +2,7 @@ name: Deploy report to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main,22-1pl-robustness]
     paths:
       - "report/**"
       - ".github/workflows/docs.yml"
