@@ -125,7 +125,7 @@ uv lock                                # Refresh the lock file
 
 ## Work Flow
 
-### Prepare Data
+### Prepare NAVHARD Data
 
 Run NavHard evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
 
