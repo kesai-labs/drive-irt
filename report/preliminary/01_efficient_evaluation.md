@@ -1,4 +1,4 @@
-# Efficient Evaluation — Literature Digest
+# Efficient Evaluation: Literature Research
 
 ## What it is
 
@@ -33,11 +33,9 @@ Consequences:
 
 - **Don't pursue benchmark compression now.** No tinyBenchmarks / metabench / DISCO-style work on NAVSIM or alpasim at this scale. The savings target doesn't exist.
 - **Revisit only if scale grows.** If alpasim expands to 10k+ routes (e.g. scenario mining from long-tail log data) or closed-loop sim dominates cost, efficient evaluation becomes relevant — Sort & Search's 1000× gains on vision benchmarks are the right precedent.
-- **The useful half — IRT calibration — is still in scope.** Item difficulty/discrimination estimates are valuable for *diagnostics* (which routes discriminate, which are noisy) even when there's nothing to compress. That work lives under [ranking](02_ranking.md), not here.
-- **Extrapolation frontier is moot at our scale.** The fundamental "Misses the Mark" caveat applies to compressed subsets; with 225–900 items evaluated in full, it doesn't bite.
 
 ## Where to read more
 
-- Full research overview: [Notion — Efficient ML Model Evaluation](https://www.notion.so/338be691ec9d81b98c12c299e4ba4bb8)
+- Full research overview: [Notion: Efficient ML Model Evaluation](https://www.notion.so/338be691ec9d81b98c12c299e4ba4bb8)
 - Critical meta-analysis: [How Benchmark Prediction Misses the Mark (NeurIPS'25)](https://arxiv.org/abs/2506.07673)
 - Integrated tooling: EleutherAI `lm-evaluation-harness` (metabench), Stanford CRFM HELM (REEval)

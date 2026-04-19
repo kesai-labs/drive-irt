@@ -30,10 +30,23 @@ exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 html_theme = "furo"
 html_title = "AlpaSim Metric"
 html_static_path = ["_static"]
+html_css_files = ["custom.css"]
 html_show_sourcelink = False
 
 html_theme_options = {
     "source_repository": "https://github.com/ln2697/alpasim-metric",
     "source_branch": "main",
     "source_directory": "report/",
+    "sidebar_hide_name": False,
+    "navigation_with_keys": True,
+    "top_of_page_buttons": ["view", "edit"],
+    "light_css_variables": {
+        "color-brand-primary": "#2563eb",
+        "color-brand-content": "#1d4ed8",
+        "font-stack": "Inter, Segoe UI, system-ui, -apple-system, sans-serif",
+    },
+    "dark_css_variables": {
+        "color-brand-primary": "#60a5fa",
+        "color-brand-content": "#93c5fd",
+    },
 }

@@ -1,4 +1,4 @@
-# Ranking — Literature Digest
+# Ranking: Literature Research
 
 ## What it is
 

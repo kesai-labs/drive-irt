@@ -1,0 +1,101 @@
+/* ==========================================================================
+   Sidebar: force all toctree sections expanded by default
+   ========================================================================== */
+
+/* Furo hides nested <ul> unless the checkbox sibling is checked.
+   Override: always show the nested list, and flip the disclosure icon. */
+.sidebar-tree .toctree-checkbox ~ ul {
+    display: block !important;
+}
+
+.sidebar-tree label {
+    pointer-events: none;
+}
+
+.sidebar-tree label svg.icon {
+    transform: rotate(90deg);
+}
+
+/* ==========================================================================
+   Typography polish
+   ========================================================================== */
+
+:root {
+    --color-brand-primary: #2563eb;
+    --color-brand-content: #1d4ed8;
+    --font-stack--headings: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+body[data-theme="dark"] {
+    --color-brand-primary: #60a5fa;
+    --color-brand-content: #93c5fd;
+}
+
+article h1, article h2, article h3, article h4 {
+    letter-spacing: -0.01em;
+}
+
+article h2 {
+    margin-top: 2.2em;
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid var(--color-background-border);
+}
+
+article h3 {
+    margin-top: 1.6em;
+}
+
+/* ==========================================================================
+   Tables: tighter, clearer
+   ========================================================================== */
+
+article table.docutils {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.92em;
+}
+
+article table.docutils th,
+article table.docutils td {
+    padding: 0.55em 0.8em;
+    vertical-align: top;
+}
+
+article table.docutils thead th {
+    background: var(--color-background-hover);
+    border-bottom: 2px solid var(--color-brand-primary);
+}
+
+article table.docutils tbody tr:nth-child(even) {
+    background: var(--color-background-hover--transparent);
+}
+
+/* ==========================================================================
+   Grid cards (sphinx-design) polish
+   ========================================================================== */
+
+.sd-card {
+    border-radius: 0.5rem !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sd-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.sd-card-title {
+    font-weight: 600;
+}
+
+/* ==========================================================================
+   Inline code + callouts
+   ========================================================================== */
+
+article p code.literal,
+article li code.literal {
+    background: var(--color-inline-code-background, rgba(125, 125, 125, 0.08));
+    padding: 0.1em 0.35em;
+    border-radius: 0.25em;
+    font-size: 0.9em;
+}
