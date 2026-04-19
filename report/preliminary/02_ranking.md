@@ -9,6 +9,17 @@
 
 A leaderboard that averages per-item scores answers *neither* question well — it conflates ability with item mix, and produces no item-level signal at all. The literature has spent nearly a century building better machinery.
 
+## Problems with average-score leaderboards
+
+1. **Items are treated as equally informative.** Averaging assigns equal weight to every item regardless of difficulty or discrimination. Psychometrics has known since Thorndike that test scores should be weighted by information content — this is the entire motivation for IRT-based test scoring [^embretson2000][^hambleton1991].
+2. **Ranking is sensitive to item-set composition.** Because the mean is a linear operator over items, adding easy items shifts all subjects up and hard items shifts all down without changing *relative* information meaningfully — leaderboards become a function of curation choices rather than ability [^martinezplumed2019].
+3. **Saturation collapses discrimination.** As top subjects approach the ceiling, the ranking is decided by a handful of near-ceiling items, making the order fragile and high-variance. This is documented across LLM benchmarks [^helm2022][^bigbench2023] and is precisely the Fisher-information argument IRT operationalises.
+4. **Variance / reliability is invisible.** Two subjects with the same mean can have very different per-item profiles; averaging discards the consistency information that a deployment decision actually cares about [^embretson2000].
+5. **Outliers dominate.** A single catastrophic or anomalous item contributes linearly to the mean, which is a well-known robustness failure of the arithmetic mean versus rank-based or trimmed statistics [^huber2009].
+6. **Gameability.** When item weights are uniform and known, any subject can optimise the cheapest-to-improve items — a standard Goodhart effect on aggregate metrics [^manheim2019], and a documented failure mode for public benchmarks.
+
+Every one of these failures is a direct consequence of *treating items as independent and equally weighted*. IRT and paired-comparison both relax that assumption, in different ways.
+
 ## A short history
 
 | Year | Milestone | Contribution |
@@ -70,17 +81,6 @@ graph TD
 ```
 
 Two axes dominate the choice: **response type** (binary / pairwise / ranked / continuous) and **subject-to-item ratio**. Sample-size thresholds above follow Schroeders & Gnambs [^schroeders2025] and classical psychometrics guidance [^hambleton1991]. Rank-aggregation and graph methods (Kemeny–Young, Rank Centrality, HodgeRank) are orthogonal fallbacks when the data is ordinal/partial and no parametric model is wanted.
-
-## Problems with average-score leaderboards
-
-1. **Items are treated as equally informative.** Averaging assigns equal weight to every item regardless of difficulty or discrimination. Psychometrics has known since Thorndike that test scores should be weighted by information content — this is the entire motivation for IRT-based test scoring [^embretson2000][^hambleton1991].
-2. **Ranking is sensitive to item-set composition.** Because the mean is a linear operator over items, adding easy items shifts all subjects up and hard items shifts all down without changing *relative* information meaningfully — leaderboards become a function of curation choices rather than ability [^martinezplumed2019].
-3. **Saturation collapses discrimination.** As top subjects approach the ceiling, the ranking is decided by a handful of near-ceiling items, making the order fragile and high-variance. This is documented across LLM benchmarks [^helm2022][^bigbench2023] and is precisely the Fisher-information argument IRT operationalises.
-4. **Variance / reliability is invisible.** Two subjects with the same mean can have very different per-item profiles; averaging discards the consistency information that a deployment decision actually cares about [^embretson2000].
-5. **Outliers dominate.** A single catastrophic or anomalous item contributes linearly to the mean, which is a well-known robustness failure of the arithmetic mean versus rank-based or trimmed statistics [^huber2009].
-6. **Gameability.** When item weights are uniform and known, any subject can optimise the cheapest-to-improve items — a standard Goodhart effect on aggregate metrics [^manheim2019], and a documented failure mode for public benchmarks.
-
-Every one of these failures is a direct consequence of *treating items as independent and equally weighted*. IRT and paired-comparison both relax that assumption, in different ways.
 
 ## Problems specific to IRT in item-rich, subject-poor regimes
 
