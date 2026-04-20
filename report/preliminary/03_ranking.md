@@ -1,24 +1,13 @@
-# 3. Ranking: Literature Research
+# 3. Joint Ranking: Literature Research
 
 ## Overview
 
-**Ranking** asks two linked questions: given many **subjects** (models, planners, submissions) evaluated on many **items** (routes, scenes, test instances), how do we reliably order
+**Joint ranking (ranking)** asks two linked questions: given many **subjects** (models, planners, submissions) evaluated on many **items** (routes, scenes, test instances), how do we reliably order
 
 - the **subjects** by ability, and
 - the **items** by difficulty (which items discriminate? which are trivial or noisy?).
 
 A leaderboard that averages per-item scores answers *neither* question well: it conflates ability with item mix, and produces no item-level signal at all. The literature has spent nearly a century building better machinery.
-
-## Problems with average-score leaderboards
-
-1. **Items are treated as equally informative.** Averaging assigns equal weight to every item regardless of difficulty or discrimination. Psychometrics has known since Thorndike that test scores should be weighted by information content; this is the entire motivation for IRT-based test scoring {cite}`Embretson2000Book,Hambleton1991Book`.
-2. **Ranking is sensitive to item-set composition.** Because the mean is a linear operator over items, adding easy items shifts all subjects up and hard items shifts all down without changing *relative* information meaningfully: leaderboards become a function of curation choices rather than ability {cite}`MartinezPlumed2019AI`.
-3. **Saturation collapses discrimination.** As top subjects approach the ceiling, the ranking is decided by a handful of near-ceiling items, making the order fragile and high-variance. This is documented across LLM benchmarks {cite}`Liang2022arXiv,Srivastava2023TMLR` and is precisely the Fisher-information argument IRT operationalises.
-4. **Variance / reliability is invisible.** Two subjects with the same mean can have very different per-item profiles; averaging discards the consistency information that a deployment decision actually cares about {cite}`Embretson2000Book`.
-5. **Outliers dominate.** A single catastrophic or anomalous item contributes linearly to the mean, which is a well-known robustness failure of the arithmetic mean versus rank-based or trimmed statistics {cite}`Huber2009Book`.
-6. **Gameability.** When item weights are uniform and known, any subject can optimise the cheapest-to-improve items: a standard Goodhart effect on aggregate metrics {cite}`Manheim2019arXiv`, and a documented failure mode for public benchmarks.
-
-Every one of these failures is a direct consequence of *treating items as independent and equally weighted*. IRT and paired-comparison both relax that assumption, in different ways.
 
 ## A short history
 
@@ -88,17 +77,6 @@ Regime: small subject pool, many items, continuous scores in $[0, 1]$; the left 
 
 Opening: classical IRT made honestly robust in the *item-rich, subject-poor, continuous-response* corner, untouched by the LLM-eval wave, directly relevant to driving benchmarks.
 
-## Possible problems specific to IRT
-
-Having settled on IRT as the paradigm, the landscape-level failure modes that the next chapter has to address:
-
-1. **Low subject count is hostile to 2PL.** Simulation-based guidance puts stable 2PL estimation in the hundreds of subjects; 1PL/Rasch with Bayesian priors is the usable fallback at $S \sim 100$ {cite}`Schroeders2025AMPPS,Hambleton1991Book`.
-2. **Mean-field VI is known-biased for IRT.** Factorised posteriors underestimate variance and cannot represent the ability–difficulty correlation ridge {cite}`Blei2017JASA,Turner2011Book`; different seeds can land on valid-but-incomparable modes.
-3. **Scale indeterminacy.** IRT likelihoods are invariant to joint shifts/rescalings of $(\theta, \beta)$; without prior anchoring or reference items, every fit picks its own origin and scale {cite}`Bock1981Psychometrika,Embretson2000Book`.
-4. **Binarising continuous responses is a known statistical error** {cite}`Liddell2018JESP`. $\beta^3$-IRT {cite}`Chen2019AISTATS` handles $(0, 1)$ natively but is thinly adopted (no maintained Python package at the level of `mirt` / `py-irt`).
-5. **Uncertainty is under- *and* mis-reported.** Most IRT-for-ML papers publish point estimates with seed spread, not posterior or bootstrap intervals {cite}`Rodriguez2021ACL`. Recent critique {cite}`Madaan2025arXiv` shows compressed IRT benchmarks actively overstate reliability.
-6. **The 2024–2026 amortised / neural IRT wave assumes large, diverse subject pools** (often 100+ subjects) to train the item-parameter encoder {cite}`Polo2024ICML,Kipnis2024arXiv`. Small-$S$ regimes fall outside its operating range.
-
 ## Conclusions
 
 :::{important}
@@ -107,3 +85,10 @@ Having settled on IRT as the paradigm, the landscape-level failure modes that th
 - The live question is *which* latent model + *which* inference method fit a given regime.
 - Three axes pick the method: response type (binary/pairwise/ranked/continuous), subject/item ratio, paired vs per-item evaluation.
 :::
+
+## References
+
+```{bibliography}
+:filter: docname in docnames
+:style: unsrt
+```

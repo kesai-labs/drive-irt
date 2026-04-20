@@ -10,7 +10,7 @@
 
 Most AV leaderboards rank drivers by **average Driving Score**. Each model runs every route, the per-route scores are averaged, and the mean defines the ranking. The computation is simple, but it reduces the evaluation to a single number.
 
-Evaluation is also expensive. A single Bench2Drive run budgets around 96 GPUs for two hours per submission (not every GPU is held for the full duration). Schemes that extract more signal from fewer routes reduce compute cost.
+Evaluation is also expensive. A single Bench2Drive {cite}`Jia2024NeurIPS` run budgets around 96 GPUs for two hours per submission (not every GPU is held for the full duration). Schemes that extract more signal from fewer routes reduce compute cost.
 
 We propose to rank **drivers and scenarios jointly**. Route difficulty and driver ability are inferred from the same outcomes. Hard routes carry more evidence about ability than easy routes, and routes that do not separate drivers contribute little.
 
@@ -71,3 +71,10 @@ Consequences:
 - A paper that cites "ability = 0.72, rank 3" is citing a snapshot. A reviewer re-running the benchmark later will not recover the same number unless they reconstruct the original pool and fit.
 
 The scheme therefore needs a reporting protocol. Options: refit on a fixed cadence (e.g. once a day) rather than on every submission, version the route set, freeze a calibration pool that every submission is fit against, or report quantiles against the contemporaneous leaderboard instead of raw ability.
+
+## References
+
+```{bibliography}
+:filter: docname in docnames
+:style: unsrt
+```

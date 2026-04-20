@@ -335,3 +335,10 @@ Regime: $S \approx 20$-$50$ planners, $N = 225$ navhard routes ($\sim 900$ after
 - **Hierarchy-SVI** is the specific fix for $\beta^3$'s sign-flip non-identifiability - not a general-purpose scheme.
 - **Always report intervals.** Point-only rankings are not reproducible {cite}`Madaan2025arXiv`.
 :::
+
+## References
+
+```{bibliography}
+:filter: docname in docnames
+:style: unsrt
+```

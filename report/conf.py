@@ -16,6 +16,8 @@ bibtex_bibfiles = ["references.bib"]
 bibtex_default_style = "unsrt"
 bibtex_reference_style = "label"
 
+suppress_warnings = ["bibtex.duplicate_label"]
+
 source_suffix = {".md": "markdown"}
 master_doc = "index"
 
