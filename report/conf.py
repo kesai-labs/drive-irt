@@ -13,8 +13,8 @@ extensions = [
 ]
 
 bibtex_bibfiles = ["references.bib"]
-bibtex_default_style = "alpha"
-bibtex_reference_style = "author_year"
+bibtex_default_style = "unsrt"
+bibtex_reference_style = "label"
 
 source_suffix = {".md": "markdown"}
 master_doc = "index"

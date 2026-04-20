@@ -35,5 +35,4 @@ Experiment logs, results, and methodology notes.
 
 preliminary/index
 experiments/index
-references
 ```
