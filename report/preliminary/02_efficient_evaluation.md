@@ -14,7 +14,7 @@ Large benchmarks are expensive to run at scale: MMLU 14k {cite}`Hendrycks2021ICL
 
 Current best: 80 to 99% cost reduction at 1 to 3% error, on interpolation only {cite}`Polo2024ICML,Kipnis2024arXiv,Xu2024arXiv,Rubinstein2026ICLR`.
 
-## Problems
+## Open Problems
 
 1. **Extrapolation frontier (fundamental).** All methods break when evaluating models stronger than the calibration pool {cite}`Zhang2025NeurIPS`. Random sampling with Ridge often matches the fancier methods. Subset quality decays as the frontier moves.
 2. **Calibration pool dependence.** Most methods need hundreds to thousands of prior model evaluations {cite}`Polo2024ICML,Kipnis2024arXiv`. New benchmarks and new domains have no history. Only Scales++ {cite}`Bean2025arXiv` and SubLIME {cite}`Xu2024arXiv` dodge this.

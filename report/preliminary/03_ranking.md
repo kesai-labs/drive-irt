@@ -62,7 +62,7 @@ The through-line: observed scores arise from latent traits plus noise. What chan
 
 The 1PL to 4PL ladder is the core IRT progression. The parameter-vs-subjects tradeoff drives the choice for our regime.
 
-## Methods set aside
+## Irrelevant methods
 
 These are well-studied but do not fit the regime.
 

@@ -31,7 +31,10 @@ A joint fit changes what the ranking measures and what it reveals. The gains spa
 - *Outliers.* One failed route (say, a construction zone that no model handles) can dominate the average. One successful run on a hard route can lift a mediocre model.
 - *Overfitting.* If the route set is known, teams can tune on the easy routes, which weigh equally with the hard ones. A joint fit downweights easy routes.
 
-**Byproducts.** The joint fit produces a per-route difficulty ranking. This supports scenario mining, data distillation, and training curricula. A high-information subset also enables cheaper evaluation: a new model can be ranked against a reference pool without running every route.
+**Byproducts.**
+
+- *Per-route difficulty ranking.* The joint fit produces a difficulty estimate for every route. This supports scenario mining, data distillation, and training curricula. A high-information subset also enables cheaper evaluation: a new model can be ranked against a reference pool without running every route.
+- *Centralised evaluation.* Performance and ranking can only be obtained by submitting to the central leaderboard, since ability is defined relative to the driver pool. This removes a long-standing problem with decentralised evaluation, where teams compute their own numbers and circulate unofficial, error-prone, or simply wrong results in papers and reports.
 
 ## Disadvantages of the new scheme
 
