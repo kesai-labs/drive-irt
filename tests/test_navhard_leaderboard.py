@@ -9,17 +9,19 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from alpasim_metric.datasets.navhard_leaderboard.data_classes import Submission
-from alpasim_metric.datasets.navhard_leaderboard.read import (
+from alpasim_metric.datasets.navhard_leaderboard.dataset import NavHardLeaderboard
+from alpasim_metric.datasets.navhard_leaderboard.help import (
+    Submission,
     _dedup_submissions,
-    clean_team_name,
-    extract_submission_id,
-    extract_team_id,
-    load_submissions,
-    read_scores,
-    read_submission_info,
-    read_team_names,
 )
+
+clean_team_name = NavHardLeaderboard.clean_team_name
+extract_team_id = NavHardLeaderboard.extract_team_id
+extract_submission_id = NavHardLeaderboard.extract_submission_id
+load_submissions = NavHardLeaderboard.load_submissions
+read_scores = NavHardLeaderboard.read_scores
+read_submission_info = NavHardLeaderboard.read_submission_info
+read_team_names = NavHardLeaderboard.read_team_names
 
 # ---------------------------------------------------------------------------
 # Fixtures — tiny on-disk data that mirrors the real layout
