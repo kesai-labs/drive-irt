@@ -48,7 +48,7 @@ The average carries no confidence interval. Two models separated by 0.01 DS may 
 
 When the benchmark is extended or pruned, the average DS changes scale. Prior scores no longer sit on the same axis, so longitudinal comparison requires re-running every baseline.
 
-### Ranks scenarios too
+### Surfaces the hard scenarios
 
 The joint fit produces a per-route difficulty ranking as a byproduct. The ranking supports scenario mining, data distillation, and training curricula. A high-information subset also enables cheaper evaluation: a new model can be ranked against a reference pool without running every route.
 
