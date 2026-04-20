@@ -3,14 +3,12 @@
 - [Table of Content](#table-of-content)
 - [Setup Repository](#setup-repository)
   - [Environments](#environments)
-  - [Main environment (`alpasim_metric`)](#main-environment-alpasim_metric)
-  - [NavSim environment (`alpasim_metric_navsim`)](#navsim-environment-alpasim_metric_navsim)
+  - [Main Conda Environment](#main-conda-environment)
+  - [NAVSIM Conda Environment](#navsim-conda-environment)
   - [Download nuPlan maps and NAVSIM splits](#download-nuplan-maps-and-navsim-splits)
   - [Cache EPDMS metrics](#cache-epdms-metrics)
-- [uv Cheatsheet](#uv-cheatsheet)
-- [Work Flow](#work-flow)
+  - [uv Cheatsheet](#uv-cheatsheet)
   - [Prepare NAVHARD Data](#prepare-navhard-data)
-  - [Produce Ranking](#produce-ranking)
 
 
 ## Setup Repository
@@ -34,7 +32,7 @@ echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 | `alpasim_metric`        | 3.10   | Main metric development (this repo)          |
 | `alpasim_metric_navsim` | 3.9    | NavSim evaluation — route-wise EPDMS scoring |
 
-### Main environment (`alpasim_metric`)
+### Main Conda Environment
 
 Runtime and dev dependencies are declared entirely in `pyproject.toml`. We use Miniconda for Python + system tools, then `uv` for Python dependency management.
 
@@ -65,7 +63,16 @@ uv sync --active --extra dev
 pre-commit install
 ```
 
-### NavSim environment (`alpasim_metric_navsim`)
+uv Cheatsheet
+
+```bash
+uv add --active <pkg>                  # Add a runtime dependency
+uv add --active --optional dev <pkg>   # Add a dev dependency
+uv sync --active --extra dev           # Re-install from pyproject.toml + uv.lock
+uv lock                                # Refresh the lock file
+```
+
+### NAVSIM Conda Environment
 
 ```bash
 conda env create -n alpasim_metric_navsim \
@@ -74,7 +81,7 @@ conda activate alpasim_metric_navsim
 pip install -e 3rd_party/navsim_workspace/navsim/
 ```
 
-### Download nuPlan maps and NAVSIM splits
+### Download data
 
 ```bash
 mkdir -p 3rd_party/navsim_workspace/dataset/
@@ -114,18 +121,9 @@ bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_nav
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
 
-### uv Cheatsheet
+### Prepare NAVHARD Data
 
-```bash
-uv add --active <pkg>                  # Add a runtime dependency
-uv add --active --optional dev <pkg>   # Add a dev dependency
-uv sync --active --extra dev           # Re-install from pyproject.toml + uv.lock
-uv lock                                # Refresh the lock file
-```
-
-### Prepare NavHard Data
-
-Run NavHard evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
+Run NAVHARD evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
 
 ```bash
 conda activate alpasim_metric_navsim
