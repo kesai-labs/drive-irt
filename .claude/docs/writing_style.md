@@ -30,3 +30,21 @@ Bad:
 
 Good:
 > We evaluate planner robustness with three input perturbations: lighting, weather, and sensor noise. Each represents a real-world deployment condition.
+
+## Citing
+
+- Cite with the MyST `{cite}` role and a BibTeX key: `` {cite}`Rasch1960Book` ``.
+- Key format is `LastnameYearVenue` (e.g. `Nguyen2026CVPR`): first author's last name capitalised, 4-digit year, venue shortcut in conventional casing (`NeurIPS`, `ICML`, `ICLR`, `AISTATS`, `ACL`, `EMNLP`, `TMLR`, `JMLR`, `JASA`, `Psychometrika`, …). Use `Book`, `Thesis`, `TechReport`, or `arXiv` when no peer-reviewed venue applies.
+- Multiple sources in one citation are comma-separated with no spaces: `` {cite}`Embretson2000Book,Hambleton1991Book` ``.
+- Place the citation at the end of the claim it supports, before the period.
+- Add every cited key to [report/references.bib](../../report/references.bib). The key in `{cite}` must match the BibTeX entry key exactly.
+- Do not invent keys or citations. If a source is not in `references.bib`, add the entry first.
+- The bibliography renders from [report/references.md](../../report/references.md) via the `{bibliography}` directive. Do not hand-write a references list in individual chapters.
+
+Examples:
+
+Single citation:
+> Psychometrics has known since Thorndike that test scores should be weighted by information content {cite}`Embretson2000Book`.
+
+Multiple citations:
+> This is documented across LLM benchmarks {cite}`Liang2022arXiv,Srivastava2023TMLR` and is precisely the Fisher-information argument IRT operationalises.
