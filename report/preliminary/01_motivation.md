@@ -3,16 +3,18 @@
 ## Table of contents
 
 - [Background](#background)
-- [Why do we need a new ranking scheme?](#why-do-we-need-a-new-ranking-scheme)
+- [Advantages of the new scheme](#advantages-of-the-new-scheme)
 - [Disadvantages of the new scheme](#disadvantages-of-the-new-scheme)
 
 ## Background
 
 Most AV leaderboards rank drivers by **average Driving Score**. Each model runs every route, the per-route scores are averaged, and that single mean defines the ranking. Simple to compute, easy to communicate, but it discards most of what the evaluation observed.
 
+Evaluation is also expensive. A single Bench2Drive run budgets around 96 GPUs for two hours per submission (not every GPU is held for the full duration), so any scheme that extracts more signal from fewer routes saves real compute.
+
 We propose instead to rank **drivers and scenarios jointly**. Route difficulty and driver ability are inferred from the same outcomes, so the two rankings fall out of one shared fit: hard routes carry more evidence about ability, easy routes carry less, and routes that fail to separate any driver contribute nothing.
 
-## Why do we need a new ranking scheme?
+## Advantages of the new scheme
 
 ### All routes are not equal
 
@@ -46,6 +48,10 @@ A scalar average carries no confidence interval. Two models separated by 0.01 DS
 
 Whenever the benchmark grows or prunes, average DS changes scale. Last year's scores no longer sit on the same axis, breaking longitudinal tracking and forcing every paper to re-run every baseline.
 
+### Route difficulty is useful on its own
+
+The joint fit produces a per-route difficulty ranking as a byproduct. That ranking enables scenario mining, data distillation, and training curricula, all downstream uses that average DS does not support. A small, high-information subset also enables efficient evaluation: a new model can be ranked against a trusted reference pool without running every route, which directly cuts the compute cost raised in the background.
+
 ## Disadvantages of the new scheme
 
 The new scheme is not free.
@@ -60,10 +66,6 @@ A joint fit shifts the attack surface rather than removing it. Two concrete atta
 ### Reporting across time becomes harder
 
 Under average DS, one number stays stable as long as the route set does. Under a joint fit, the reported ability depends on the route set, the driver pool in the fit, and the model specification. A reviewer re-running the benchmark a year later, with a revised route set, will not recover the same number. The scheme therefore needs an explicit reporting protocol (versioned route sets, anchored calibration pools, or quantiles on the contemporaneous leaderboard) for claims to remain verifiable.
-
-### Specification dependence
-
-The ranking inherits the assumptions of whichever IRT variant we fit (1PL, 2PL, Beta3). A misspecified model can create artifacts that average DS does not have. The choice of specification has to be justified and locked before a ranking is published.
 
 ### Ability scores are rank-only
 
