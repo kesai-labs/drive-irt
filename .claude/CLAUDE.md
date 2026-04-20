@@ -10,7 +10,7 @@ Reference documents in [docs/](docs/):
 - [python_rules.md](docs/python_rules.md) — Read this when you are asked to write Python or Jupyter Notebook.
 - [jupyter_notebook_rules.md](docs/jupyter_notebook_rules.md) — Read this when you are asked to write code in Jupyter Notebook.
 - [plotting.md](docs/plotting.md) — Read this when you are asked to create or edit plots (matplotlib / seaborn).
-- [writing_style.md](docs/writing_style.md) — Read this when writing prose: reports, docs, commit messages, PR descriptions.
+- [writing_style.md](docs/writing_style.md) — Read this when writing reports.
 
 Also see [README.md](README.md) for step-by-step workflow and setup instructions when asked for.
 
