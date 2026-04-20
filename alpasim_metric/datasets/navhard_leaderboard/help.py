@@ -70,7 +70,7 @@ class DrivingCommand(enum.IntEnum):
     UNKNOWN = 3
 
 
-def clean_team_name(name: str) -> str:
+def _clean_team_name(name: str) -> str:
     """Strip HTML anchors and Markdown links from a team name.
 
     Args:
@@ -84,7 +84,7 @@ def clean_team_name(name: str) -> str:
     return name.strip()
 
 
-def extract_team_id(eval_dir: str) -> str:
+def _extract_team_id(eval_dir: str) -> str:
     """Extract the 5-part UUID team ID from an evaluation directory name.
 
     Args:
@@ -97,12 +97,12 @@ def extract_team_id(eval_dir: str) -> str:
     return "-".join(parts[:5])
 
 
-def extract_submission_id(eval_dir: str, team_id: str) -> str:
+def _extract_submission_id(eval_dir: str, team_id: str) -> str:
     """Extract the submission ID from an evaluation directory name.
 
     Args:
         eval_dir: Full evaluation directory name.
-        team_id: Team UUID prefix (from :func:`extract_team_id`).
+        team_id: Team UUID prefix (from :func:`_extract_team_id`).
 
     Returns:
         The ``{commit_hash}__{run_uuid}`` suffix.
@@ -110,7 +110,7 @@ def extract_submission_id(eval_dir: str, team_id: str) -> str:
     return eval_dir[len(team_id) + 1 :]
 
 
-def read_team_names(teams_path: Path = TEAMS_PATH) -> dict[str, str]:
+def _read_team_names(teams_path: Path = TEAMS_PATH) -> dict[str, str]:
     """Read ``teams.json`` and return a mapping of team ID to cleaned name.
 
     Args:
@@ -121,10 +121,10 @@ def read_team_names(teams_path: Path = TEAMS_PATH) -> dict[str, str]:
     """
     with open(teams_path) as f:
         raw: dict[str, dict] = json.load(f)
-    return {tid: clean_team_name(info["name"]) for tid, info in raw.items()}
+    return {tid: _clean_team_name(info["name"]) for tid, info in raw.items()}
 
 
-def read_submission_info(info_dir: Path = INFO_DIR) -> dict[str, dict]:
+def _read_submission_info(info_dir: Path = INFO_DIR) -> dict[str, dict]:
     """Read all submission-info JSONs and return metadata keyed by submission ID.
 
     Args:
@@ -151,7 +151,7 @@ def read_submission_info(info_dir: Path = INFO_DIR) -> dict[str, dict]:
     return result
 
 
-def read_scores(eval_dir: Path) -> pd.Series:
+def _read_scores(eval_dir: Path) -> pd.Series:
     """Read the per-scene CSV from an evaluation directory.
 
     Args:
@@ -189,8 +189,8 @@ def load_submissions(
         One :class:`Submission` per evaluation directory that contains a
         ``*_per_scene.csv``, sorted by *eval_dir*.
     """
-    team_names = read_team_names(teams_path)
-    sub_info = read_submission_info(info_dir)
+    team_names = _read_team_names(teams_path)
+    sub_info = _read_submission_info(info_dir)
 
     submissions: list[Submission] = []
     for sub_dir in sorted(evals_dir.iterdir()):
@@ -201,12 +201,12 @@ def load_submissions(
             continue
 
         eval_dir = sub_dir.name
-        team_id = extract_team_id(eval_dir)
-        submission_id = extract_submission_id(eval_dir, team_id)
+        team_id = _extract_team_id(eval_dir)
+        submission_id = _extract_submission_id(eval_dir, team_id)
 
         team_name = team_names.get(team_id, "unknown")
         meta = sub_info.get(submission_id, {})
-        scores = read_scores(sub_dir)
+        scores = _read_scores(sub_dir)
 
         submissions.append(
             Submission(
