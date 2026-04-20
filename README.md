@@ -117,10 +117,12 @@ Run once before any evaluation. Caches map-based sub-metrics for each scene.
 conda activate alpasim_metric_navsim
 
 # If on slurm
-sbatch 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
+sbatch \
+  3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
 
 # Otherwise
-bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
+bash \
+  3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
 ```
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
