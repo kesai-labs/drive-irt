@@ -22,6 +22,7 @@ Apply these rules to all prose: reports, markdown docs, commit messages, PR desc
 - Use short paragraphs (1-3 sentences) for narrative prose.
 - Use headings and subheadings to chunk long documents.
 - Put the conclusion or key claim first, then supporting detail.
+- Reduce the frequency of bold texts. Reserve bold texts only for very important points.
 
 ## Examples
 
