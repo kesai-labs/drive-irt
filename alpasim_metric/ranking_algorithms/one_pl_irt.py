@@ -13,6 +13,7 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+import pyro
 from beartype import beartype
 from py_irt.config import IrtConfig
 from py_irt.dataset import Dataset
@@ -118,6 +119,12 @@ class OnePLIrt(RankingAlgorithm):
         }
         diff = np.array([params["diff"][item_id_to_ix[t]] for t in scene_tokens])
 
+        # Posterior std from the pyro guide — ability/diff live in a Normal
+        # space, so scale_* is the uncertainty on the same scale as the mean.
+        ability_std = pyro.param("scale_ability").detach().cpu().numpy()
+        diff_std_raw = pyro.param("scale_diff").detach().cpu().numpy()
+        diff_std = np.array([diff_std_raw[item_id_to_ix[t]] for t in scene_tokens])
+
         # Compute 1PL negative log-likelihood from fitted params
         # P(correct) = sigmoid(ability - diff)
         prob = expit(abilities[:, None] - diff[None, :])
@@ -128,4 +135,6 @@ class OnePLIrt(RankingAlgorithm):
             submission_ids=[submission_ids[i] for i in order],
             scores=abilities[order],
             item_params={"difficulty": diff},
+            score_uncertainty=ability_std[order].astype(np.float32),
+            item_param_uncertainty={"difficulty": diff_std.astype(np.float32)},
         )

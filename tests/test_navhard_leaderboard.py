@@ -9,16 +9,28 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from alpasim_metric.datasets.navhard_leaderboard.data_classes import Submission
-from alpasim_metric.datasets.navhard_leaderboard.read import (
+from alpasim_metric.datasets.navhard_leaderboard.help import (
+    Submission,
     _dedup_submissions,
-    clean_team_name,
-    extract_submission_id,
-    extract_team_id,
     load_submissions,
-    read_scores,
-    read_submission_info,
-    read_team_names,
+)
+from alpasim_metric.datasets.navhard_leaderboard.help import (
+    _clean_team_name as clean_team_name,
+)
+from alpasim_metric.datasets.navhard_leaderboard.help import (
+    _extract_submission_id as extract_submission_id,
+)
+from alpasim_metric.datasets.navhard_leaderboard.help import (
+    _extract_team_id as extract_team_id,
+)
+from alpasim_metric.datasets.navhard_leaderboard.help import (
+    _read_scores as read_scores,
+)
+from alpasim_metric.datasets.navhard_leaderboard.help import (
+    _read_submission_info as read_submission_info,
+)
+from alpasim_metric.datasets.navhard_leaderboard.help import (
+    _read_team_names as read_team_names,
 )
 
 # ---------------------------------------------------------------------------

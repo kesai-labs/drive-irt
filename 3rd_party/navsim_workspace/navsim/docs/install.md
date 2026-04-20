@@ -1,6 +1,6 @@
 # Download and installation
 
-This is the **AlpaSim fork** of the NAVSIM devkit.
+This is the **Alpasim fork** of the NAVSIM devkit.
 Setup targets the `navhard_two_stage` split used for route-wise metric evaluation.
 
 ---
