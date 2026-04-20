@@ -7,6 +7,7 @@
   - `if x is not None: x.foo()` when `x` should never be `None`
   - `try: ... except Exception: pass`
   - Wrapping internal calls in `try/except` just to return a fallback
+- Display DataFrame, tensor, array without scientific format.
 
 ## Python scripting rules
 
