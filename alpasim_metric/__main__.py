@@ -9,7 +9,7 @@ import pandas as pd
 import torch
 from hydra.core.hydra_config import HydraConfig
 from hydra.utils import instantiate
-from omegaconf import DictConfig
+from omegaconf import DictConfig, OmegaConf
 
 from alpasim_metric.alpasim_metric import AlpasimMetric
 
@@ -26,7 +26,7 @@ def main(cfg: DictConfig) -> None:
     # accepts "cuda" (not "cuda:N"), so we route via torch's default device.
     if torch.cuda.is_available():
         n_gpus = torch.cuda.device_count()
-        job_num = HydraConfig.get().job.num
+        job_num = OmegaConf.select(HydraConfig.get(), "job.num", default=0)
         torch.cuda.set_device(job_num % n_gpus)
 
     ranking_algorithm = instantiate(cfg.ranking_algorithms)

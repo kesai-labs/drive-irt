@@ -12,10 +12,6 @@ import seaborn as sns
 import torch
 from beartype import beartype
 
-# Semantic palette — strong, saturated, one per family.
-C_SKILL = "#1F4E79"  # skill / model side — deep blue
-C_DIFF = "#C0504D"  # difficulty / route side — deep red
-
 
 @beartype
 def setup_plot_style() -> None:

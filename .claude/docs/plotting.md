@@ -4,19 +4,20 @@ Conventions for any matplotlib / seaborn figure in this repo. Use seaborn whenev
 
 ## Setup
 
-Call the project helper once in the imports cell. It configures seaborn (light grid, no top/right spines, gentle labels) and matplotlib (figure DPI, savefig defaults, TrueType embedding, font fallback chain) in one place, and exports the semantic color constants.
+Call the project helper once in the imports cell. It configures seaborn (light grid, no top/right spines, gentle labels) and matplotlib (figure DPI, savefig defaults, TrueType embedding, font fallback chain) in one place. Import the semantic color constants from `colors.py`.
 
 ```python
-from alpasim_metric.common.help import C_DIFF, C_SKILL, setup_plot_style
+from alpasim_metric.common import colors
+from alpasim_metric.common.help import setup_plot_style
 
 setup_plot_style()
 ```
 
-See [help.py](../../alpasim_metric/common/help.py) for the exact rcParams and font fallback chain. Edit there, not in the notebook.
+See [help.py](../../alpasim_metric/common/help.py) for the exact rcParams and font fallback chain, and [colors.py](../../alpasim_metric/common/colors.py) for the palette. Edit there, not in the notebook.
 
 ## Colors
 
-Strong, saturated colors. Use the semantic constants `C_SKILL` (deep blue, model/skill side) and `C_DIFF` (deep red, route/difficulty side) imported above.
+Strong, saturated colors. Reference the semantic constants as `colors.SUBJECT_COLOR` (deep blue, subject / model / skill side) and `colors.TASK_COLOR` (deep red, task / route / difficulty side).
 
 - One color per series. Never rely on the default matplotlib cycle for a publication figure.
 - Use `alpha=1.0` for bars and histograms. Drop to `alpha=0.75` only for scatter overlays.
@@ -78,4 +79,4 @@ f"pearson  {pr:+.3f}\nspearman {sr:+.3f}\nn        {len(x)}"
 
 ## Reusable helpers
 
-When the same plot type appears more than once in a notebook, write a small `_hist(ax, ...)` / `_scatter(ax, ...)` helper that bakes in the conventions above. See [01_1pl_ranking_reliability_navhard.ipynb](../../notebooks/01_1pl_ranking_reliability_navhard.ipynb) for the canonical pattern.
+When the same plot type appears more than once in a notebook, write a small `_hist(ax, ...)` / `_scatter(ax, ...)` helper that bakes in the conventions above.

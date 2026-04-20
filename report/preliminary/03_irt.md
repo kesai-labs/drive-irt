@@ -36,7 +36,7 @@ Each model specifies the two ingredients that *define* the posterior via Bayes' 
 - **Likelihood** $p(X \mid \theta, \beta, \alpha)$ - the data-generating story;
 - **Priors** $p(\theta), p(\beta), p(\alpha)$ - before-data beliefs; also fixes scale/support (e.g. $\alpha > 0$).
 
-**Vague vs hierarchical priors.** All models in this section use **vague (flat) priors** - hyperparameters are hard-coded, e.g. $\theta_s \sim \mathcal{N}(0, 1)$. A **hierarchical prior** instead learns those hyperparameters from data: $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$ with $\mu_\theta, \sigma_\theta$ themselves drawn from priors. This is what `py-irt`'s `hierarchical` model does [^pyirt2019] - the population mean/variance of ability is inferred, not fixed. Useful when subjects come from a structured population.
+**Vague vs hierarchical priors.** All models in this section use **vague (flat) priors** - hyperparameters are hard-coded, e.g. $\theta_s \sim \mathcal{N}(0, 1)$. A **hierarchical prior** instead learns those hyperparameters from data: $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$ with $\mu_\theta, \sigma_\theta$ themselves drawn from priors. This is what `py-irt`'s `hierarchical` model does {cite}`pyirt2019` - the population mean/variance of ability is inferred, not fixed. Useful when subjects come from a structured population.
 
 The posterior itself is intractable (non-conjugate, high-dimensional), so §3.3 introduces two machines to reach it: **SVI** approximates it with a tractable family $q_\phi$ - the **guide** - tuned by ELBO maximisation; **NUTS** draws exact samples and needs no guide.
 
@@ -56,7 +56,7 @@ $$q(\theta, \beta) \;=\; \prod_s \mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s}) 
 
 **Output**: $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$.
 
-**Use when**: $S$ is small (tens). Fewer parameters, more stable [^schroeders2025].
+**Use when**: $S$ is small (tens). Fewer parameters, more stable {cite}`schroeders2025`.
 
 ### 3.2.2 2-parameter logistic (2PL)
 
@@ -80,11 +80,11 @@ $$q(\theta, \beta, \alpha) \;=\; \prod_k \mathcal{N}(\mu_k, \sigma_k) \qquad \te
 **Why LogNormal on $\alpha$?** Negative slope would mean strong subjects do worse - breaks the IRT story. LogNormal lives on $(0, \infty)$.
 :::
 
-**Use when**: $S$ in the hundreds. Default in [py-irt][^pyirt2019]. **3PL** adds a guessing floor $c_n$: $P = c_n + (1-c_n)\,\sigma(\alpha_n(\theta - \beta))$ - multiple-choice only.
+**Use when**: $S$ in the hundreds. Default in [py-irt](https://github.com/nd-ball/py-irt) {cite}`pyirt2019`. **3PL** adds a guessing floor $c_n$: $P = c_n + (1-c_n)\,\sigma(\alpha_n(\theta - \beta))$ - multiple-choice only.
 
 ### 3.2.3 $\beta^3$-IRT (continuous responses)
 
-**Motivation.** EPDMS scores live in $[0, 1]$, not $\{0, 1\}$, so 1PL/2PL do not apply directly. Binarising at some threshold $\tau$ makes the ranking depend on $\tau$ (empirically, deltas of up to 50 positions between threshold choices). $\beta^3$-IRT [^b3irt2019] models the continuous response directly with a Beta likelihood. Latents $\theta, \beta$ live on the same $(0, 1)$ scale as the response; $\alpha$ is a power-exponent.
+**Motivation.** EPDMS scores live in $[0, 1]$, not $\{0, 1\}$, so 1PL/2PL do not apply directly. Binarising at some threshold $\tau$ makes the ranking depend on $\tau$ (empirically, deltas of up to 50 positions between threshold choices). $\beta^3$-IRT {cite}`b3irt2019` models the continuous response directly with a Beta likelihood. Latents $\theta, \beta$ live on the same $(0, 1)$ scale as the response; $\alpha$ is a power-exponent.
 
 **Likelihood** (Eq. 3 of the paper):
 
@@ -117,7 +117,7 @@ The **Item Characteristic Curve (ICC)** is $\theta \mapsto \mathbb{E}[X_{s,n} \m
 
 ### 3.2.4 Non-parametric IRT: the Mokken $H$ diagnostic
 
-**Context.** Non-parametric IRT (NIRT) is a 1970s-90s research program that drops the logistic/Beta link and keeps only monotonicity. As a *ranking* method it offers little beyond "add up the scores," and modern flexible-ICC work uses $\beta^3$-IRT or GP-IRT instead of Ramsay's 1991 kernel smoother. The Python ecosystem reflects this: `py-irt` and `girth` are parametric-only, and there is no mainstream NIRT package.
+**Context.** Non-parametric IRT (NIRT) is a 1970s-90s research program that drops the logistic/Beta link and keeps only monotonicity. As a *ranking* method it offers little beyond "add up the scores," and modern flexible-ICC work uses $\beta^3$-IRT or GP-IRT instead of Ramsay's 1991 kernel smoother {cite}`ramsay1991`. The Python ecosystem reflects this: `py-irt` and `girth` are parametric-only, and there is no mainstream NIRT package.
 
 **What NIRT does give you that parametric IRT doesn't:** a standard test of whether the "one latent $\theta$ drives all responses" assumption - which every parametric IRT model makes - actually holds. That test is the **Loevinger-Mokken $H$ coefficient**, and it is worth keeping even if nothing else from NIRT is.
 
@@ -133,7 +133,7 @@ Under (1)-(3), raw sum score $X_+^{(s)} = \sum_n X_{s,n}$ is a sufficient orderi
 
 $$H_{ij} = \frac{\mathrm{Cov}(X_i, X_j)}{\mathrm{Cov}(X_i, X_j)_{\max}}, \qquad H_i = \frac{\sum_{j \ne i} \mathrm{Cov}(X_i, X_j)}{\sum_{j \ne i} \mathrm{Cov}(X_i, X_j)_{\max}}, \qquad H = \frac{\sum_{i<j} \mathrm{Cov}(X_i, X_j)}{\sum_{i<j} \mathrm{Cov}(X_i, X_j)_{\max}}.$$
 
-$\mathrm{Cov}_{\max}$ is the largest covariance compatible with the marginals (attained by a perfect Guttman pattern). Rules of thumb [^sijtsma2002]:
+$\mathrm{Cov}_{\max}$ is the largest covariance compatible with the marginals (attained by a perfect Guttman pattern). Rules of thumb {cite}`sijtsma2002`:
 
 | $H$ | Quality |
 |---|---|
@@ -182,19 +182,19 @@ return theta_hat = mu_theta,  beta_hat = mu_beta,  alpha_hat = exp(mu_alpha)
 **TL;DR: gradient descent + KL regulariser.** Runtime: seconds on $10^4 \times 10^2$. You get point estimates; the per-factor $\sigma_k$ is available but optimistic.
 
 :::{important}
-**Three failure modes of mean-field VI** [^blei2017]:
+**Three failure modes of mean-field VI** {cite}`blei2017`:
 - **Mode-seeking**: $q$ collapses onto one mode.
 - **Variance underestimation**: credible intervals are overconfident.
 - **No posterior correlations**: mean-field forces $\mathrm{Cov}_q(\theta_s, \beta_n) = 0$, but in IRT raising $\theta_s$ is *equivalent* to lowering $\beta_n$ - the true posterior has a ridge. Mean-field loses it.
 
-Evidence on IRT: [Natesan et al. 2016][^natesan2016] - VB ability-SE = 1.02 vs MCMC = 0.47 on 2PL.
+Evidence on IRT: Natesan et al. 2016 {cite}`natesan2016` - VB ability-SE = 1.02 vs MCMC = 0.47 on 2PL.
 :::
 
 ### 3.3.2 NUTS - slow, honest
 
 **Idea.** Instead of approximating the posterior with a simple $q$, *draw samples* from it. Given enough samples, any summary (mean, quantile, rank) is just an empirical average - no closed form required.
 
-**One-paragraph mental model.** Hamiltonian Monte Carlo (HMC) treats the negative log-posterior as a potential energy landscape; the sampler is a particle that gets kicked by random momentum and rolls through the landscape. Each stopping point is a posterior sample. Long trajectories mix well but waste compute; short ones get stuck. **NUTS** [^nuts2014] removes the tuning knob: it keeps extending the trajectory until it curves back on itself (a "U-turn"), then stops.
+**One-paragraph mental model.** Hamiltonian Monte Carlo (HMC) treats the negative log-posterior as a potential energy landscape; the sampler is a particle that gets kicked by random momentum and rolls through the landscape. Each stopping point is a posterior sample. Long trajectories mix well but waste compute; short ones get stuck. **NUTS** {cite}`nuts2014` removes the tuning knob: it keeps extending the trajectory until it curves back on itself (a "U-turn"), then stops.
 
 ```python
 # Warmup:   auto-tune step-size eps and mass matrix M   (e.g. 1000 steps)
@@ -216,7 +216,7 @@ Posterior mean $\to$ point estimate. Posterior quantile / HDI $\to$ credible int
 The name is misleading: "hierarchical SVI" here is an **optimisation schedule**, not a hierarchical *prior* (§3.2's vague-vs-hierarchical box). Same flat priors as everyone else; only the ELBO update order changes.
 :::
 
-$\beta^3$-IRT has a **non-identifiability**: flipping the sign of $\alpha_n$ and reflecting the $\theta$/$\beta$ relationship gives the same likelihood. Joint SVI can drift into the mirror mode. Fix [^b3irt2019]: alternate between updating the local latents $(\theta, \beta)$ and the global $\alpha$ (a block-coordinate-ascent trick, borrowed from the global/local split in amortised VI).
+$\beta^3$-IRT has a **non-identifiability**: flipping the sign of $\alpha_n$ and reflecting the $\theta$/$\beta$ relationship gives the same likelihood. Joint SVI can drift into the mirror mode. Fix {cite}`b3irt2019`: alternate between updating the local latents $(\theta, \beta)$ and the global $\alpha$ (a block-coordinate-ascent trick, borrowed from the global/local split in amortised VI).
 
 ```python
 for epoch in range(T):
@@ -272,7 +272,7 @@ for b in range(B):                              # prefer B >= 500; Chatbot Arena
 CI_theta = percentile( theta_b, [2.5, 97.5] )
 ```
 
-**Model-agnostic.** Resample **items** for "what if the benchmark had different routes"; resample **subjects** for "what if the model pool were different". This is the recipe used by LMSYS Chatbot Arena for their LLM leaderboard confidence intervals [^arena2024].
+**Model-agnostic.** Resample **items** for "what if the benchmark had different routes"; resample **subjects** for "what if the model pool were different". This is the recipe used by LMSYS Chatbot Arena for their LLM leaderboard confidence intervals {cite}`arena2024`.
 
 ### 3.4.4 Posterior credible intervals (NUTS)
 
@@ -333,18 +333,11 @@ Regime: $S \approx 20$-$50$ planners, $N = 225$ navhard routes ($\sim 900$ after
 - **Mean-field VI** is fast but biased - underestimates variance, loses the $\theta$-$\beta$ correlation ridge; never the only fitter reported.
 - **NUTS** is the honest ground truth at our scale: minutes of compute, correct intervals, identifiability diagnostics for free.
 - **Hierarchy-SVI** is the specific fix for $\beta^3$'s sign-flip non-identifiability - not a general-purpose scheme.
-- **Always report intervals.** Point-only rankings are not reproducible [^microbench2025].
+- **Always report intervals.** Point-only rankings are not reproducible {cite}`microbench2025`.
 :::
 
 ## References
 
-[^pyirt2019]: Lalor, J. P., Wu, H. & Yu, H. (2019). Learning latent parameters without human response patterns. *EMNLP*. [`nd-ball/py-irt`](https://github.com/nd-ball/py-irt).
-[^b3irt2019]: Chen, Y., Prudencio, R., Diethe, T. & Flach, P. (2019). $\beta^3$-IRT: A new item response model and its applications. *AISTATS*. [arXiv:1903.04016](https://arxiv.org/abs/1903.04016). Code: [`yc14600/beta3_IRT`](https://github.com/yc14600/beta3_IRT).
-[^blei2017]: Blei, D. M., Kucukelbir, A. & McAuliffe, J. D. (2017). Variational inference: A review for statisticians. *JASA*, 112. [arXiv:1601.00670](https://arxiv.org/abs/1601.00670).
-[^nuts2014]: Hoffman, M. D. & Gelman, A. (2014). The No-U-Turn Sampler. *JMLR*, 15. [arXiv:1111.4246](https://arxiv.org/abs/1111.4246).
-[^natesan2016]: Natesan, P., Nandakumar, R., Minka, T. & Rubright, J. D. (2016). Bayesian prior choice in IRT estimation using MCMC and variational Bayes. *Frontiers in Psychology*, 7. [link](https://www.frontiersin.org/articles/10.3389/fpsyg.2016.01422/full).
-[^ramsay1991]: Ramsay, J. O. (1991). Kernel smoothing approaches to nonparametric item characteristic curve estimation. *Psychometrika*, 56.
-[^sijtsma2002]: Sijtsma, K. & Molenaar, I. W. (2002). *Introduction to Nonparametric Item Response Theory*. Sage.
-[^schroeders2025]: Schroeders, U. & Gnambs, T. (2025). Sample size requirements for unidimensional IRT models. *AMPPS*.
-[^arena2024]: Chiang, W.-L. et al. (2024). Chatbot Arena: An open platform for evaluating LLMs by human preference. *ICML*. [arXiv:2403.04132](https://arxiv.org/abs/2403.04132).
-[^microbench2025]: Madaan, L. et al. (2025). How Reliable is Language Model Micro-Benchmarking? [arXiv:2510.08730](https://arxiv.org/abs/2510.08730).
+```{bibliography}
+:filter: docname in docnames
+```
