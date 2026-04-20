@@ -5,9 +5,8 @@
   - [Environments](#environments)
   - [Main Conda Environment](#main-conda-environment)
   - [NAVSIM Conda Environment](#navsim-conda-environment)
-  - [Download nuPlan maps and NAVSIM splits](#download-nuplan-maps-and-navsim-splits)
+  - [Download data](#download-data)
   - [Cache EPDMS metrics](#cache-epdms-metrics)
-  - [uv Cheatsheet](#uv-cheatsheet)
   - [Prepare NAVHARD Data](#prepare-navhard-data)
 
 

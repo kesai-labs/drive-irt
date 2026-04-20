@@ -14,6 +14,22 @@ Large benchmarks are expensive to run at scale: MMLU 14k {cite}`Hendrycks2021ICL
 
 Current best: 80 to 99% cost reduction at 1 to 3% error, on interpolation only {cite}`Polo2024ICML,Kipnis2024arXiv,Xu2024arXiv,Rubinstein2026ICLR`.
 
+## Representative Methods
+
+Two archetypes illustrate how the field approaches anchor selection and score prediction.
+
+**tinyBenchmarks** {cite}`Polo2024ICML` uses IRT features for both selection and prediction.
+
+- *Anchor selection.* Fit a 2-PL IRT model on the calibration pool to obtain item parameters $(\alpha_i, \beta_i)$, then K-Means cluster items in this feature space and pick around 100 cluster medoids as anchors.
+- *Prediction.* Given a new model, run it on the 100 anchors and solve a logistic regression for its ability $\theta$. For each remaining item, predict correctness via the IRT forward pass $P = \sigma(\alpha_i^\top \theta - \beta_i)$. A gp-IRT step blends the IRT estimate with the empirical anchor mean for the final score.
+
+**DISCO** {cite}`Rubinstein2026ICLR` drops IRT entirely and selects anchors by model disagreement.
+
+- *Anchor selection.* For each sample $x_i$ and class $c$, take the most confident source model $\max_m f_c^m(x_i)$, then average over classes to get a Pairwise Disagreement Score $\mathrm{PDS}(x_i) = \frac{1}{C} \sum_c \max_m f_c^m(x_i)$. High PDS items are those where different models confidently pick different answers. Select the top-$K$.
+- *Prediction.* Keep the full probability vector a new model outputs on all anchors (roughly 3,100 numbers for typical $K$), reduce to 256 dimensions via PCA, and train a Random Forest to predict the full-benchmark score.
+
+tinyBenchmarks requires a pool of prior model evaluations to fit IRT. DISCO only needs source-model logits on the candidate pool, which is cheaper but ties anchor quality to the diversity of the source pool.
+
 ## Open Problems
 
 1. **Extrapolation frontier (fundamental).** All methods break when evaluating models stronger than the calibration pool {cite}`Zhang2025NeurIPS`. Random sampling with Ridge often matches the fancier methods. Subset quality decays as the frontier moves.
