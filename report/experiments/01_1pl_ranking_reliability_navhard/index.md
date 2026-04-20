@@ -1,4 +1,4 @@
-# 1. 1PL-IRT Ranking Reliability on NavHard
+# 1PL-IRT Ranking Reliability on NavHard
 
 **Notebook:** [`notebooks/01_1pl_ranking_reliability_navhard.ipynb`](https://github.com/ln2697/alpasim-metric/blob/main/notebooks/01_1pl_ranking_reliability_navhard.ipynb)
 

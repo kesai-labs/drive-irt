@@ -58,4 +58,7 @@ Multiple citations:
 :filter: docname in docnames
 :style: unsrt
 ```
-```
+
+## Other rules
+- Do not cross references other pages. This makes maintaining very hard.
+- Maximize aethstic, scannability and readability.

@@ -1,16 +1,10 @@
-# 2. Efficient Evaluation: Literature Research
+# Efficient Evaluation: Literature Research
 
 ## Overview
 
 Large benchmarks are expensive to run at scale: MMLU 14k {cite}`Hendrycks2021ICLR`, HELM {cite}`Liang2022arXiv`, Open LLM Leaderboard {cite}`Beeching2023HF`.
 
 **Efficient evaluation** asks: can we recover accurate scores and rankings from a *small fraction* of items?
-
-Techniques borrow from three fields:
-
-- Psychometrics (IRT).
-- Information theory.
-- Active learning.
 
 **Current best**: 80 to 99% cost reduction at 1 to 3% error, on interpolation only {cite}`Polo2024ICML,Kipnis2024arXiv,Xu2024arXiv,Rubinstein2026ICLR`.
 

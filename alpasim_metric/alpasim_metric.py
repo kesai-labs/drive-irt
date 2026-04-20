@@ -8,7 +8,7 @@ import logging
 
 from beartype import beartype
 
-from alpasim_metric.common import setup_logging
+from alpasim_metric.common.logging import setup_logging
 from alpasim_metric.datasets.abstract_dataset import Dataset
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,

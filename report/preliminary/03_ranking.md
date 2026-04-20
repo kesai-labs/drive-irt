@@ -1,4 +1,4 @@
-# 3. Joint Ranking: Literature Research
+# Joint Ranking: Literature Research
 
 ## Overview
 
@@ -64,8 +64,12 @@ These are well-studied but do not fit the regime:
 
 Two axes drive the choice:
 
-- **Response type.** Continuous in $[0, 1]$ → $\beta^3$-IRT. Binary → 1PL / 2PL.
-- **Subject-to-item ratio.** At $S \approx 20$--$200$, per-item discrimination (2PL, $\beta^3$'s $\alpha_n$) is unstable without strong priors {cite}`Schroeders2025AMPPS,Natesan2016FP`. 1PL is the safer sanity anchor.
+- **Response type.**
+  - Continuous in $[0, 1]$ → $\beta^3$-IRT.
+  - Binary → 1PL / 2PL.
+- **Subject-to-item ratio.**
+  - At $S \approx 20$--$200$, per-item discrimination (2PL, $\beta^3$'s $\alpha_n$) is unstable without strong priors {cite}`Schroeders2025AMPPS,Natesan2016FP`.
+  - 1PL is the safer sanity anchor.
 
 ## Conclusions
 
