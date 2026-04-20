@@ -7,12 +7,14 @@ alpasim-metric/
 │   ├── __main__.py
 │   ├── alpasim_metric.py             # Entry point
 │   ├── common/
+│   │   ├── colors.py
+│   │   ├── help.py
 │   │   └── logging.py
 │   ├── configs/
 │   │   ├── config.yaml               # Hydra root config
 │   │   ├── datasets/                 # Per-dataset Hydra configs
-│   │   │   ├── navhard_leaderboard.yml
-│   │   │   └── synthetic.yml
+│   │   │   ├── navhard_leaderboard.yaml
+│   │   │   └── synthetic.yaml
 │   │   └── ranking_algorithms/       # Per-algorithm Hydra configs
 │   │       ├── avg_epdms.yaml
 │   │       ├── 1pl_irt.yaml
@@ -21,10 +23,11 @@ alpasim-metric/
 │   ├── datasets/                     # Dataset abstraction + concrete datasets
 │   │   ├── abstract_dataset.py       # Dataset ABC (response_matrix, subject_ids, task_ids, metas_dict)
 │   │   ├── navhard_leaderboard/      # NavHard leaderboard scores + submission metadata
-│   │   │   ├── data_classes.py
+│   │   │   ├── __init__.py
 │   │   │   ├── dataset.py            # NavHardLeaderboard(Dataset)
-│   │   │   └── read.py
+│   │   │   └── help.py
 │   │   └── synthetic/                # Synthetic toy dataset (reserved)
+│   │       └── __init__.py
 │   └── ranking_algorithms/
 │       ├── abstract_ranking_algorithm.py
 │       ├── avg_epdms.py
@@ -33,14 +36,32 @@ alpasim-metric/
 │       └── two_pl_irt.py
 │
 ├── notebooks/                        # Analysis Jupyter notebooks
-│   ├── compare_difficulty.ipynb
-│   ├── compare_ranking.ipynb
-│   ├── correlation_prediction_previous_and_current.ipynb
-│   ├── correlation_scoring_previous_and_current.ipynb
-│   ├── route_difficulty_ranking.ipynb
-│   ├── success_rate.ipynb
-│   ├── threshold_robustness.ipynb
-│   └── threshold_sweep.ipynb
+│   └── 01_1pl_ranking_reliability_navhard.ipynb
+│
+├── report/                           # Jupyter Book research report
+│   ├── index.md
+│   ├── conf.py
+│   ├── Makefile
+│   ├── references.bib
+│   ├── requirements.txt
+│   ├── _static/
+│   │   └── custom.css
+│   ├── _build/                       # Built HTML output (gitignored)
+│   ├── preliminary/                  # Background chapters
+│   │   ├── index.md
+│   │   ├── 01_motivation.md
+│   │   ├── 02_efficient_evaluation.md
+│   │   ├── 03_ranking.md
+│   │   └── 04_irt.md
+│   └── experiments/                  # Experiment write-ups
+│       ├── index.md
+│       └── 01_1pl_ranking_reliability_navhard/
+│           ├── index.md
+│           └── cell_*.png            # Exported figures from the notebook
+│
+├── tests/
+│   ├── __init__.py
+│   └── test_navhard_leaderboard.py
 │
 ├── data/
 │   └── navhard/                      # NavHard dataset (git submodule)
@@ -71,11 +92,7 @@ alpasim-metric/
 │
 ├── scripts/
 │   ├── main.sh                       # Shell bootstrap — source in ~/.bashrc
-│   ├── convert_notebooks.sh          # Convert .ipynb to .py for version control
 │   ├── submit_all_navhard_evaluations.sh  # Submits all navhard pkl submissions for local evaluation
-│   ├── visualize_gt_token.py         # Ground-truth BEV visualization
-│   ├── visualize_pred_token.py       # Prediction BEV visualization
-│   ├── visualize_thumbnails.py       # Front-camera thumbnail extraction
 │   └── hotkeys/                      # Numbered shell scripts (symlinked to repo root)
 │
 ├── outputs/                          # All outputs (gitignored)
@@ -97,30 +114,37 @@ alpasim-metric/
 │   │       ├── item_params.csv       # Fitted IRT item (route) parameters
 │   │       ├── loss.txt              # Training loss
 │   │       └── __main__.log
-│   ├── multirun/                     # Hydra multirun sweep outputs
-│   │   └── {timestamp}/
-│   │       ├── multirun.yaml         # Sweep config
-│   │       └── {0,1,2,...}/          # One subdir per sweep point
-│   │           ├── ranking.csv
-│   │           ├── item_params.csv
-│   │           ├── loss.txt
-│   │           └── __main__.log
-│   ├── gt_visualizations/            # Ground-truth BEV videos: {token}.mp4
-│   ├── pred_visualizations/          # Prediction BEV videos per submission
-│   │   └── {team_id}-{hash}__{route_id}/
-│   │       └── {token}.jpg           # Per-token BEV frames
-│   └── thumbnails_front_camera/      # Front-camera thumbnails: {token}.jpg
+│   └── multirun/                     # Hydra multirun sweep outputs
+│       └── {timestamp}/
+│           ├── multirun.yaml         # Sweep config
+│           └── {0,1,2,...}/          # One subdir per sweep point
+│               ├── ranking.csv
+│               ├── item_params.csv
+│               ├── loss.txt
+│               └── __main__.log
 │
-├── docs/                             # Project documentation
-│   ├── mission.md
-│   ├── navsim.md
-│   └── project_structure.md          # This file
+├── .claude/                          # Claude Code configuration
+│   ├── CLAUDE.md                     # Claude coding instructions
+│   ├── docs/                         # Project documentation (referenced by CLAUDE.md)
+│   │   ├── mission.md
+│   │   ├── navsim.md
+│   │   ├── project_structure.md      # This file
+│   │   ├── python_rules.md
+│   │   ├── jupyter_notebook_rules.md
+│   │   ├── plotting.md
+│   │   └── writing_style.md
+│   └── skills/
+│       └── create_report/            # Skill for authoring reports in report/
+│           ├── SKILL.md
+│           └── export_notebook_figures.py
 │
-├── CLAUDE.md                         # Claude coding instructions
+├── .github/
+│   └── workflows/
+│       └── docs.yml                  # Builds and publishes report/ (Jupyter Book)
+│
 ├── README.md                         # Setup instructions
-├── environment.yaml                  # Conda env spec for alpasim_metric
-├── requirements.txt                  # Pip dependencies for alpasim_metric
-├── pyproject.toml                    # Package build config
+├── pyproject.toml                    # Package build + dependency spec
+├── uv.lock                           # uv-managed locked dependencies
 ├── .pre-commit-config.yaml
 └── .gitmodules
 ```

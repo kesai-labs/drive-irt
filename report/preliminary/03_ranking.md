@@ -2,88 +2,75 @@
 
 ## Overview
 
-**Joint ranking (ranking)** asks two linked questions: given many **subjects** (models, planners, submissions) evaluated on many **items** (routes, scenes, test instances), how do we reliably order
+**Joint ranking** asks two linked questions. Given many **subjects** (planners, submissions) evaluated on many **items** (scenes, routes), how do we reliably order
 
 - the **subjects** by ability, and
 - the **items** by difficulty (which items discriminate? which are trivial or noisy?).
 
-A leaderboard that averages per-item scores answers *neither* question well: it conflates ability with item mix, and produces no item-level signal at all. The literature has spent nearly a century building better machinery.
+Averaging per-item scores answers *neither* question well: it conflates ability with item mix and gives no item-level signal at all. The latent-variable literature, from psychometrics to modern LLM evaluation, has spent nearly a century building better machinery.
 
-## A short history
+## Scope filter
+
+Our regime is specific: $S \approx 20$--$50$ planners, $N \approx 225$--$900$ scenes, continuous EPDMS scores in $[0, 1]$, joint subject + item ranking wanted, no head-to-head stream. This filter discards most of the classical ranking literature.
+
+## Relevant lineage
 
 | Year | Milestone | Contribution |
 |---|---|---|
-| 1927 | Thurstone, *Law of Comparative Judgment* {cite}`Thurstone1927PsychRev` | Latent-variable paired comparison, ancestor of BT *and* IRT |
-| 1952 | Bradley & Terry {cite}`Bradley1952Biometrika` | Logistic paired-comparison, closed-form MLE |
-| 1959–75 | Luce / Plackett {cite}`Luce1959Book,Plackett1975AppStat` | Rank-order (top-k) extensions |
-| 1960 | Rasch {cite}`Rasch1960Book` | 1PL IRT: first joint subject/item latent model |
-| 1968 | Birnbaum {cite}`Birnbaum1968Book` | 2PL/3PL: discrimination + guessing parameters |
-| 1971 | Mokken {cite}`Mokken1971Book` | Non-parametric IRT (ordinal, no logistic assumption) |
-| 1978 | Elo {cite}`Elo1978Book` | Online paired update, backbone of chess/sports |
-| 1989 | Linacre, MFRM {cite}`Linacre1989Book` | Many-Facet Rasch (raters, tasks, conditions) |
-| 1999 | Glickman, Glicko {cite}`Glickman1999AppStat` | Bayesian Elo with rating deviation |
-| 2007 | Herbrich et al., TrueSkill {cite}`Herbrich2007NeurIPS` | Gaussian factor-graph ranking, teams + uncertainty |
-| 2019–26 | LLM-wave revival {cite}`Lalor2019EMNLP,Rodriguez2021ACL,Polo2024ICML,Kipnis2024arXiv` | IRT re-discovered for benchmark compression |
+| 1927 | Thurstone, *Law of Comparative Judgment* {cite}`Thurstone1927PsychRev` | Latent-variable pairwise comparison; common ancestor of Bradley--Terry and IRT |
+| 1952 | Bradley & Terry {cite}`Bradley1952Biometrika` | Logistic pairwise model; backbone of Arena-style ratings |
+| 1960 | Rasch {cite}`Rasch1960Book` | 1PL IRT: joint subject/item latent logistic model |
+| 1968 | Birnbaum {cite}`Birnbaum1968Book` | 2PL IRT: adds per-item discrimination |
+| 1971 | Mokken {cite}`Mokken1971Book` | Non-parametric IRT; $H$ coefficient for unidimensionality |
+| 2019 | Chen et al., $\beta^3$-IRT {cite}`Chen2019AISTATS` | Beta likelihood for continuous responses in $(0, 1)$ — our regime |
+| 2019--26 | IRT / Arena for ML and LLM evaluation {cite}`MartinezPlumed2019AI,Lalor2019EMNLP,Rodriguez2021ACL,Polo2024ICML,Kipnis2024arXiv,Chiang2024ICML` | IRT and Bradley--Terry applied to model benchmarking |
 
-The through-line: every major ranking framework descends from Thurstone's insight that *observed comparisons* arise from *latent traits plus noise*. What changes is the noise model (Gaussian → logistic → beta), the parameterisation (fixed → random-effects → neural), and the inference machinery (MLE → EM → MCMC → VI → amortised).
+The through-line: observed scores arise from *latent traits plus noise*. What changes across decades is the noise model (Gaussian → logistic → beta), the parameterisation, and the inference machinery (MLE → MCMC → VI).
 
-## Methods landscape
+## Methods that survive the scope filter
 
 | Family | Principle (one line) | Representative work |
 |---|---|---|
-| **Thurstonian / paired comparison** | Latent ability difference + Gaussian/logistic noise → win probability | Thurstone {cite}`Thurstone1927PsychRev`, Bradley–Terry {cite}`Bradley1952Biometrika` |
-| **Online rating** | Sequential update of ability from match outcomes | Elo {cite}`Elo1978Book`, Glicko {cite}`Glickman1999AppStat`, TrueSkill {cite}`Herbrich2007NeurIPS` |
-| **Rank-order** | Top-k choice probability from latent scores | Plackett–Luce {cite}`Luce1959Book,Plackett1975AppStat` |
-| **Classical IRT (1/2/3/4PL)** | Joint logistic model of ability × difficulty (± discrimination, guessing) | Rasch {cite}`Rasch1960Book`, Birnbaum {cite}`Birnbaum1968Book`, Embretson & Reise {cite}`Embretson2000Book` |
-| **Many-Facet Rasch** | Add rater/condition facets to IRT | Linacre {cite}`Linacre1989Book` |
-| **Multidimensional IRT (MIRT)** | Ability is a vector; items load on subsets | Reckase {cite}`Reckase2009Book` |
-| **Cognitive Diagnostic Models** | Discrete latent skills instead of continuous ability | DINA {cite}`Junker2001APM`, G-DINA {cite}`DeLaTorre2011Psychometrika` |
-| **Non-parametric IRT** | Monotone item response without logistic form | Mokken {cite}`Mokken1971Book` |
-| **Continuous-response IRT** | Beta / Gaussian likelihood for scores in (0, 1) | $\beta^3$-IRT {cite}`Chen2019AISTATS` |
-| **Explanatory IRT / GLMM** | IRT as a generalised linear mixed model | De Boeck & Wilson {cite}`DeBoeck2004Book` |
-| **Rank aggregation / social choice** | Combine orderings without a latent model | Kemeny–Young {cite}`Kemeny1959Daedalus`, Dwork et al. {cite}`Dwork2001WWW` |
-| **Spectral / graph ranking** | Stationary distribution of pairwise-win Markov chain; or Hodge decomposition | Rank Centrality {cite}`Negahban2017OR`, HodgeRank {cite}`Jiang2011MP` |
-| **Tournament / sports ratings** | Solve linear system from win/loss matrix | Massey {cite}`Massey1997Thesis`, Colley {cite}`Colley2002TechReport` |
-| **Preference learning (ML)** | Learn a scoring function from pairwise/listwise labels | RankNet {cite}`Burges2005ICML`, ListNet {cite}`Cao2007ICML`, GP preference {cite}`Chu2005ICML` |
-| **Crowd paired comparison** | BT augmented with worker reliability | Crowd-BT {cite}`Chen2013WWW` |
-| **Adaptive testing (CAT)** | IRT-driven item selection to minimise posterior variance | Weiss & Kingsbury {cite}`Weiss1984JEM` |
-| **LLM benchmark curation** | IRT-based subset selection or arena-style BT | tinyBenchmarks {cite}`Polo2024ICML`, metabench {cite}`Kipnis2024arXiv`, Chatbot Arena {cite}`Chiang2024ICML` |
+| **Classical IRT (1PL / 2PL)** | Joint logistic model of ability and difficulty; 2PL adds per-item discrimination | Rasch {cite}`Rasch1960Book`, Birnbaum {cite}`Birnbaum1968Book` |
+| **Continuous-response IRT** | Beta likelihood directly on scores in $(0, 1)$; native fit for EPDMS | $\beta^3$-IRT {cite}`Chen2019AISTATS` |
+| **Non-parametric IRT (diagnostic)** | Monotone item response; Mokken $H$ tests unidimensionality | Mokken {cite}`Mokken1971Book`, Sijtsma & Molenaar {cite}`Sijtsma2002Book` |
+| **IRT for ML / LLM benchmarks** | IRT applied to classifier and LLM evaluation; subset selection | Martínez-Plumed et al. {cite}`MartinezPlumed2019AI`, Lalor et al. {cite}`Lalor2019EMNLP`, Rodriguez et al. {cite}`Rodriguez2021ACL`, Polo et al. {cite}`Polo2024ICML`, Kipnis et al. {cite}`Kipnis2024arXiv` |
+| **Pairwise / Arena-style** | Bradley--Terry on pairwise wins with non-parametric bootstrap CIs | Bradley--Terry {cite}`Bradley1952Biometrika`, Chatbot Arena {cite}`Chiang2024ICML` |
 
-The three paradigms that matter in practice are (i) **IRT-family** when you want both subject *and* item ranks, (ii) **paired-comparison / online rating** when you only want subjects and have head-to-head data, and (iii) **rank aggregation / graph methods** when you have orderings but no parametric model.
+## Methods set aside
 
-## Choosing a method
+These are well-studied but do not fit the regime:
+
+- **Rank-order models** (Plackett--Luce): require ranked lists; we have continuous scores.
+- **Online rating** (Elo, Glicko, TrueSkill): require a sequential match stream; planners are refit as a batch.
+- **Many-facet Rasch, multidimensional IRT, cognitive-diagnostic models**: add rater facets, ability vectors, or discrete skills. We assume a single ability dimension (checked by Mokken $H$); no raters, no discrete skills.
+- **Rank-aggregation / graph / tournament methods** (Kemeny--Young, Rank Centrality, HodgeRank, Massey, Colley): designed for ordinal or head-to-head data without a parametric latent-trait model. Superseded by IRT when a full scoring matrix is available, as it is here.
+- **Learning-to-rank** (RankNet, ListNet, GP preference): learn a scoring function from human preference labels; a different problem.
+
+## Choosing a method for our regime
 
 ```{mermaid}
 graph TD
-    A["Response matrix: N subjects x M items"] --> B{"Data type?"}
-    B -->|binary correct/incorrect| C["Standard IRT: 1PL / 2PL / 3PL"]
-    B -->|pairwise outcomes| D["Bradley-Terry / Elo / TrueSkill"]
-    B -->|ranked lists| E["Plackett-Luce"]
-    B -->|continuous scores in 0-1| F["beta3-IRT"]
-    C --> G{"Subject count?"}
-    G -->|"small (N < ~200)"| H["Rasch/1PL + Bayesian priors;<br>or reformulate as pairwise + BT"]
-    G -->|"medium (~200-1000)"| I["2PL with hierarchical priors,<br>NUTS for stability; or classical MMLE via mirt"]
-    G -->|"large (N > ~1000)"| J["Amortised / coreset IRT<br>(tinyBenchmarks, metabench, PSN-IRT)"]
-    D --> K["Bootstrap CIs<br>(Chatbot Arena style)"]
-    E --> L["Stan / NumPyro Plackett-Luce"]
-    F --> M["Custom Pyro / NumPyro beta3 model"]
+    A["Response matrix: 20-50 planners x 225-900 scenes,<br/>continuous EPDMS in [0,1]"] --> B["Primary: beta3-IRT on native scores"]
+    A --> C["Sanity anchor: 1PL on binarised scores,<br/>fit with NUTS (not mean-field)"]
+    A --> D["Diagnostic: Mokken H for unidimensionality"]
+    B --> E["Intervals: NUTS posterior HDIs;<br/>item-bootstrap as model-agnostic cross-check"]
 ```
 
-Two axes dominate the choice: **response type** (binary / pairwise / ranked / continuous) and **subject-to-item ratio**. Sample-size thresholds above follow Schroeders & Gnambs {cite}`Schroeders2025AMPPS` and classical psychometrics guidance {cite}`Hambleton1991Book`. Rank-aggregation and graph methods (Kemeny–Young, Rank Centrality, HodgeRank) are orthogonal fallbacks when the data is ordinal/partial and no parametric model is wanted.
+Two axes drive the choice: **response type** (continuous in $[0, 1]$ → $\beta^3$-IRT; binary → 1PL/2PL) and **subject-to-item ratio**. At $S \approx 20$--$50$, per-item discrimination (2PL, $\beta^3$'s $\alpha_n$) is unstable without strong priors {cite}`Schroeders2025AMPPS,Natesan2016FP`; 1PL is the safer sanity anchor. Mean-field VI underestimates posterior variance and loses the $\theta$--$\beta$ correlation ridge characteristic of IRT {cite}`Blei2017JASA`; NUTS {cite}`Hoffman2014JMLR` is the default fitter at our scale. Chatbot Arena's non-parametric item-bootstrap {cite}`Chiang2024ICML` is the model-agnostic cross-check on intervals.
 
 ## Implications
 
-Regime: small subject pool, many items, continuous scores in $[0, 1]$; the left branch of the decision tree, opposite diagonal from the 2024–2026 LLM-eval wave. Paradigm (IRT) right; the off-the-shelf default (`py-irt` 2PL + mean-field SVI) is wrong for this regime {cite}`Schroeders2025AMPPS,Blei2017JASA`.
-
-Opening: classical IRT made honestly robust in the *item-rich, subject-poor, continuous-response* corner, untouched by the LLM-eval wave, directly relevant to driving benchmarks.
+Our regime — small subject pool, hundreds of items, continuous scores — is the *opposite diagonal* from the 2024--2026 LLM-evaluation wave, which operates at $S \gg N$ with binary correctness. That wave has pushed amortised and coreset IRT {cite}`Polo2024ICML,Kipnis2024arXiv`; those methods do not apply here. Classical IRT in the item-rich, subject-poor, continuous-response corner, made honestly robust, is the open opportunity and the directly relevant prior art is thin.
 
 ## Conclusions
 
 :::{important}
 - Averaging fails structurally at both subject- and item-ranking; not a tuning issue.
-- Latent-variable models (IRT, BT, graph/rank-aggregation) have been the right frame since Thurstone (1927).
-- The live question is *which* latent model + *which* inference method fit a given regime.
-- Three axes pick the method: response type (binary/pairwise/ranked/continuous), subject/item ratio, paired vs per-item evaluation.
+- Latent-variable models have been the right frame since Thurstone (1927). For our regime, $\beta^3$-IRT {cite}`Chen2019AISTATS` is the native model on continuous $[0, 1]$ scores.
+- 1PL is the safer sanity anchor given the small subject pool; 2PL and $\beta^3$-IRT's discrimination parameter need more subjects to stabilise.
+- Mokken $H$ is kept as the unidimensionality diagnostic, not as the ranking method.
+- Mean-field VI is biased at this scale; NUTS + posterior HDIs is the reporting default; bootstrap over items is the model-agnostic cross-check.
 :::
 
 ## References

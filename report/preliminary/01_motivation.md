@@ -5,6 +5,7 @@
 - [Background](#background)
 - [Advantages of the new scheme](#advantages-of-the-new-scheme)
 - [Disadvantages of the new scheme](#disadvantages-of-the-new-scheme)
+- [Conclusion](#conclusion)
 
 ## Background
 
@@ -15,6 +16,8 @@ Evaluation is also expensive. A single Bench2Drive {cite}`Jia2024NeurIPS` run bu
 We propose to rank **drivers and scenarios jointly**. Route difficulty and driver ability are inferred from the same outcomes. Hard routes carry more evidence about ability than easy routes, and routes that do not separate drivers contribute little.
 
 ## Advantages of the new scheme
+
+A joint fit changes what the ranking measures and what it reveals. The sections below list the gains over average DS, from core scoring behaviour to byproducts like per-route difficulty.
 
 ### Weights routes by information
 
@@ -54,6 +57,8 @@ The joint fit produces a per-route difficulty ranking as a byproduct. The rankin
 
 ## Disadvantages of the new scheme
 
+The gains come with costs. Joint inference introduces new gaming strategies and makes published numbers depend on the contemporaneous driver pool.
+
 ### New attack surfaces
 
 A joint fit shifts the attack surface rather than removing it. Two examples:
@@ -71,6 +76,10 @@ Consequences:
 - A paper that cites "ability = 0.72, rank 3" is citing a snapshot. A reviewer re-running the benchmark later will not recover the same number unless they reconstruct the original pool and fit.
 
 The scheme therefore needs a reporting protocol. Options: refit on a fixed cadence (e.g. once a day) rather than on every submission, version the route set, freeze a calibration pool that every submission is fit against, or report quantiles against the contemporaneous leaderboard instead of raw ability.
+
+## Conclusion
+
+A joint fit weights routes by evidence, surfaces hard scenarios, and attaches uncertainty to ranks. The cost is a relative scale and new attack surfaces, which require a reporting protocol and sybil defences.
 
 ## References
 

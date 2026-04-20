@@ -48,3 +48,14 @@ Single citation:
 
 Multiple citations:
 > This is documented across LLM benchmarks {cite}`Liang2022arXiv,Srivastava2023TMLR` and is precisely the Fisher-information argument IRT operationalises.
+
+- End a page always with
+
+```
+## References
+
+```{bibliography}
+:filter: docname in docnames
+:style: unsrt
+```
+```

@@ -24,15 +24,9 @@ Techniques borrow from three fields:
 
 ## Conclusions
 
-Efficient evaluation targets benchmarks of 10³ to 10⁵ items.
-
-- NAVSIM has **225 routes** {cite}`Cao2025CORL`.
-- alpasim will have **~900 routes**.
-
-A "1% subset" here is 2 to 9 items, a meaningless amount. Ultra-compression is out of range.
-
-### Consequences
-
+- Efficient evaluation targets benchmarks of $10^3$ to $10^5$ items.
+  - NAVSIM has **225 routes** {cite}`Cao2025CORL`.
+  - alpasim will have **~900 routes**.
 - **No ultra-compression.** tinyBenchmarks {cite}`Polo2024ICML`, metabench {cite}`Kipnis2024arXiv`, and DISCO-style methods {cite}`Rubinstein2026ICLR` target 80 to 99% savings. That regime doesn't apply at 900 items.
 - **Modest savings still possible.** A 50% subset (≈450 routes) is plausible. Stratified sampling or IRT-weighted selection could recover full scores within a small error, while halving compute.
 
