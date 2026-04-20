@@ -34,7 +34,11 @@ Every drawn element gets a thin black border so it reads cleanly against the lig
 
 ## Titles
 
+- If a figure has only one sub-figure, exclude the title.
+- Include only titles of the sub-figures.
 - Titles describe **what** the plot shows, never the **size** of the run.
+- Make the titles elegant, short, concise. Do not use em-dashes.
+- - Capitalization is very important!!!! "A Good Title"
 - Do **not** hard-code counts, seeds, or dataset sizes into titles. No `"(20 seeds)"`, no `"(51 models)"`, no `"n=225"`.
 - Sample sizes belong in the in-axes stats box (see below), not the title.
 - Title case is sentence case. Use `loc="center"` and the theme's `medium` weight.
@@ -43,6 +47,11 @@ Every drawn element gets a thin black border so it reads cleanly against the lig
 ax.set_title("Model rank spread — skill ranking", loc="center")
 fig.suptitle("1PL-IRT ranking stability", fontsize=13, fontweight="medium", y=1.00)
 ```
+
+## Axes
+
+- Short, concises.
+- Capitalization is very important!!!! "A Good Axis Label"
 
 ## Always display `n`
 

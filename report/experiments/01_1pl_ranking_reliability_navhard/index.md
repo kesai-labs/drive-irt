@@ -1,36 +1,38 @@
 # 1PL-IRT Ranking Reliability on NavHard
 
-**Notebook:** [`notebooks/01_1pl_ranking_reliability_navhard.ipynb`](https://github.com/ln2697/alpasim-metric/blob/main/notebooks/01_1pl_ranking_reliability_navhard.ipynb)
+```{contents}
+:local:
+:depth: 2
+:class: this-will-duplicate-information-and-it-is-still-useful-here
+```
 
-## Question
+## Questions
 
-Can we publish a 1PL-IRT leaderboard on NavHard and trust the order? Two sub-questions:
+Can a 1PL-IRT leaderboard on NavHard be trusted? Two sub-questions:
 
-1. **Seed stability.** If we re-fit with a different random seed, does the ranking change? Is the fitting procedure itself stable?
+1. **Seed stability.** Does the ranking change when the fit is repeated with a different random seed?
 2. **Posterior uncertainty.** The variational fit reports per-unit posterior standard deviation (`score_std`, `difficulty_std`). Is this self-reported uncertainty meaningful, and how does it relate to cross-seed instability?
 
 ## Setup
 
-- **Data.** NavHard. 51 submissions × 225 routes, binary EPDMS responses after threshold.
-- **Model.** 1PL (Rasch), hierarchical priors (population mean/variance of ability and difficulty inferred from data rather than fixed), mean-field SVI.
-- **Output per seed.** Point estimate (`score`, `difficulty`) + posterior std (`score_std`, `difficulty_std`) for every submission and route.
+**Data.** NavHard. 51 submissions × 225 routes, binary EPDMS responses after threshold.
 
-### Two-step sweep
+**Model.** 1PL (Rasch) with hierarchical priors (population mean and variance of ability and difficulty inferred from data). Fit by mean-field SVI: each ability and each difficulty has an independent Normal variational posterior with learned mean and standard deviation.
 
-To separate hyperparameter choice from seed noise we run two Hydra multiruns in sequence:
+To separate hyperparameter choice from seed noise, two Hydra multiruns are run in sequence:
 
-1. **Step 1: fix the seed, scan hyperparameters.** Grid over `epochs`, `lr`, `lr_decay`, and prior family; pick the config with the lowest ELBO loss at the fixed seed. This config is then frozen in [`alpasim_metric/configs/ranking_algorithms/1pl_irt.yaml`](../../../alpasim_metric/configs/ranking_algorithms/1pl_irt.yaml).
-2. **Step 2: fix the hyperparameters, scan seeds.** Re-fit with `seed=range(0, 20)` holding the Step-1 config. This 20-seed sweep is the input to every analysis below.
+1. Fix the seed, scan hyperparameters. Grid over `epochs`, `lr`, `lr_decay`, and prior family. Select the configuration with the lowest ELBO loss.
+2. Fix the hyperparameters from Step 1, scan `seed=range(0, 20)`. This 20-seed sweep is the input to every analysis below.
 
-Loss across the seed sweep is tightly clustered (`mean ≈ 3472, std ≈ 110 (~3%), min 3361, max 3764`), so no seed landed in a clearly worse optimum.
+Loss across the seed sweep is tightly clustered (`mean ≈ 3472, std ≈ 110 (~3%), min 3361, max 3764`). No seed converged to a distinctly worse optimum.
 
 ## Findings
 
-### 1. The pattern persists across seeds
+### The latent structure is recovered consistently across seeds
 
-Absolute skill and difficulty values are not comparable across seeds, since the IRT latent scale is not identified run-to-run. The relevant question is whether seeds agree on the ordering. Pairwise Pearson and Spearman correlations across the 20 seeds are reported in [Table 1](#tab-seed-pair-corr).
+Absolute skill and difficulty values are not comparable across seeds: the IRT latent scale is not identified run-to-run. The relevant question is whether seeds agree on the ordering. Pairwise Pearson and Spearman correlations across the 20 seeds are reported in [Table 1](#tab-seed-pair-corr).
 
-:::{table} Table 1. Pairwise correlation of point estimates across 20 seeds. Each cell is the mean (or minimum) over the 20 × 19 / 2 = 190 off-diagonal seed pairs. Pearson captures agreement on raw values; Spearman captures agreement on ranks.
+:::{table} **Table 1.** Pairwise correlation of point estimates across 20 seeds. Each cell is the mean (or minimum) over the 20 × 19 / 2 = 190 off-diagonal seed pairs. Pearson captures agreement on raw values; Spearman captures agreement on ranks.
 :name: tab-seed-pair-corr
 
 | Quantity | Pearson mean | Pearson min | Spearman mean | Spearman min |
@@ -41,32 +43,32 @@ Absolute skill and difficulty values are not comparable across seeds, since the 
 
 Every seed pair agrees on the model ordering at Spearman ≥ 0.97 and on the route ordering at Spearman ≥ 0.96. Up to an affine transform of the latent scale, the fit recovers the same structure on every run.
 
-### 2. Rank spread is concentrated in the middle of the pack
+### Rank instability concentrates in densely-ranked regions
 
-High pairwise correlation does not imply identical rankings. Teams with near-identical mean skill can exchange positions across seeds even at correlations above 0.99, because the ordering at a fine resolution is driven by differences below the posterior noise floor.
+High pairwise correlation does not imply identical rankings. Two units with near-identical mean skill can exchange positions across seeds even at correlation above 0.99, because fine-grained ordering is driven by differences below the posterior noise floor.
 
 :::{figure} cell_7.png
 :name: fig-rank-spread-hist
 
-Figure 1. Distribution of rank spread (max − min across 20 seeds). Top panel: per-model ranks (51 bins). Bottom panel: per-route ranks (225 bins). Each bar is the number of units whose rank varied by that many positions across seeds. Model ranks cluster at low spreads (most models shift by ≤6 positions); route ranks have a much longer tail, reaching a max spread of 87 positions.
+**Figure 1.** Distribution of rank spread (max − min across 20 seeds). **Top panel:** per-model ranks (51 bins). **Bottom panel:** per-route ranks (225 bins). Each bar counts the units whose rank varied by that many positions across seeds. Model ranks cluster at low spreads; route ranks have a longer tail, reaching 87 positions.
 :::
 
-- **Models.** Mean rank spread **5.35** positions, median **6**, max **14** (out of 51).
-- **Routes.** Mean rank spread **27.9** positions, median **18**, max **87** (out of 225).
+- Models. Mean rank spread 5.35 positions, median 6, max 14 (out of 51).
+- Routes. Mean rank spread 27.9 positions, median 18, max 87 (out of 225).
 
 :::{figure} cell_14.png
 :name: fig-rank-minmax
 
-Figure 2. Per-team rank across seeds (mean with min–max bars). One row per submission, sorted by mean rank (1 = best). The error bar is the full min–max range over 20 seeds. The top ~6 and bottom ~6 teams have near-zero spread; the middle band wobbles by 5–8 positions.
+**Figure 2.** Per-team rank across seeds (mean with min-max bars). One row per submission, sorted by mean rank (1 = best). The error bar is the full min-max range over 20 seeds. The six highest and six lowest teams show near-zero spread; interior teams span 5-8 positions.
 :::
 
-Rank instability is bounded at the extremes by the leaderboard endpoints and by the large skill gaps separating top/bottom teams from the rest; it is maximised in the dense middle region where neighbouring skill estimates lie within the posterior noise floor.
+Two factors bound rank instability at the extremes: the leaderboard endpoints, and the large skill gaps that isolate the top and bottom teams. Instability is largest in the densely-ranked interior, where neighbouring skill estimates fall within the posterior noise floor.
 
-### 3. Posterior uncertainty concentrates on the extremes
+### Posterior uncertainty concentrates at the extremes
 
-The mean-field posterior standard deviation is large for low-skill models and hard routes and small elsewhere. Correlations between the aggregated posterior std and the point estimate (or its rank) are summarised in [Table 2](#tab-uncertainty-vs-point).
+The posterior standard deviation is large for low-skill models and hard routes and small elsewhere. Correlations between the aggregated posterior std and the point estimate (or its rank) are summarised in [Table 2](#tab-uncertainty-vs-point).
 
-:::{table} Table 2. Correlation of mean posterior uncertainty with the point estimate. Each row is a per-unit correlation across either 51 models (top two rows) or 225 routes (bottom two rows). Uncertainty is the mean `score_std` or `difficulty_std` across the 20 seeds; the point estimate is likewise the mean across seeds.
+:::{table} **Table 2.** Correlation of mean posterior uncertainty with the point estimate. Each row is a per-unit correlation across either 51 models (top two rows) or 225 routes (bottom two rows). Uncertainty is the mean `score_std` or `difficulty_std` across the 20 seeds; the point estimate is likewise the mean across seeds.
 :name: tab-uncertainty-vs-point
 
 | Pair | Pearson r | Spearman r |
@@ -80,55 +82,50 @@ The mean-field posterior standard deviation is large for low-skill models and ha
 :::{figure} cell_11.png
 :name: fig-uncertainty-vs-point
 
-Figure 3. Posterior uncertainty vs point estimates (averaged across seeds). Top row: per-model mean `score_std` against mean skill (left) and mean rank (right). Bottom row: per-route mean `difficulty_std` against mean difficulty (left) and mean difficulty rank (right). Pearson and Spearman correlations are printed in each panel. Uncertainty increases sharply at the low-skill and high-difficulty tails.
+**Figure 3.** Posterior uncertainty vs point estimates (averaged across seeds). **Top row:** per-model mean `score_std` against mean skill (left) and mean rank (right). **Bottom row:** per-route mean `difficulty_std` against mean difficulty (left) and mean difficulty rank (right). Pearson and Spearman correlations are printed in each panel. Uncertainty rises sharply at the low-skill and high-difficulty tails.
 :::
 
-The mechanism is response saturation: at the extremes of the skill/difficulty distribution, Bernoulli responses become near-deterministic (a strong model passes every easy route, a weak model fails every hard one), the likelihood provides limited information about the latent, and the posterior widens.
+The mechanism is response saturation. At the extremes, Bernoulli responses become near-deterministic (a strong model passes every easy route; a weak model fails every hard one). The likelihood carries little information about the latent, and the posterior widens.
 
-The same pattern is visible on the real leaderboard: the error bars at the bottom of the ranking are larger than those at the top.
+The same pattern appears on the leaderboard: error bars at the bottom of the ranking exceed those at the top.
 
 :::{figure} cell_13.png
 :name: fig-leaderboard-skill-ci
 
-Figure 4. Leaderboard with posterior uncertainty. Teams are ordered by mean skill across seeds (point = mean, horizontal bar = ±1 posterior std). Translucent bell strips visualise the Gaussian posterior per team. Posterior standard deviations grow toward the bottom of the ranking, and credible intervals overlap heavily in the middle of the pack.
+**Figure 4.** Leaderboard with posterior uncertainty. Teams are ordered by mean skill across seeds (point = mean, horizontal bar = ±1 posterior std). Translucent bell strips show the Gaussian posterior per team. Posterior standard deviations grow toward the bottom of the ranking, and credible intervals overlap heavily among interior teams.
 :::
 
-### 4. Posterior uncertainty and rank instability are decoupled
+### Posterior uncertainty and rank instability are decoupled
 
-The two diagnostics above could be dependent: it is plausible that models with larger posterior std are also the ones whose rank is least stable across seeds. In our data they are not related.
+The two diagnostics could plausibly be coupled: models with larger posterior std might also be those whose rank is least stable across seeds. They are not.
 
 :::{figure} cell_15.png
 :name: fig-rank-spread-vs-uncertainty
 
-Figure 5. Per-model rank spread vs mean posterior uncertainty (51 models, 20 seeds each). X-axis: the model's rank spread (max − min across seeds). Y-axis: its mean `score_std` across seeds.
+**Figure 5.** Per-model rank spread vs mean posterior uncertainty (51 models, 20 seeds each). **X-axis:** rank spread (max − min across seeds). **Y-axis:** mean `score_std` across seeds.
 :::
 
-The observed correlations are not significant: Pearson r = −0.20 (p = 0.16), Spearman r = −0.02 (p = 0.89).
+The observed correlations are not significant: Pearson r = −0.20 (p = 0.16), Spearman r = −0.02 (p = 0.89). The two quantities measure different things:
 
-The two quantities measure different things:
+- Posterior uncertainty is a property of the continuous parameter estimate: the posterior width on the latent scale, conditional on a single run.
+- Rank instability depends on the gap to neighbouring skill estimates and on the leaderboard endpoints. A model can have a wide posterior but a stable rank when no neighbour is close (e.g. Baseline: CV at rank 51, pinned by the boundary and a large skill gap), or a tight posterior but an unstable rank when embedded in a crowded region.
 
-- **Posterior uncertainty** (per unit) is a property of the continuous parameter estimate: the posterior width of skill on its latent scale, conditional on a given run.
-- **Rank instability** depends on the gap to neighbouring skill estimates and on the leaderboard endpoints. A model can have wide posterior but stable rank if no neighbour is close (e.g. Baseline: CV at rank 51, pinned by the boundary and a large skill gap), and a tight posterior but unstable rank if it is embedded in a crowded region.
+As a heuristic, rank instability scales approximately as `posterior_std / local_skill_density`, truncated at the leaderboard endpoints.
 
-As a heuristic: rank instability scales approximately as posterior_std / local_skill_density, truncated at the leaderboard endpoints.
+### 1PL reorders the baseline ranking
+
+Relative to the baseline ranking (mean EPDMS, `avg_epdms`), the 1PL fit shifts some teams by more than 20 positions, while the five reference baselines (CV, LTF, MLP, NavFormer, ANBC) remain within one position of their baseline rank. `rank_delta` is the signed shift `baseline_rank − mean_1pl_rank` averaged across 20 seeds. Positive values indicate 1PL ranks the team lower than the baseline; negative values, higher.
+
+```{raw} html
+:file: rank_delta_table.html
+```
+
+**Table 3.** Per-team rank under the `avg_epdms` baseline vs the 20-seed 1PL fit. `rank_delta = baseline_rank − mean_1pl_rank`; `rank_delta_std` is the std of this quantity across seeds. Rows sorted ascending by `rank_delta` (most-promoted-by-1PL first). Colour scale on `rank_delta` is RdYlGn, symmetric around 0.
 
 ## Conclusions
 
-:::{important}
-**The 1PL fit on NavHard is reliable for ranking, with caveats.**
-
-- Cross-seed Spearman ≥ 0.97: the ordering is reproducible.
-- The top ~6 and bottom ~6 positions are stable across seeds.
-- The middle of the pack (ranks ~10–40) is not reliably ordered at single-position resolution; mean rank spread is ~5 positions.
-:::
-
-### How to publish the leaderboard
-
-1. **Rank by mean skill across seeds.** Averaging over the 20 seeds removes most estimator-side noise at negligible cost. Single-seed rankings should not be published.
-2. **Do not use rank instability to re-rank.** It is a diagnostic of the estimator and benchmark discrimination, not a property of the models being compared.
-3. **Collapse indistinguishable teams into tied bands.** Posterior credible intervals overlap heavily in the middle of the pack. Recommended procedure: sort by mean skill, walk top to bottom, and merge adjacent teams whose credible intervals overlap. This avoids the chain-merging pathology of full connected-component clustering, where one wide-CI team can glue together an entire tier.
-4. **Pairwise dominance** (`P(skill_A > skill_B)` from posterior samples) is the principled alternative if we move from mean-field point estimates to NUTS or another sampler that produces draws.
-
-### What this says about NavHard
-
-The middle-of-pack wobble is data-driven rather than estimator-driven: tightly packed mean skills and a limited per-team data budget. Estimator tuning will not sharpen it. The remediations are on the benchmark side: more or harder routes, or richer response data (continuous EPDMS via $\beta^3$-IRT in place of the binarised 1PL likelihood).
+- Up to an affine transform of the latent scale, the fit recovers the same ordering on every seed.
+- Rank is stable at the top and bottom of the leaderboard (six teams at each end) and varies by $\sim 5$ positions among interior teams.
+- Posterior uncertainty concentrates at low skill and high difficulty (response saturation) and is decoupled from rank instability.
+- Publish rankings averaged over seeds. Collapse adjacent teams whose credible intervals overlap into tied bands.
+- Residual rank variation among interior teams reflects the data, not the estimator. Reducing it requires more or harder routes, or a continuous likelihood ($\beta^3$-IRT), not estimator tuning.
