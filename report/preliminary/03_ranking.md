@@ -1,4 +1,4 @@
-# 2. Ranking: Literature Research
+# 3. Ranking: Literature Research
 
 ## Overview
 
@@ -107,9 +107,3 @@ Having settled on IRT as the paradigm, the landscape-level failure modes that th
 - The live question is *which* latent model + *which* inference method fit a given regime.
 - Three axes pick the method: response type (binary/pairwise/ranked/continuous), subject/item ratio, paired vs per-item evaluation.
 :::
-
-## References
-
-```{bibliography}
-:filter: docname in docnames
-```

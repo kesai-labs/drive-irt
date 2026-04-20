@@ -1,4 +1,4 @@
-# 3. IRT: Introduction
+# 4. IRT: Introduction
 
 Goal: a complete working picture of Item Response Theory without prior background. We cover four variants (**1PL**, **2PL**, **$\beta^3$-IRT**, **non-parametric IRT**), two fitting algorithms (**mean-field VI, NUTS**), and how to put **error bars** on the ranking.
 
@@ -335,9 +335,3 @@ Regime: $S \approx 20$-$50$ planners, $N = 225$ navhard routes ($\sim 900$ after
 - **Hierarchy-SVI** is the specific fix for $\beta^3$'s sign-flip non-identifiability - not a general-purpose scheme.
 - **Always report intervals.** Point-only rankings are not reproducible {cite}`microbench2025`.
 :::
-
-## References
-
-```{bibliography}
-:filter: docname in docnames
-```

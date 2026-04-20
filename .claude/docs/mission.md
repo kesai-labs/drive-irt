@@ -10,32 +10,8 @@ the worse the rendering quality will be.
 
 # Why do we need another metric than average Driving Score?
 
-## All routes are not equal.
-
-Driving Score treats every route as equally important. But a model that is good at a route where 95% of submissions fail is demonstrably stronger than one that completes a route where 95% succeed. Simple averaging throws away this signal entirely.
-
-## Sensitivity to route set composition.
-
-Because averaging weights all routes equally, the ranking is highly sensitive to how many easy vs. hard routes you include. Add 10 trivial routes and suddenly all models look good; add 10 near-impossible routes and all models look bad.
-
-## The discrimination problem.
-
-As models improve, top models will all complete most routes and cluster near 1.0. At that point, the ranking becomes dominated by one or two routes that happen to differentiate, which makes the leaderboard fragile — a single route essentially decides the ranking.
-
-## Variance blindness.
-
-A model scoring 0.8 km/infraction on every route and a model alternating between 1.5 and 0.1 can have the same average. But their reliability profiles are completely different — you'd trust the first one far more in deployment. Average DS discards consistency information entirely.
-
-## Outlier domination.
-
-Related to your discrimination point but distinct: a single catastrophic route (say, a construction zone that no model handles) can dominate the average and mask genuine differences on the other 95% of routes. Conversely, one lucky run on a hard route can inflate a mediocre model's ranking disproportionately.
-
-This issue however can be encountered with increasing number of testing routes, which however is costly for simulation.
-
-## Gameable by route-specific overfitting.
-
-If teams know the route set, they can overfit to the easy routes (which contribute equally to the average) while ignoring hard cases. A good metric should reward breadth of capability, not just cherry-picked performance.
+See [report/preliminary/01_motivation.md](../../report/preliminary/01_motivation.md).
 
 # Methodology
 
-To develop  metric, we use another benchmark as proxy for tuning and validation: NAVSIMv2 challenge dataset - Pseudo-closed-loop benchmark. See [documentation of NAVSIMv2](.claude/agent_docs/navsim.md).
+To develop the metric, we use another benchmark as proxy for tuning and validation: NAVSIMv2 challenge dataset - Pseudo-closed-loop benchmark. See [documentation of NAVSIMv2](.claude/agent_docs/navsim.md).
