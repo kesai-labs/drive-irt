@@ -115,20 +115,9 @@ As a heuristic: rank instability scales approximately as posterior_std / local_s
 ## Conclusions
 
 :::{important}
-**The 1PL fit on NavHard is reliable for ranking, with caveats.**
-
-- Cross-seed Spearman ≥ 0.97: the ordering is reproducible.
-- The top ~6 and bottom ~6 positions are stable across seeds.
-- The middle of the pack (ranks ~10–40) is not reliably ordered at single-position resolution; mean rank spread is ~5 positions.
+- Cross-seed Spearman $\geq 0.97$ on models, $\geq 0.96$ on routes. Up to an affine transform of the latent scale, the fit recovers the same ordering on every seed.
+- Rank is stable at the extremes (top $\sim 6$, bottom $\sim 6$) and wobbles by $\sim 5$ positions in the middle of the pack.
+- Posterior uncertainty concentrates at low skill and high difficulty (response saturation), and is decoupled from rank instability.
+- Publish rankings averaged over seeds. Collapse adjacent teams whose credible intervals overlap into tied bands.
+- Middle-of-pack wobble is data-driven, not estimator-driven. Sharpening it requires more or harder routes, or a continuous likelihood ($\beta^3$-IRT), not estimator tuning.
 :::
-
-### How to publish the leaderboard
-
-1. **Rank by mean skill across seeds.** Averaging over the 20 seeds removes most estimator-side noise at negligible cost. Single-seed rankings should not be published.
-2. **Do not use rank instability to re-rank.** It is a diagnostic of the estimator and benchmark discrimination, not a property of the models being compared.
-3. **Collapse indistinguishable teams into tied bands.** Posterior credible intervals overlap heavily in the middle of the pack. Recommended procedure: sort by mean skill, walk top to bottom, and merge adjacent teams whose credible intervals overlap. This avoids the chain-merging pathology of full connected-component clustering, where one wide-CI team can glue together an entire tier.
-4. **Pairwise dominance** (`P(skill_A > skill_B)` from posterior samples) is the principled alternative if we move from mean-field point estimates to NUTS or another sampler that produces draws.
-
-### What this says about NavHard
-
-The middle-of-pack wobble is data-driven rather than estimator-driven: tightly packed mean skills and a limited per-team data budget. Estimator tuning will not sharpen it. The remediations are on the benchmark side: more or harder routes, or richer response data (continuous EPDMS via $\beta^3$-IRT in place of the binarised 1PL likelihood).
