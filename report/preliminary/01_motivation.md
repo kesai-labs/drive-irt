@@ -18,7 +18,7 @@ We propose to rank **drivers and scenarios jointly**. Route difficulty and drive
 
 A joint fit changes what the ranking measures and what it reveals. The gains span core scoring, robustness, and byproducts.
 
-**Core scoring.**
+**Informed scoring.**
 
 - *Weights routes by information.* Completing a route that 95% of submissions fail is stronger evidence of ability than completing one 95% succeed on. The average weights both equally.
 - *Surfaces consistency.* A model scoring 0.8 on every route and a model alternating between 1.5 and 0.1 have the same mean but different reliability. The average cannot tell them apart.
@@ -53,6 +53,11 @@ Consequences:
 - A paper that cites "ability = 0.72, rank 3" is citing a snapshot. A reviewer re-running the benchmark later will not recover the same number unless they reconstruct the original pool and fit.
 
 The scheme therefore needs a reporting protocol. Options: refit on a fixed cadence (e.g. once a day), version the leaderboard, freeze a calibration pool that every submission is fit against.
+
+**Harder to interpret and implement.** Average DS has two things going for it that a joint fit does not: it is trivial to explain, and it is trivial to compute.
+
+- *Interpretability.* "Mean score over routes" is one sentence, and every reader can recompute it by hand. A joint-fit ability is a posterior mean of a latent variable whose scale depends on the pool. Selling this to reviewers, teams, and downstream consumers requires additional groundwork: what the number means, why it is better, how to read rank CIs.
+- *Implementation.* The average is a one-line aggregation. A joint fit needs a model choice, a fitter (SVI or NUTS), identifiability checks, and an uncertainty pipeline, plus the serving infrastructure to refit on a cadence and expose stable snapshots.
 
 ## Conclusion
 
