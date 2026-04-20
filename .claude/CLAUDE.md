@@ -18,8 +18,6 @@ Also see [README.md](README.md) for step-by-step workflow and setup instructions
 
 - [create_report](.claude/skills/create_report/SKILL.md) — Use this skill when asked to work with reports in the [report/](report/) directory.
 
-
-
 # Rules for Coding
 
 ## General Rules

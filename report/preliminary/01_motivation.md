@@ -52,8 +52,23 @@ The new scheme is not free.
 
 ### Gaming does not disappear
 
-A joint fit can still be exploited: identify the scenarios the model treats as most informative and concentrate engineering effort there. The attack surface narrows from "pad the easy tail" to "overfit to high-information routes". It is harder to pull off, but still reachable, and less visible when it happens.
+A joint fit shifts the attack surface rather than removing it. Two concrete attacks:
+
+- **Overfit to high-information routes.** Identify the scenarios the fit treats as most discriminative and concentrate engineering there. Harder than padding the easy tail, but still reachable, and less visible when it happens.
+- **Decoy submissions.** A team can submit many weak sibling models alongside its main one. Difficulty is inferred from the driver pool, so enough low-ability submissions failing on a target route drive its estimated difficulty up, which inflates the ability of any model that passes it. A sybil defence (per-team submission limits, one entry per model) has to be part of the ranking protocol.
 
 ### Reporting across time becomes harder
 
 Under average DS, one number stays stable as long as the route set does. Under a joint fit, the reported ability depends on the route set, the driver pool in the fit, and the model specification. A reviewer re-running the benchmark a year later, with a revised route set, will not recover the same number. The scheme therefore needs an explicit reporting protocol (versioned route sets, anchored calibration pools, or quantiles on the contemporaneous leaderboard) for claims to remain verifiable.
+
+### Specification dependence
+
+The ranking inherits the assumptions of whichever IRT variant we fit (1PL, 2PL, Beta3). A misspecified model can create artifacts that average DS does not have. The choice of specification has to be justified and locked before a ranking is published.
+
+### Ability scores are rank-only
+
+IRT ability is identified up to an affine transformation. "Ability = 0.7" has no absolute meaning; only the ordering and relative gaps carry information. Papers that want an absolute metric cannot report one under this scheme without an external anchor.
+
+### Every new submission refits the leaderboard
+
+Under average DS, a new team computes its own number and plugs in. Under a joint fit, a new submission changes the difficulty estimates used for everyone else, however slightly. The scheme therefore needs a policy: snapshot the fit periodically, or refit on every submission and accept that prior ranks drift.
