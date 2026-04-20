@@ -51,7 +51,7 @@ Whenever the benchmark grows (new towns, new scenarios, retired buggy routes), t
 
 ## Disadvantages of the new scheme
 
-Of course
+Of course the new scheme does not only bring advantages...
 
 ### Gaming does not disappear
 
