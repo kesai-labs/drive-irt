@@ -27,10 +27,14 @@ echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 
 ### Environments
 
+<div align="center">
+
 | Conda env               | Python | Purpose                                      |
 |-------------------------|--------|----------------------------------------------|
 | `alpasim_metric`        | 3.10   | Main metric development (this repo)          |
 | `alpasim_metric_navsim` | 3.9    | NavSim evaluation — route-wise EPDMS scoring |
+
+</div>
 
 ### Main Conda Environment
 
