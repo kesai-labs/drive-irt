@@ -1,4 +1,4 @@
-# 1. Movation
+# 1. Motivation
 
 ## Table of contents
 
@@ -8,69 +8,66 @@
 
 ## Background
 
-Most AV leaderboards rank drivers by **average Driving Score**. Each model runs every route, the per-route scores are averaged, and that single mean defines the ranking. Simple to compute, easy to communicate, but it discards most of what the evaluation observed.
+Most AV leaderboards rank drivers by **average Driving Score**. Each model runs every route, the per-route scores are averaged, and the mean defines the ranking. The computation is simple, but it reduces the evaluation to a single number.
 
-Evaluation is also expensive. A single Bench2Drive run budgets around 96 GPUs for two hours per submission (not every GPU is held for the full duration), so any scheme that extracts more signal from fewer routes saves real compute.
+Evaluation is also expensive. A single Bench2Drive run budgets around 96 GPUs for two hours per submission (not every GPU is held for the full duration). Schemes that extract more signal from fewer routes reduce compute cost.
 
-We propose instead to rank **drivers and scenarios jointly**. Route difficulty and driver ability are inferred from the same outcomes, so the two rankings fall out of one shared fit: hard routes carry more evidence about ability, easy routes carry less, and routes that fail to separate any driver contribute nothing.
+We propose to rank **drivers and scenarios jointly**. Route difficulty and driver ability are inferred from the same outcomes. Hard routes carry more evidence about ability than easy routes, and routes that do not separate drivers contribute little.
 
 ## Advantages of the new scheme
 
-### All routes are not equal
+### Weights routes by information
 
-Completing a route that 95% of submissions fail is stronger evidence than completing one 95% succeed on. Averaging throws this signal away.
+Completing a route that 95% of submissions fail is stronger evidence of ability than completing one 95% succeed on. The average weights both equally.
 
-### Sensitivity to route-set composition
+### Robust to route-set composition
 
-Equal weighting makes the ranking hostage to the mix. Ten trivial routes inflate everyone; ten near-impossible ones flatten everyone.
+Under equal weighting, the average depends on the mix. Ten easy routes raise every score; ten hard routes compress them. A joint fit reweights by difficulty.
 
-### The discrimination problem
+### Behaviour under model saturation
 
-As top models saturate near 1.0, a handful of differentiating routes decide the order. A single route essentially picks the winner, and the leaderboard becomes fragile.
+As top models approach 1.0, a small number of differentiating routes determine the order. A single route can decide the ranking.
 
-### Variance blindness
+### Surfaces consistency
 
-A model scoring 0.8 on every route and a model alternating between 1.5 and 0.1 share the same mean but have very different reliability profiles. Consistency is invisible to the average.
+A model scoring 0.8 on every route and a model alternating between 1.5 and 0.1 have the same mean but different reliability. The average does not distinguish them.
 
-### Outlier domination
+### Resists outliers
 
-One catastrophic route (e.g. a construction zone nobody handles) can dominate the average; one lucky run on a hard route can inflate a mediocre model. More routes dilute this, but simulation is expensive.
+One failed route (e.g. a construction zone that no model handles) can dominate the average. One successful run on a hard route can raise a mediocre model. Adding routes reduces this effect, but simulation is expensive.
 
-### Gameable by route-specific overfitting
+### Harder to overfit
 
-If the route set is known, teams can tune the easy routes, which weigh equally, and ignore the hard ones. A ranking should reward breadth, not cherry-picking.
+If the route set is known, teams can tune on the easy routes, which weigh equally with the hard ones. A joint fit downweights the easy routes in the ranking.
 
-### No uncertainty quantification
+### Reports uncertainty
 
-A scalar average carries no confidence interval. Two models separated by 0.01 DS may be tied within run-to-run noise, yet the leaderboard prints precision it does not have.
+The average carries no confidence interval. Two models separated by 0.01 DS may be within run-to-run noise.
 
-### Non-comparability across route-set revisions
+### Stable across route-set revisions
 
-Whenever the benchmark grows or prunes, average DS changes scale. Last year's scores no longer sit on the same axis, breaking longitudinal tracking and forcing every paper to re-run every baseline.
+When the benchmark is extended or pruned, the average DS changes scale. Prior scores no longer sit on the same axis, so longitudinal comparison requires re-running every baseline.
 
-### Route difficulty is useful on its own
+### Ranks scenarios too
 
-The joint fit produces a per-route difficulty ranking as a byproduct. That ranking enables scenario mining, data distillation, and training curricula, all downstream uses that average DS does not support. A small, high-information subset also enables efficient evaluation: a new model can be ranked against a trusted reference pool without running every route, which directly cuts the compute cost raised in the background.
+The joint fit produces a per-route difficulty ranking as a byproduct. The ranking supports scenario mining, data distillation, and training curricula. A high-information subset also enables cheaper evaluation: a new model can be ranked against a reference pool without running every route.
 
 ## Disadvantages of the new scheme
 
-The new scheme is not free.
+### New attack surfaces
 
-### Gaming does not disappear
+A joint fit shifts the attack surface rather than removing it. Two examples:
 
-A joint fit shifts the attack surface rather than removing it. Two concrete attacks:
+- **Overfit to high-information routes.** Identify the scenarios the fit treats as most discriminative and concentrate engineering there.
+- **Decoy submissions.** Difficulty is inferred from the driver pool, so a team can submit weak sibling models to drive up the estimated difficulty of a target route and inflate the ability of a model that passes it. A sybil defence (per-team submission limits, one entry per model) is required.
 
-- **Overfit to high-information routes.** Identify the scenarios the fit treats as most discriminative and concentrate engineering there. Harder than padding the easy tail, but still reachable, and less visible when it happens.
-- **Decoy submissions.** A team can submit many weak sibling models alongside its main one. Difficulty is inferred from the driver pool, so enough low-ability submissions failing on a target route drive its estimated difficulty up, which inflates the ability of any model that passes it. A sybil defence (per-team submission limits, one entry per model) has to be part of the ranking protocol.
+### Published numbers are a moving target
 
-### Reporting across time becomes harder
+Average DS is a per-model quantity: it depends only on the model and the route set. A joint-fit ability is a relative quantity: difficulty is inferred from the driver pool, so each new submission shifts the difficulty estimates used for everyone else.
 
-Under average DS, one number stays stable as long as the route set does. Under a joint fit, the reported ability depends on the route set, the driver pool in the fit, and the model specification. A reviewer re-running the benchmark a year later, with a revised route set, will not recover the same number. The scheme therefore needs an explicit reporting protocol (versioned route sets, anchored calibration pools, or quantiles on the contemporaneous leaderboard) for claims to remain verifiable.
+Consequences:
 
-### Ability scores are rank-only
+- A model's reported ability, and its rank, can change over time even if the model and the route set do not.
+- A paper that cites "ability = 0.72, rank 3" is citing a snapshot. A reviewer re-running the benchmark later will not recover the same number unless they reconstruct the original pool and fit.
 
-IRT ability is identified up to an affine transformation. "Ability = 0.7" has no absolute meaning; only the ordering and relative gaps carry information. Papers that want an absolute metric cannot report one under this scheme without an external anchor.
-
-### Every new submission refits the leaderboard
-
-Under average DS, a new team computes its own number and plugs in. Under a joint fit, a new submission changes the difficulty estimates used for everyone else, however slightly. The scheme therefore needs a policy: snapshot the fit periodically, or refit on every submission and accept that prior ranks drift.
+The scheme therefore needs a reporting protocol. Options: refit on a fixed cadence (e.g. once a day) rather than on every submission, version the route set, freeze a calibration pool that every submission is fit against, or report quantiles against the contemporaneous leaderboard instead of raw ability.
