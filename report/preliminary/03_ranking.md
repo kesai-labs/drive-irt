@@ -42,7 +42,7 @@ The through-line: observed scores arise from latent traits plus noise. Four dime
 
 The 1PL to 4PL ladder is the core IRT progression. The parameter-versus-subjects tradeoff drives the choice for our regime.
 
-## Choosing a Method for Our Regime
+## Choosing a Method
 
 Several families are ruled out by our setting:
 
