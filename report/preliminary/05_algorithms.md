@@ -6,109 +6,157 @@
 :class: this-will-duplicate-information-and-it-is-still-useful-here
 ```
 
-## Setup
+## Overview
 
-The posterior is non-conjugate and high-dimensional, so there is no closed form. Two routes:
+The IRT posterior has no closed form. Two algorithm families estimate it:
 
-- **Variational**: pick a tractable family $q_\phi(\theta, \beta, \alpha)$ and fit $\phi$ by ELBO maximisation. Returns the $q$ closest to $p$ inside the chosen family.
-- **Sampling**: run an MCMC kernel whose stationary distribution is $p(\cdot \mid X)$. Returns $T$ draws whose empirical distribution converges to $p$ as $T \to \infty$.
+| Family      | Output                    | Wall clock   | Bias                                                    |
+| ----------- | ------------------------- | ------------ | ------------------------------------------------------- |
+| Variational | means and per-latent SE   | seconds      | projects onto the chosen family; loses correlations     |
+| Sampling    | $T$ joint draws           | minutes      | none in the sample limit; cost scales with $S \cdot N$  |
 
-At a glance:
+Three algorithms cover every case in practice:
 
-| Algorithm       | Target                                              | Output                         | Cost         | Typical regime                    |
-| --------------- | --------------------------------------------------- | ------------------------------ | ------------ | --------------------------------- |
-| Mean-field SVI  | ELBO max of factorised $q$                          | point estimates, per-factor SE | seconds      | large $S, N$; first-pass estimate |
-| NUTS            | draws from $p(\cdot \mid X)$                        | $T$ posterior samples          | minutes      | $S \lesssim 10^3$; tight intervals |
-| Hierarchy-SVI   | ELBO max with alternating local/global updates      | point estimates                | seconds      | $\beta^3$-IRT only                |
-| Sum-score + $H$ | none                                                | ranking via $\sum_n X_{s,n}$   | milliseconds | unidimensionality check            |
+| Algorithm      | Family      | Use when                                         |
+| -------------- | ----------- | ------------------------------------------------ |
+| Mean-field SVI | variational | default; large $S, N$; first-pass estimate       |
+| NUTS           | sampling    | $S$ in the hundreds; calibrated intervals needed |
+| Hierarchy-SVI  | variational | $\beta^3$-IRT only; guards against the sign-flip |
+
+Run SVI first. Run NUTS on the same model to check SVI is not missing structure.
 
 ## Mean-field SVI
 
-Replace the posterior with a fully factorised distribution
+SVI replaces the posterior with a tractable distribution $q_\phi$, the **guide**, and tunes $\phi$ until $q_\phi$ is close to $p$. Mean-field uses one independent factor per latent, matched to the latent's support:
 
-$$q_\phi(\theta, \beta, \alpha) = \prod_s q_{\phi_\theta}(\theta_s) \cdot \prod_n q_{\phi_\beta}(\beta_n) \cdot \prod_n q_{\phi_\alpha}(\alpha_n),$$
+| Latent                      | Support        | Factor       |
+| --------------------------- | -------------- | ------------ |
+| $\theta, \beta$ (1PL, 2PL)  | $\mathbb{R}$   | Normal       |
+| $\alpha$ (2PL)              | $(0, \infty)$  | LogNormal    |
+| $\theta, \beta$ ($\beta^3$) | $(0, 1)$       | logit-Normal |
 
-one Normal factor per latent (LogNormal for $\alpha$, logit-Normal for bounded $\theta, \beta$). Fit $\phi$ by maximising the evidence lower bound:
+The knobs $\phi = \{\mu_k, \sigma_k\}$ are the mean and standard deviation of every factor. Point estimates: $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$, $\hat\alpha_n = \exp(\mu_{\alpha,n})$. $\sigma_k$ is the posterior standard deviation of latent $k$, with the caveats in the failure-modes table below.
 
-$$\mathrm{ELBO}(\phi) \;=\; \underbrace{\mathbb{E}_{q_\phi}[\log p(X \mid \theta, \beta, \alpha)]}_{\text{reconstruction}} \;-\; \underbrace{\mathrm{KL}\big(q_\phi \,\|\, p(\theta, \beta, \alpha)\big)}_{\text{regularisation}}.$$
+### Solver
 
-Maximising the ELBO is equivalent to minimising $\mathrm{KL}(q_\phi \,\|\, p(\cdot \mid X))$.
-
-**Solver** (py-irt defaults: $T = 2000$ epochs, Adam, lr $= 0.1$, lr-decay $= 0.9999$):
+`py-irt` defaults: $T = 2000$ epochs, Adam with learning rate $0.1$, decay $0.9999$.
 
 ```python
+# Mean-field SVI: tune each factor's knobs mu_k and sigma_k (together: phi)
+# so the guide q_phi matches the posterior as closely as mean-field allows.
+
+# Initialise the knobs. One (mu_k, sigma_k) pair per latent (every theta_s,
+# every beta_n, every alpha_n); mu_k starts at 0, sigma_k at 1.
 init phi = (mu_k, sigma_k) for every latent k
 
 for epoch in range(T):
-    eps   = randn_like(mu_k)
-    theta = mu_theta + sigma_theta * eps        # reparameterised sample
-    beta  = mu_beta  + sigma_beta  * eps        # same pattern
-    alpha = exp(mu_alpha + sigma_alpha * eps)   # LogNormal factor
-
+    # ELBO: a number that says how well the current guide matches the
+    # posterior. Higher is better. Computed by Monte Carlo:
+    #   1. draw latents from the current q_phi,
+    #   2. score them under the model and under q_phi,
+    #   3. combine into a single number.
+    # We minimise the negative.
     loss = -elbo(model, guide, X)
-    loss.backward()
-    adam.step()
 
+    loss.backward()         # gradient of loss w.r.t. every mu_k, sigma_k
+    adam.step()             # Adam nudges phi in the descent direction
+
+# Point estimates are just the fitted means; exp() undoes the LogNormal factor.
 theta_hat, beta_hat, alpha_hat = mu_theta, mu_beta, exp(mu_alpha)
 ```
 
-**Failure modes** {cite}`Blei2017JASA`:
+Watch the ELBO curve flatten; stop early if it does. No warmup phase.
 
-1. **Mode-seeking.** $q$ collapses onto one mode; other modes are missed.
-2. **Variance underestimation.** Per-factor $\sigma_k$ is available but optimistic; credible intervals come out too narrow.
-3. **No posterior correlations.** Factorisation forces $\mathrm{Cov}_q(\theta_s, \beta_n) = 0$, but the IRT likelihood depends on $\theta_s - \beta_n$: raising $\theta$ is equivalent to lowering $\beta$, so the true posterior has a ridge. Mean-field flattens it.
+### Failure modes
 
-Natesan et al. {cite}`Natesan2016FP` quantify the effect on 2PL: VB ability SE $= 1.02$ vs MCMC $= 0.47$, so variational SEs under-report the true spread by roughly a factor of two.
+Three ways to misread SVI output {cite}`Blei2017JASA`:
+
+| Failure                   | Practical implication                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mode-seeking              | If the posterior is multi-modal, $q_\phi$ lands on one mode; different seeds can pick different modes. Rerun with different seeds.          |
+| Variance underestimation  | $\sigma_k$ under-reports the true spread by roughly 2x {cite}`Natesan2016FP`. Do not publish SVI credible intervals; use NUTS.              |
+| No posterior correlations | $\mathrm{Cov}_q(\theta_s, \beta_n) = 0$ by construction. Any downstream quantity needing the joint (e.g. $P(\theta_s > \theta_{s'})$) is miscalibrated. |
 
 ## NUTS
 
-Hamiltonian Monte Carlo treats $-\log p(\theta, \beta, \alpha \mid X)$ as a potential energy landscape. The sampler is a particle, kicked by random momentum, that rolls through the landscape; each stopping point is a posterior draw. Trajectory length is the tuning knob: long trajectories mix well but waste compute, short ones get stuck. **NUTS** {cite}`Hoffman2014JMLR` removes the knob by extending the trajectory until it begins to U-turn on itself, then stopping.
+NUTS is an adaptive Hamiltonian MC sampler that returns exact posterior draws with no tuning knob. Warmup auto-tunes the step size $\varepsilon$ and the mass matrix $M$; after warmup they are frozen and each step emits one draw.
 
 ```python
-# warmup (e.g. 1000 steps): auto-tune step size eps and mass matrix M
-# sampling (e.g. 1000 draws): eps, M frozen; each step emits one posterior draw
+# NUTS: collect exact posterior draws in two phases. Warmup tunes the
+# sampler; sampling collects the draws we actually keep.
 
+# --- warmup (e.g. 1000 steps) ---
+# The sampler tries step sizes and learns a mass matrix M, which rescales
+# the random momentum kick so trajectories move well in every direction.
+# Warmup draws are thrown away; only eps and M carry over.
+eps, M = warmup(X, n_warmup=1000)
+
+# --- sampling (e.g. 1000 draws) ---
+# eps and M are frozen. Each call runs one Hamiltonian trajectory: apply
+# a random momentum kick, follow the gradient of log p until the
+# trajectory starts doubling back on itself, return the final point.
 draws = []
 for t in range(T):
-    (theta, beta, alpha) = nuts_step(X, eps, M)     # one U-turn trajectory
+    (theta, beta, alpha) = nuts_step(X, eps, M)
     draws.append((theta, beta, alpha))
 ```
 
-From the $T$ draws, posterior mean gives the point estimate, HDI or quantile gives credible intervals, and per-draw `argsort` gives rank CIs for free.
+### Reading the draws
 
-**Sanity checks**: $\hat R < 1.01$ (chains agree), effective sample size of a few hundred per latent (draws not autocorrelated), zero divergences (sampler did not hit pathological geometry).
+| Quantity   | Formula                                                   | Purpose                         |
+| ---------- | --------------------------------------------------------- | ------------------------------- |
+| Point est. | $\bar\theta_s = \frac1T \sum_t \theta_s^{(t)}$            | orders subjects                 |
+| CI         | 5th-95th percentile or 90% HDI of $\theta_s^{(t)}$        | error bar on $\hat\theta_s$     |
+| Rank CI    | per-draw `argsort` over $\theta^{(t)}$, count across $t$  | "how often is $s$ in top-$k$"   |
 
-**Use over SVI when**: $S$ is small, credible intervals must be calibrated, or identifiability is suspect (e.g. $\beta^3$'s sign-flip).
+### Sanity checks
 
-**Where to find it**: NumPyro or PyMC. `py-irt` has `fit_MCMC` but does not expose it via the CLI.
+Check these before trusting any number:
 
-## Hierarchy-SVI (the $\beta^3$-IRT fix)
+| Check                 | Rule of thumb            | Fails when                                      |
+| --------------------- | ------------------------ | ----------------------------------------------- |
+| $\hat R$              | $< 1.01$                 | chains from different starts disagree           |
+| Effective sample size | a few hundred per latent | draws too autocorrelated                        |
+| Divergences           | zero                     | sampler hit pathological curvature              |
 
-The name is misleading: this is an optimisation schedule, not a hierarchical prior (which would learn hyperparameters like $\mu_\theta, \sigma_\theta$ from data). Same flat priors as plain SVI. Only the ELBO update order changes.
+If a check fails: rerun with more warmup, a smaller target step size, or reparameterise the offending latent.
 
-$\beta^3$-IRT has a non-identifiability: flipping $\alpha_n \to -\alpha_n$ and reflecting the $\theta, \beta$ relationship gives the same likelihood. Joint SVI can drift into the mirror mode. The fix {cite}`Chen2019AISTATS` alternates between updating the local latents $(\theta, \beta)$ and the global $\alpha$, a block-coordinate-ascent trick borrowed from amortised VI's global/local split.
+### Use when
+
+$S$ is small (hundreds), credible intervals must be calibrated, or identifiability is suspect (e.g. $\beta^3$-IRT's sign-flip). NumPyro and PyMC expose NUTS directly. `py-irt` has `fit_MCMC` but does not expose it through the CLI.
+
+## Hierarchy-SVI
+
+The name is misleading: this is an optimisation schedule, not a hierarchical prior. Priors are unchanged.
+
+$\beta^3$-IRT has a sign symmetry: flipping $\alpha_n \to -\alpha_n$ and $(\theta_s, \beta_n) \to (1 - \theta_s, 1 - \beta_n)$ leaves the likelihood unchanged. Joint SVI can drift into the mirror mode mid-training and will not come back. The fix {cite}`Chen2019AISTATS` alternates: update the local latents $(\theta, \beta)$ for several steps with $\alpha$ frozen, then update $\alpha$ once with locals frozen.
 
 ```python
+# Hierarchy-SVI: same SVI inner loop as plain SVI, but only a subset of
+# phi is trainable at a time. Freezing alpha while (theta, beta) settle
+# prevents alpha from drifting across zero into the mirror mode.
+
 for epoch in range(T):
-    # local phase: alpha fixed; update (theta, beta) for local_iter steps
+    # --- local phase: learn subject and item latents ---
+    # Freeze alpha (turn off its gradients); unfreeze (theta, beta).
+    # Run local_iter SVI steps: alpha is held fixed, (theta, beta) update.
     freeze(alpha_params)
     unfreeze(theta_params, beta_params)
     for _ in range(local_iter):                 # beta3_IRT repo: 10
-        svi.step(X)
+        svi.step(X)                             # one ELBO gradient step
 
-    # global phase: (theta, beta) fixed; update alpha once
+    # --- global phase: learn discrimination ---
+    # Flip the freeze pattern; take one SVI step on alpha only.
     freeze(theta_params, beta_params)
     unfreeze(alpha_params)
     svi.step(X)
 ```
 
-Freeze and unfreeze are implemented by toggling `requires_grad` on the variational parameters each phase.
+Freezing is implemented by toggling `requires_grad` on the variational parameters each phase.
 
-<!--
-## Non-parametric IRT
+### Use when
 
-No solver required. Rank subjects by the sum score $X_+^{(s)} = \sum_n X_{s,n}$, compute the Mokken $H$ coefficient {cite}`Mokken1971Book,Sijtsma2002Book`, drop any item with $H_i < 0.3$ (or abandon unidimensionality if scale-level $H < 0.3$). Around 20 lines of NumPy.
--->
+$\beta^3$-IRT only, and only if $\hat\alpha$ flips sign between runs on the same data. Run plain SVI first; switch if the sign instability shows up.
 
 ## References
 
