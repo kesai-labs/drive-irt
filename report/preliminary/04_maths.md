@@ -123,14 +123,14 @@ $\beta^3$-IRT {cite}`Chen2019AISTATS` models the continuous response directly wi
 
 ### The Beta distribution as a noise model
 
-The Beta distribution is a natural fit because it is supported on $[0, 1]$, matching the response range. It is parametrised by two shape numbers $p, q > 0$ whose behaviour is summarised by two facts:
+We need a distribution for scores in $[0, 1]$. The Beta distribution fits: it lives on that range and has two shape numbers $p, q > 0$ that control its behaviour in two simple ways.
 
-| Quantity      | Formula     | Controls                                                                                        |
-| ------------- | ----------- | ----------------------------------------------------------------------------------------------- |
-| Mean          | $p / (p+q)$ | where the mass sits: $p > q$ leans toward 1, $p < q$ leans toward 0, $p = q$ centers on 0.5     |
-| Concentration | $p + q$     | how tightly the mass concentrates around the mean: small sum is diffuse, large sum is a spike |
+| Quantity      | Formula     | What it does                                                                        |
+| ------------- | ----------- | ----------------------------------------------------------------------------------- |
+| Mean          | $p / (p+q)$ | Where the mass sits. $p > q$ leans high, $p < q$ leans low, $p = q$ centers on 0.5. |
+| Concentration | $p + q$     | How peaked the distribution is. Small sum: spread out. Large sum: sharp.            |
 
-So the modelling task reduces to a recipe: build $(p, q)$ from $(\theta, \beta, \alpha)$ such that able subjects on easy items get $p > q$ (high score) and weak subjects on hard items get $p < q$ (low score).
+The job of the model is to build $(p, q)$ from $(\theta, \beta, \alpha)$ so that the right things happen: able subjects on easy items get $p > q$ and score high, weak subjects on hard items get $p < q$ and score low.
 
 ### Likelihood
 
@@ -140,25 +140,23 @@ $$p_{s,n} = \left(\frac{\theta_s}{\beta_n}\right)^{\alpha_n}, \qquad q_{s,n} = \
 
 Here $B(p, q)$ is the Beta function, which normalises the PDF to integrate to 1.
 
-The recipe pairs two complementary ratios. The first, $\theta_s / \beta_n$, compares ability to difficulty. The second, $(1 - \theta_s)/(1 - \beta_n)$, is the mirror comparison on the complement: how the subject's headroom above perfect compares to the item's headroom below trivial. The decisive property is what happens at the boundary $\theta_s = \beta_n$: both ratios collapse to 1, giving $\mathrm{Beta}(1, 1)$ — the uniform distribution on $[0, 1]$. A subject whose ability exactly matches the item's difficulty could land anywhere, with expected score 0.5. Move $\theta_s$ above $\beta_n$ and the first ratio exceeds 1 while the second drops below 1, so $p > q$ and the mass shifts toward high scores; move it below and the mirror happens.
+The two ratios are a paired comparison. $\theta_s / \beta_n$ compares ability to difficulty. $(1 - \theta_s)/(1 - \beta_n)$ does the same comparison on the flip side: how much room the subject has to grow against how much room the item has to get easier. The key case is $\theta_s = \beta_n$: both ratios become 1, giving $\mathrm{Beta}(1, 1)$, which is uniform on $[0, 1]$. A subject whose ability exactly matches the item's difficulty could score anywhere, with an average of 0.5. If $\theta_s$ is above $\beta_n$, the first ratio is bigger than 1 and the second is smaller, so $p > q$ and the scores lean high. Below, the opposite.
 
-The exponent $\alpha_n$ plays the same role it does in 2PL — per-item discrimination — but enters as a power rather than a multiplier because we are working in ratio-space rather than difference-space. Larger $\alpha_n$ amplifies small gaps between $\theta_s$ and $\beta_n$ into large gaps between $p$ and $q$, steepening the item's response curve; smaller $\alpha_n$ damps them. Unlike 2PL, $\alpha_n$ here is unconstrained in sign, which the ICC section below exploits as a diagnostic.
+The exponent $\alpha_n$ is per-item discrimination, same idea as in 2PL. It enters as a power here rather than a multiplier because we are working with ratios, not differences. Larger $\alpha_n$ turns small gaps between $\theta_s$ and $\beta_n$ into big gaps between $p$ and $q$, making the item more decisive. Smaller $\alpha_n$ softens the effect. $\alpha_n$ is also allowed to be negative, which flips $p$ and $q$ and flags items that behave backwards (good subjects doing worse than bad ones), usually a sign of a mis-labelled or broken item.
 
 ### Expected response
 
 $$\mathbb{E}[X_{s,n}] = \sigma\!\left(\alpha_n \left(\log\frac{\theta_s}{1 - \theta_s} - \log\frac{\beta_n}{1 - \beta_n}\right)\right).$$
 
-This is just the mean of $\mathrm{Beta}(p_{s,n}, q_{s,n})$, rewritten. Applying $p/(p+q)$ to the ratios above and simplifying turns the ratio-exponent form into a sigmoid of logit-differences. Two things are worth noting about this.
+This is the score the model predicts on average for subject $s$ on item $n$. It is just the mean of $\mathrm{Beta}(p_{s,n}, q_{s,n})$, that is, $p/(p+q)$, rewritten in a tidier form. 1PL and 2PL do not get their own expected-response line because the expected value of a Bernoulli is trivially the probability of a 1; here the algebra is non-trivial enough to be worth writing out.
 
-First, it is the ICC. The curve $\theta \mapsto \mathbb{E}[X_{s,n} \mid \theta]$ plotted in the ICC section is exactly this expression, which is why it appears here and not for 1PL/2PL — in those models the expected response of a Bernoulli is trivially the success probability, so no separate derivation is needed.
+The formula also reveals that β³-IRT is 2PL in disguise. Compare:
 
-Second, it reveals β³-IRT's structural relationship to 2PL. Compare:
+$$\text{2PL:} \quad \sigma(\alpha_n(\theta_s - \beta_n)), \qquad \text{with } \theta, \beta \in \mathbb{R}$$
 
-$$\text{2PL ICC:} \quad \sigma(\alpha_n(\theta_s - \beta_n)), \qquad \text{with } \theta, \beta \in \mathbb{R}$$
+$$\beta^3: \quad \sigma(\alpha_n(\mathrm{logit}(\theta_s) - \mathrm{logit}(\beta_n))), \qquad \text{with } \theta, \beta \in (0, 1)$$
 
-$$\beta^3\text{ ICC:} \quad \sigma(\alpha_n(\mathrm{logit}(\theta_s) - \mathrm{logit}(\beta_n))), \qquad \text{with } \theta, \beta \in (0, 1)$$
-
-β³-IRT is 2PL applied in logit-space. Logit-transform the $(0, 1)$-scale ability and difficulty and the mean response is literally the 2PL ICC. The genuine difference between the two models is not the link but the noise: 2PL draws $\{0, 1\}$ outcomes from a Bernoulli whose mean is that sigmoid, β³-IRT draws continuous outcomes in $[0, 1]$ from a Beta whose mean is that sigmoid. The Beta-vs-Bernoulli choice is what lets β³ accept fractional scores directly instead of needing a threshold.
+Logit-transform the $(0, 1)$-scale ability and difficulty, and the mean response is literally the 2PL formula. The real difference between the two models is the noise: 2PL samples 0 or 1 from a Bernoulli, β³-IRT samples a fraction from a Beta. The Beta is what lets β³-IRT take fractional scores directly, no threshold needed.
 
 ### Priors, estimates, and guide
 
@@ -169,7 +167,7 @@ $$\beta^3\text{ ICC:} \quad \sigma(\alpha_n(\mathrm{logit}(\theta_s) - \mathrm{l
 | Posterior uncertainty | $\mathrm{logit}(\theta_s)$: $\sigma_{\theta,s}$<br>$\mathrm{logit}(\beta_n)$: $\sigma_{\beta,n}$<br>$\alpha_n$: $\sigma_{\alpha,n}$                        |
 | Use when              | continuous responses in $[0, 1]$                                                                                                                           |
 
-The $\theta_s \sim \mathrm{Beta}(1, 1)$ prior is uniform on $(0, 1)$: no a priori preference for any ability. The $\beta_n$ prior is data-informed (empirical Bayes): the first shape parameter accumulates points lost on item $n$, the second accumulates points scored, so the prior concentrates near 1 for items everyone fails (hard) and near 0 for items everyone passes (easy). The $\alpha_n$ prior centres discrimination at 1, with a Normal (not LogNormal) so the posterior can flip sign if the data demands it — see the ICC section on mirrored items.
+The $\theta_s \sim \mathrm{Beta}(1, 1)$ prior is just uniform on $(0, 1)$: no opinion about ability before seeing data. The $\beta_n$ prior is data-informed (empirical Bayes): the first shape parameter is the total points lost on item $n$, the second is the total points scored, so the prior sits near 1 for items everyone fails and near 0 for items everyone passes. The $\alpha_n$ prior centres discrimination at 1 and is a plain Normal rather than a LogNormal, which lets the posterior flip sign when an item behaves backwards.
 
 :::{admonition} Implementation note: the SVI guide
 :class: note, dropdown
@@ -182,9 +180,8 @@ q(\beta_n)  &= \sigma\!\left(\mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n})\right)
 q(\alpha_n) &= \mathcal{N}(\mu_{\alpha,n}, \sigma_{\alpha,n})
 \end{aligned}$$
 
-The logit-Normal for $\theta, \beta$ is a standard trick: sample an unconstrained Normal and squash it through a sigmoid to land in $(0, 1)$. This keeps the guide differentiable for SVI while respecting the latent's support. Unused under NUTS.
-:::                                                                                                                      |
-
+The logit-Normal for $\theta, \beta$ is a standard trick: sample from an unconstrained Normal, squash through a sigmoid, and land in $(0, 1)$. This keeps the guide differentiable for SVI while respecting the latent's support. Unused under NUTS.
+:::
 <!--
 ## Item Characteristic Curve (ICC)
 
