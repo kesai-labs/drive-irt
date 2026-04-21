@@ -8,18 +8,11 @@
 
 ## Overview
 
-Joint ranking asks two linked questions. Given many **subjects** (planners, submissions) evaluated on many **items** (scenes, routes), how do we reliably order:
+Joint ranking targets two linked problems. Given many subjects (planners) evaluated on many items (routes), we want to reliably order the subjects by ability and the items by difficulty. Averaging fails in both directions: averaging per-item scores conflates subject ability with item mix, and averaging per-subject scores gives no item-level signal at all. The latent-variable literature, from psychometrics to modern LLM evaluation, has spent nearly a century building better machinery.
 
-- the **subjects** by ability, and
-- the **items** by difficulty (which items discriminate, which are trivial or noisy).
+## Relevant Lineage
 
-Averaging per-item scores answers neither question well. It conflates ability with item mix and gives no item-level signal at all. The latent-variable literature, from psychometrics to modern LLM evaluation, has spent nearly a century building better machinery.
-
-## Scope filter
-
-Our regime is specific: $S \approx 20$ to $200$ planners, $N \approx 225$ to $900$ scenes, continuous EPDMS scores in $[0, 1]$, joint subject and item ranking wanted, no head-to-head stream. This filter discards most of the classical ranking literature.
-
-## Relevant lineage
+Our regime is specific. We expect $S \approx 20$ to $200$ planners, $N \approx 225$ to $900$ scenes, continuous per-item scores, joint subject and item ranking, and no head-to-head match stream. This filter discards most of the classical ranking literature.
 
 | Milestone | Method | Short abstract |
 |---|---|---|
@@ -29,69 +22,42 @@ Our regime is specific: $S \approx 20$ to $200$ planners, $N \approx 225$ to $90
 | 1968. Birnbaum {cite}`Birnbaum1968Book` | 2PL, 3PL | 2PL adds per-item discrimination $\alpha_n$ (slope of the item curve). 3PL adds a lower asymptote for guessing on multiple-choice items. |
 | 1971. Mokken {cite}`Mokken1971Book` | Mokken Scale Analysis | Non-parametric IRT. The $H$ coefficient diagnoses unidimensionality without assuming a logistic form. |
 | 1981. Barton and Lord {cite}`Barton1981TechReport` | 4PL | Adds an upper asymptote on top of 3PL to model slipping (strong subjects failing easy items due to carelessness). |
-| 2019. Chen et al. {cite}`Chen2019AISTATS` | $\beta^3$-IRT | Beta likelihood for continuous responses in $(0, 1)$. Item difficulty and discrimination shape a Beta response curve. Matches our regime. |
+| 2019. Chen et al. {cite}`Chen2019AISTATS` | $\beta^3$-IRT | Beta likelihood for continuous responses in $(0, 1)$. Item difficulty and discrimination shape a Beta response curve. |
 | 2019-26. IRT and Arena for ML/LLM evaluation {cite}`MartinezPlumed2019AI,Lalor2019EMNLP,Rodriguez2021ACL,Polo2024ICML,Kipnis2024arXiv,Chiang2024ICML` | IRT, Bradley-Terry | Ports IRT to ML classifier evaluation and Bradley-Terry to LLM Arena leaderboards. Introduces amortised and variational IRT at benchmark scale. |
 
-The through-line: observed scores arise from latent traits plus noise. What changes across decades:
+The through-line: observed scores arise from latent traits plus noise. Four dimensions shift across decades.
 
-**Noise model.** Gaussian $\to$ logistic $\to$ beta. Each shift matches the response type.
+**Noise model.** The response distribution moves from Gaussian in the Law of Comparative Judgment, to logistic for binary items in Bradley-Terry and 1PL through 4PL, to Beta in $\beta^3$-IRT for bounded continuous responses. Each shift matches the response type.
 
-- Gaussian: Law of Comparative Judgment (continuous).
-- Logistic: Bradley-Terry, 1PL to 4PL (binary).
-- Beta: $\beta^3$-IRT (bounded continuous).
+**Per-item parameters.** Each rung up the IRT ladder adds one parameter and demands more subjects to estimate it stably {cite}`Hambleton1991Book,Embretson2000Book`. 1PL carries difficulty only. 2PL adds discrimination, the slope at which an item separates abilities. 3PL adds a lower asymptote for guessing on multiple-choice items. 4PL adds an upper asymptote for slipping, a strong subject failing an easy item due to carelessness.
 
-**Per-item parameters.** Each step adds one parameter and demands more subjects {cite}`Hambleton1991Book,Embretson2000Book`.
+**Posterior estimation.** Each generation trades stronger assumptions for tractability at larger scale.
 
-- 1PL: difficulty.
-- 2PL: adds discrimination (how sharply an item separates abilities).
-- 3PL: adds lower asymptote (guessing).
-- 4PL: adds upper asymptote (slipping, a strong subject failing an easy item).
+- Joint MLE {cite}`Birnbaum1968Book` estimates subject and item parameters together, biased and inconsistent as the number of subjects grows.
+- Marginal MLE with EM {cite}`Bock1981Psychometrika` integrates ability out under a population prior and recovers item parameters by expectation-maximisation. The standard fix.
+- Bayesian MCMC {cite}`Natesan2016FP` samples the full joint posterior. Flexible with priors, slow to mix at modern scale.
+- Variational and amortised IRT {cite}`Lalor2022arXiv,Polo2024ICML` replaces sampling with a learned encoder, scaling IRT to LLM benchmarks with thousands of items. py-irt {cite}`Lalor2022arXiv` packages Pyro-based SVI with GPU training as a drop-in library.
 
-**Inference.** Each step trades stronger assumptions for tractability at larger scale.
+**Application domain.** IRT moved out of education as new fields hit the same ranking problem. Educational testing from the 1960s to the 2000s {cite}`Hambleton1991Book,Embretson2000Book` is the original setting, with binary correct/incorrect items and large student cohorts. ML classifier evaluation {cite}`MartinezPlumed2019AI,Lalor2019EMNLP` treats models as subjects and benchmark instances as items, recovering instance difficulty and discrimination. LLM benchmarks and Arena-style leaderboards {cite}`Rodriguez2021ACL,Polo2024ICML,Chiang2024ICML` scale IRT to massive benchmarks and run Bradley-Terry over pairwise human preferences.
 
-- Joint MLE {cite}`Birnbaum1968Book`: estimate subject and item parameters together. Biased and inconsistent as the number of subjects grows.
-- Marginal MLE with EM {cite}`Bock1981Psychometrika`: integrate ability out under a population prior, recover item parameters via expectation-maximisation. The standard fix.
-- Bayesian MCMC {cite}`Natesan2016FP`: sample the joint posterior over abilities and item parameters. Flexible priors, slow to mix at modern scale.
-- Variational and amortised IRT {cite}`Polo2024ICML`: replace sampling with a learned encoder. Scales IRT to LLM benchmarks with thousands of items.
+The 1PL to 4PL ladder is the core IRT progression. The parameter-versus-subjects tradeoff drives the choice for our regime.
 
-**Application domain.** IRT moved out of education as new fields hit the same ranking problem.
+## Choosing a Method for Our Regime
 
-- Educational testing, 1960s to 2000s {cite}`Hambleton1991Book,Embretson2000Book`: the original setting, with binary correct/incorrect items and large student cohorts.
-- ML classifier evaluation {cite}`MartinezPlumed2019AI,Lalor2019EMNLP`: treat models as subjects and benchmark instances as items, recovering instance difficulty and discrimination.
-- LLM benchmarks and Arena-style leaderboards {cite}`Rodriguez2021ACL,Polo2024ICML,Chiang2024ICML`: scale IRT to massive benchmarks and run Bradley-Terry over pairwise human preferences.
+Several families are ruled out by our setting:
 
-The 1PL to 4PL ladder is the core IRT progression. The parameter-vs-subjects tradeoff drives the choice for our regime.
+- Rank-order models (Plackett-Luce) {cite}`Luce1959Book,Plackett1975AppStat`: require ranked lists; we have continuous scores.
+- Online rating (Elo, Glicko, TrueSkill) {cite}`Elo1978Book,Glickman1999AppStat,Herbrich2007NeurIPS`: require a sequential match stream; planners are refit as a batch.
+- 3PL and 4PL IRT {cite}`Birnbaum1968Book,Barton1981TechReport,Hambleton1991Book`: add guessing and slipping asymptotes for binary items; no response-process meaning on continuous $[0, 1]$ scores, and both need more subjects than we have.
+- Many-facet Rasch, multidimensional IRT, and cognitive-diagnostic models {cite}`Linacre1989Book,Reckase2009Book,DeLaTorre2011Psychometrika,Junker2001APM`: add rater facets, ability vectors, or discrete skills; we assume a single ability dimension (checked by Mokken $H$).
+- Rank-aggregation and tournament methods (Kemeny-Young, Rank Centrality, HodgeRank, Massey, Colley) {cite}`Kemeny1959Daedalus,Dwork2001WWW,Negahban2017OR,Jiang2011MP,Massey1997Thesis,Colley2002TechReport`: target ordinal or head-to-head data; superseded by IRT when a full scoring matrix is available.
+- Learning-to-rank (RankNet, ListNet, GP preference) {cite}`Burges2005ICML,Cao2007ICML,Chu2005ICML`: learn a scoring function from human preference labels; a different problem.
 
-## Irrelevant methods
-
-These are well-studied but do not fit the regime.
-
-- **Rank-order models** (Plackett-Luce) {cite}`Luce1959Book,Plackett1975AppStat`: require ranked lists. We have continuous scores.
-- **Online rating** (Elo, Glicko, TrueSkill) {cite}`Elo1978Book,Glickman1999AppStat,Herbrich2007NeurIPS`: require a sequential match stream. Planners are refit as a batch.
-- **3PL and 4PL IRT** {cite}`Birnbaum1968Book,Barton1981TechReport,Hambleton1991Book`: add guessing (3PL) and slipping (4PL) asymptotes for binary correct/incorrect items. Neither has a response-process interpretation on continuous $[0, 1]$ scores, and both need more subjects than we have.
-- **Many-facet Rasch, multidimensional IRT, cognitive-diagnostic models** {cite}`Linacre1989Book,Reckase2009Book,DeLaTorre2011Psychometrika,Junker2001APM`: add rater facets, ability vectors, or discrete skills. We assume a single ability dimension (checked by Mokken $H$). No raters, no discrete skills.
-- **Rank-aggregation, graph, and tournament methods** (Kemeny-Young, Rank Centrality, HodgeRank, Massey, Colley) {cite}`Kemeny1959Daedalus,Dwork2001WWW,Negahban2017OR,Jiang2011MP,Massey1997Thesis,Colley2002TechReport`: designed for ordinal or head-to-head data without a parametric latent-trait model. Superseded by IRT when a full scoring matrix is available, as it is here.
-- **Learning-to-rank** (RankNet, ListNet, GP preference) {cite}`Burges2005ICML,Cao2007ICML,Chu2005ICML`: learn a scoring function from human preference labels. A different problem.
-
-## Choosing a method for our regime
-
-Two axes drive the choice.
-
-**Response type.**
-
-- Continuous in $[0, 1]$ $\to$ $\beta^3$-IRT.
-- Binary $\to$ 1PL or 2PL.
-
-**Subject-to-item ratio.**
-
-- At $S \approx 20$ to $200$, per-item discrimination (2PL, $\beta^3$'s $\alpha_n$) is unstable without strong priors {cite}`Schroeders2025AMPPS,Natesan2016FP`.
-- 1PL is the safer sanity anchor.
+Within what remains, two axes drive the choice: response type and subject-to-item ratio. Continuous scores in $[0, 1]$ point to $\beta^3$-IRT, while binary outcomes fit 1PL or 2PL. At $S \approx 20$ to $200$ subjects, per-item discrimination (the $\alpha_n$ of 2PL and of $\beta^3$-IRT) becomes unstable without strong priors {cite}`Schroeders2025AMPPS,Natesan2016FP`, so 1PL serves as a safer sanity anchor that a more expressive model has to beat.
 
 ## Conclusions
 
-- **$\beta^3$-IRT** {cite}`Chen2019AISTATS` is native for continuous $[0, 1]$ scores. **1PL** is the sanity anchor.
-- **2PL, 3PL, 4PL** need more subjects than we have. 3PL and 4PL also lack a response-process meaning outside binary items.
-- **Mokken $H$** is a diagnostic, not a ranker.
+$\beta^3$-IRT {cite}`Chen2019AISTATS` is the natural primary candidate for Alpasim, since it models continuous scores in $[0, 1]$ directly. 1PL serves as the sanity anchor: simple, stable at our subject count, and the baseline that a richer model must beat. 2PL, 3PL, and 4PL require more subjects than we have, and 3PL and 4PL further lack a response-process interpretation outside binary items. Mokken $H$ enters as a diagnostic on unidimensionality rather than a ranker.
 
 ## References
 
