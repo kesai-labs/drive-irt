@@ -36,22 +36,20 @@ IRT treats the latents $(\theta, \beta, \alpha)$ as random variables and compute
 
 $$p(\theta, \beta, \alpha \mid X) \;\propto\; p(X \mid \theta, \beta, \alpha) \cdot p(\theta)\, p(\beta)\, p(\alpha),$$
 
-combining a likelihood with priors on the latents. The prior factorises fully, both across the three groups and within each group: $p(\theta) = \prod_s p(\theta_s)$, $p(\beta) = \prod_n p(\beta_n)$, $p(\alpha) = \prod_n p(\alpha_n)$. Before seeing any data we treat every latent as independent: one subject's ability tells us nothing about another subject's, about any item's difficulty, or about any item's discrimination. Hierarchical priors (covered in the next section) relax within-group independence by tying subjects through a shared hyperprior.
+combining a likelihood with priors on the latents. From this posterior we read off three quantities:
 
-From this posterior we read off three quantities:
-
-| Quantity | Definition                                                                                           | Use                                                                                                                                                                   |
-| -------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mean     | $\mathbb{E}[\theta_s \mid X]$                                                                        | the scalar that orders subjects by ability                                                                                                                            |
-| Spread   | quantile range (e.g. 5th-95th percentile) or HDI (shortest interval covering a given mass, e.g. 90%) | error bar on $\hat\theta_s$                                                                                                                                           |
+| Quantity | Definition                                                                                                         | Use                                                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mean     | $\mathbb{E}[\theta_s \mid X]$                                                                                      | the scalar that orders subjects by ability                                                                                                                                                                                          |
+| Spread   | quantile range (e.g. 5th-95th percentile) or HDI (shortest interval covering a given mass, e.g. 90%)               | error bar on $\hat\theta_s$                                                                                                                                                                                                         |
 | Samples  | $T$ joint draws $\{\theta^{(t)}, \beta^{(t)}, \alpha^{(t)}\}_{t=1}^T$ from the posterior ($T \sim 10^3$ to $10^4$) | the mean gives one ranking; samples give a *distribution* of rankings. Each draw orders subjects differently, so counting across draws answers questions like "how often is $s$ in the top $k$?" or "how often does $s$ beat $s'$?" |
 
 The posterior is non-conjugate and high-dimensional, so it has no closed form. Two algorithm families estimate it:
 
-| Algorithm | How it works                                                                                 | Speed                                                                      | Accuracy                                                  | Use when                                     |
-| --------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------- |
-| SVI       | **Stochastic Variational Inference**: approximate the posterior by tuning a simpler distribution (the guide) to match it | fast, seconds to minutes for thousands of subjects; scales to large $S, N$                              | biased: projects the true posterior onto the guide family | default, quick answers                       |
-| NUTS      | **No-U-Turn Sampler**: adaptive Hamiltonian Monte Carlo; draws exact samples, no guide needed                            | slow; each step needs a full pass over $X$ to compute gradients, so wall-clock scales with $S \cdot N$  | exact in the sample limit                                 | $S, N$ small (hundreds), correlations matter |
+| Algorithm | How it works                                                                                                             | Speed                                                                                                  | Accuracy                                                  | Use when                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------- |
+| SVI       | **Stochastic Variational Inference**: approximate the posterior by tuning a simpler distribution (the guide) to match it | fast, seconds to minutes for thousands of subjects; scales to large $S, N$                             | biased: projects the true posterior onto the guide family | default, quick answers                       |
+| NUTS      | **No-U-Turn Sampler**: adaptive Hamiltonian Monte Carlo; draws exact samples, no guide needed                            | slow; each step needs a full pass over $X$ to compute gradients, so wall-clock scales with $S \cdot N$ | exact in the sample limit                                 | $S, N$ small (hundreds), correlations matter |
 
 The **guide** $q_\phi(\theta, \beta, \alpha)$ is SVI's approximation to the true posterior. Think of it as a *shape* we pick in advance (e.g. "one Normal per latent") with *knobs* $\phi$ (the means and standard deviations of those Normals); SVI turns the knobs until $q_\phi$ matches the true posterior as closely as the chosen shape allows.
 
@@ -59,21 +57,25 @@ SVI is the default in `py-irt`. In practice, run SVI first for a quick answer an
 
 ## Priors
 
-The prior does three jobs in an IRT model:
+A prior tells the model what each latent should look like before it sees the data. In IRT this is not optional: the likelihood alone is under-determined. Perfect scorers have infinite MLEs, 1PL and 2PL are invariant to a shared shift of $\theta$ and $\beta$, and some latents need constrained support. A prior is what turns this under-determined problem into a well-posed posterior, and it does three jobs at once:
 
-1. **Regularise.** Subjects who pass every item or fail every item have no MLE ($\hat\theta_s = \pm\infty$); a finite-variance prior pulls their estimates back to plausible values. Same for items that all subjects pass or fail.
-2. **Fix the scale and location.** In 1PL and 2PL, the likelihood depends only on $\theta_s - \beta_n$: shifting all $\theta$ up and all $\beta$ up by the same constant leaves it unchanged. 2PL has an additional scale ambiguity, since $(\alpha_n, \theta_s - \beta_n)$ and $(c\alpha_n, (\theta_s - \beta_n)/c)$ give the same likelihood. Fixing $\theta_s \sim \mathcal{N}(0, 1)$ anchors both the mean and the scale, which makes $\hat\theta$ comparable across runs.
-3. **Constrain support.** $\alpha > 0$ (so strong subjects pass more often, not less) is enforced by a LogNormal prior. $\theta, \beta \in (0, 1)$ in $\beta^3$-IRT is enforced by Beta priors.
+| Job                    | Without a Prior                                                                                        | What the Prior Does                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Regularise             | Subjects who pass (or fail) every item have $\hat\theta_s = \pm\infty$                                 | A finite-variance prior pulls those estimates back to plausible values      |
+| Pin Scale and Location | 1PL/2PL likelihood is invariant to a shared shift of $\theta$ and $\beta$                              | $\theta_s \sim \mathcal{N}(0, 1)$ so $\hat\theta$ is comparable across runs |
+| Enforce Support        | Latents can drift into impossible regions: $\alpha_n \le 0$ would mean strong subjects would do worse, | LogNormal on $\alpha$                                                       |
 
 Three families of priors show up in practice:
 
-| Family        | Idea                                              | Example                                                                                          | Where it's used                                                          |
+| Family        | Idea                                              | Example                                                                                          | Where It's Used                                                          |
 | ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| Vague (flat)  | wide, hard-coded hyperparameters                  | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, 3)$                              | default in `py-irt` and `girth`                                          |
-| Hierarchical  | hyperparameters themselves drawn from hyperpriors | $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$, with $\mu_\theta, \sigma_\theta$ learned | `py-irt` `hierarchical`; structured subject pools {cite}`Lalor2019EMNLP` |
-| Data-informed | prior set from a summary of $X$                   | $\beta_n \sim \mathrm{Beta}(\sum_s(1 - X_{s,n}), \sum_s X_{s,n})$                                | $\beta^3$-IRT {cite}`Chen2019AISTATS`                                    |
+| Vague (flat)  | Wide, hard-coded hyperparameters                  | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, 3)$                              | Default in `py-irt`                                        |
+| Hierarchical  | Hyperparameters themselves drawn from hyperpriors | $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$, with $\mu_\theta, \sigma_\theta$ learned | `py-irt`'s `hierarchical`; structured subject pools {cite}`Lalor2019EMNLP` |
+| Data-informed | Prior set from a summary of $X$                   | $\beta_n \sim \mathrm{Beta}(\sum_s(1 - X_{s,n}), \sum_s X_{s,n})$                                | $\beta^3$-IRT {cite}`Chen2019AISTATS`                                    |
 
-Hierarchical priors pool information across subjects instead of treating every $\theta_s$ as a priori independent, which helps when the subject pool is structured (e.g. two groups of planners with different mean ability). The data-informed Beta above concentrates near 1 for items everyone fails (hard) and near 0 for items everyone passes (easy), a notable departure from the usual uninformative-prior recipe.
+Vague prior factorises fully, both across the three groups and within each group: $p(\theta) = \prod_s p(\theta_s)$, $p(\beta) = \prod_n p(\beta_n)$, $p(\alpha) = \prod_n p(\alpha_n)$. Before seeing any data we treat every latent as independent: one subject's ability tells us nothing about another subject's, about any item's difficulty, or about any item's discrimination.
+
+Hierarchical priors relax within-group independence by tying subjects through a shared hyperprior. Those priors pool information across subjects instead of treating every $\theta_s$ as a priori independent, which helps when the subject pool is structured (e.g. two groups of planners with different mean ability). The data-informed Beta above concentrates near 1 for items everyone fails (hard) and near 0 for items everyone passes (easy), a notable departure from the usual uninformative-prior recipe.
 
 Prior strength scales inversely with sample size. With $S$ in the tens the prior visibly pulls the posterior; with $S$ in the hundreds or more the likelihood dominates and the choice of vague prior barely matters. This is one reason 1PL (fewer parameters, weaker prior dependence) is recommended in subject-poor regimes {cite}`Schroeders2025AMPPS`.
 
@@ -87,11 +89,11 @@ The guide is mean-field with independent Normal factors:
 
 $$q(\theta, \beta) = \prod_s \mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s}) \cdot \prod_n \mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n}).$$
 
-| Piece           | 1PL                                                                      |
-| --------------- | ------------------------------------------------------------------------ |
+| Piece           | 1PL                                                                            |
+| --------------- | ------------------------------------------------------------------------------ |
 | Priors          | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, \sigma_\beta)$ |
-| Point estimates | $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$           |
-| Use when        | $S$ in the tens: fewer parameters, more stable {cite}`Schroeders2025AMPPS` |
+| Point estimates | $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$                 |
+| Use when        | $S$ in the tens: fewer parameters, more stable {cite}`Schroeders2025AMPPS`     |
 
 ## Two-parameter logistic (2PL)
 
@@ -101,15 +103,11 @@ $$P(X_{s,n} = 1 \mid \theta_s, \alpha_n, \beta_n) = \sigma(\alpha_n (\theta_s - 
 
 The guide is mean-field, $q(\theta, \beta, \alpha) = \prod_k \mathcal{N}(\mu_k, \sigma_k)$, with a LogNormal factor for $\alpha$.
 
-| Piece           | 2PL                                                                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Priors          | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, \sigma_\beta)$, $\alpha_n \sim \mathrm{LogNormal}(0, \sigma_\alpha)$     |
-| Point estimates | $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$, $\hat\alpha_n = \exp(\mu_{\alpha,n})$                                    |
-| Use when        | $S$ in the hundreds; default in [py-irt](https://github.com/nd-ball/py-irt) {cite}`Lalor2019EMNLP`                                      |
-
-LogNormal on $\alpha$ keeps it on $(0, \infty)$: a negative slope would mean strong subjects do worse, which breaks the IRT story.
-
-*3PL* adds a guessing floor $c_n$: $P = c_n + (1 - c_n) \sigma(\alpha_n (\theta - \beta))$. Multiple-choice only.
+| Piece           | 2PL                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Priors          | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, \sigma_\beta)$, $\alpha_n \sim \mathrm{LogNormal}(0, \sigma_\alpha)$ |
+| Point estimates | $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$, $\hat\alpha_n = \exp(\mu_{\alpha,n})$                                |
+| Use when        | $S$ in the hundreds; default in [py-irt](https://github.com/nd-ball/py-irt) {cite}`Lalor2019EMNLP`                                   |
 
 ## $\beta^3$-IRT (continuous responses)
 
@@ -127,11 +125,11 @@ The guide uses logit-Normal for $\theta, \beta$ (respects $(0, 1)$, enables repa
 
 $$q(\theta_s) = \sigma(\mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s})), \quad q(\beta_n) = \sigma(\mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n})), \quad q(\alpha_n) = \mathcal{N}(\mu_{\alpha,n}, \sigma_{\alpha,n}).$$
 
-| Piece           | $\beta^3$-IRT                                                                                                                                               |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Priors          | $\theta_s \sim \mathrm{Beta}(1, 1)$, $\beta_n \sim \mathrm{Beta}(\sum_s (1 - X_{s,n}), \sum_s X_{s,n})$, $\alpha_n \sim \mathcal{N}(1, \sigma_\alpha)$       |
-| Point estimates | $\hat\theta_s = \sigma(\mu_{\theta,s})$, $\hat\beta_n = \sigma(\mu_{\beta,n})$, $\hat\alpha_n = \mu_{\alpha,n}$                                              |
-| Use when        | continuous responses in $[0, 1]$                                                                                                                            |
+| Piece           | $\beta^3$-IRT                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Priors          | $\theta_s \sim \mathrm{Beta}(1, 1)$, $\beta_n \sim \mathrm{Beta}(\sum_s (1 - X_{s,n}), \sum_s X_{s,n})$, $\alpha_n \sim \mathcal{N}(1, \sigma_\alpha)$ |
+| Point estimates | $\hat\theta_s = \sigma(\mu_{\theta,s})$, $\hat\beta_n = \sigma(\mu_{\beta,n})$, $\hat\alpha_n = \mu_{\alpha,n}$                                        |
+| Use when        | continuous responses in $[0, 1]$                                                                                                                       |
 
 The data-informed prior on $\beta$ starts items everyone fails near 1 (hard) and items everyone passes near 0 (easy), a notable departure from the usual uninformative-prior recipe and what the original paper recommends.
 
