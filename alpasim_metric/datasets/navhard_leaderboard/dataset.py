@@ -21,7 +21,9 @@ class NavHardLeaderboard(Dataset):
         self,
         deduplicate_submissions: bool = False,
         exclude_submission: list[str] | None = None,
+        exclude_no_timestamp: bool = False,
         team_names_conversion: dict[str, str] | None = None,
+        n_first_by_time: int | None = None,
     ) -> None:
         """NavHard leaderboard evaluations on disk.
 
@@ -33,13 +35,21 @@ class NavHardLeaderboard(Dataset):
             deduplicate_submissions: Collapse same-team submissions with identical
                 per-scene score vectors, keeping the later one.
             exclude_submission: List of ``eval_dir`` names to drop.
+            exclude_no_timestamp: Drop submissions whose ``submitted_at`` is
+                ``None`` (orphaned eval dirs with no metadata entry). Required
+                for any study that relies on a well-defined temporal order.
             team_names_conversion: ``{old_name: new_name}`` overrides applied to
                 ``team_name`` after loading.
+            n_first_by_time: Keep only the first ``n_first_by_time`` submissions
+                in ``submitted_at`` order (applied after dedup / exclusion).
+                ``None`` keeps all.
         """
         self.evals_dir = EVALS_DIR
         self.deduplicate_submissions = deduplicate_submissions
         self.exclude_submission = set(exclude_submission or [])
+        self.exclude_no_timestamp = exclude_no_timestamp
         self.team_names_conversion = team_names_conversion or {}
+        self.n_first_by_time = n_first_by_time
 
     def load(self) -> None:
         """Scan ``evals_dir`` and build the (S, T) response matrix."""
@@ -50,9 +60,16 @@ class NavHardLeaderboard(Dataset):
         submissions = [
             s for s in submissions if s.eval_dir not in self.exclude_submission
         ]
+        if self.exclude_no_timestamp:
+            submissions = [s for s in submissions if s.submitted_at is not None]
         for s in submissions:
             if s.team_name in self.team_names_conversion:
                 s.team_name = self.team_names_conversion[s.team_name]
+
+        if self.n_first_by_time is not None:
+            submissions = sorted(submissions, key=lambda s: s.submitted_at)[
+                : self.n_first_by_time
+            ]
 
         scores = {s.eval_dir: s.scores for s in submissions}
         df = pd.DataFrame(scores).T  # (subjects × tasks)
@@ -67,5 +84,7 @@ class NavHardLeaderboard(Dataset):
             f" range [{self.response_matrix.min():.3f},"
             f" {self.response_matrix.max():.3f}]"
             f" (dedup={self.deduplicate_submissions},"
-            f" excluded={n_before_exclude - len(submissions)})"
+            f" excluded={n_before_exclude - len(submissions)},"
+            f" exclude_no_timestamp={self.exclude_no_timestamp},"
+            f" n_first_by_time={self.n_first_by_time})"
         )
