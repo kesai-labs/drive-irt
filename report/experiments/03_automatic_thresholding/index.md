@@ -36,7 +36,7 @@ Unimodal peak at $\tau^* = 0.44$, $H = 0.572$ nats, $51.5\%$ pass rate, effectiv
 Figure 1. Mean per-task Bernoulli entropy vs threshold $\tau$ on the $47 \times 225$ response matrix.
 :::
 
-### $\tau^*$ drifts from 0.22 to 0.44 as submissions accumulate
+### $\tau^*$ drifts as submissions accumulate
 
 $\tau^*$ rises in step-wise plateaus: $0.22$ at $k \leq 6$, $0.36$ for $k \in [9, 18]$, $0.39$ for $k \in [19, 26]$, $0.45$-$0.46$ from $k = 29$ onward ([Figure 2](#fig-temporal-tau)). With few submissions the per-task pass rates $p_t$ take only $k + 1$ discrete values; the argmax migrates toward the median as the distribution densifies.
 
@@ -47,7 +47,7 @@ Figure 2. Chosen $\tau^*$ vs temporal cutoff $k$. Red dashed line: full-dataset 
 :::
 
 :::{warning}
-Combining `automatic_threshold: true` with a sweep over `n_first_by_time` compares 1PL fits on **different** binarizations. Per-cutoff rank deltas conflate team movement with threshold movement.
+Combining `automatic_threshold: true` with a sweep over `n_first_by_time` compares 1PL fits on **different** binarizations.
 :::
 
 ### Auto-threshold 1PL stays close to the baseline
