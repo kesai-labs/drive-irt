@@ -22,15 +22,15 @@ Note that the standard deviation of DS and the uncertainty on ability are differ
 
 **Rarity Carries Weight.**
 
-Passing a route that 95% of the pool fails is stronger evidence of ability than passing one that 95% succeed on. Accumulating clears on easy routes no longer moves the ranking much while concentrate on solving hard routes suddenly has a much higher incentive.
+Passing a route that 95% of the pool fails is stronger evidence of ability than passing one that 95% succeed on. Under Average DS, pushing from 90 to 100 on a route most teams already clear is the easiest way to raise the score: 10 mean points for modest work. Under information-weighted scoring, that same gain barely moves the rank, while pushing from 40 to 50 on a route most teams fail moves it much more. The incentive for participating teams shifts accordingly.
 
 **Data-Driven Benchmark Design.**
 
-Joint inference produces per-route difficulty and per-driver ability, each with a confidence interval. Benchmark designers see which routes discriminate, which saturate, and which are too noisy to rank drivers.
+Benchmark design today runs on designer intuition and qualitative inspection of rollout videos: which scenarios might trip models up, which routes do feel redundant. Joint inference gives concrete numbers to operate on, per-route difficulty, discrimination, and a confidence interval on each, so the same decisions can be made against measured quantities rather than qualitative impressions. Routes can then be added, pruned, or replaced with numbers attached to each decision.
 
 **Computational Efficiency.**
 
-Per-route difficulty enables scenario mining. Instead of running the full suite, models can be validated on a high-information subset of routes and reach a statistically significant rank at lower cost.
+Running the full suite on every submission is wasteful when most routes carry little information about the rank. With fitted per-route difficulty, a submission can be validated on a high-information subset, say 450 routes out of 900, and reach the same rank confidence at a fraction of the compute. The saving grows as the suite grows, since the informative subset stays small.
 
 ## Disadvantages
 
