@@ -1,5 +1,5 @@
 {
-  "explorer.enableDragAndDrop": false, // disable drag and drop in explorer to avoid moving files accidentally
+  "explorer.enableDragAndDrop": true, // disable drag and drop in explorer to avoid moving files accidentally
   "python.analysis.extraPaths": [
   ],
   "python.autoComplete.extraPaths": [

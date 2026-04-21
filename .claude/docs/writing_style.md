@@ -1,6 +1,8 @@
 # Writing Style
 
-Apply these rules to all prose: reports, markdown docs, commit messages, PR descriptions, and comments in notebooks.
+Apply these rules to reports, markdown docs and comments in notebooks.
+
+**Audience.** Readers are colleagues, not students. They do not need the concept taught. Keep the text minimal: state what is needed, skip what is not, do not waste the reader's time.
 
 ## Punctuation
 
@@ -35,6 +37,7 @@ Rhetoric is any phrase whose job is to shape the reader's response rather than t
 - **Rhetorical questions.** Replace *So what's the issue?* / *Why does this work?* with a declarative heading or cut.
 - **Dramatising verbs.** Outside their literal meaning, avoid *shines*, *explodes*, *tanks*, *crushes*, *saves the day*. Use neutral verbs.
 - **Hype qualifiers.** Delete *really*, *truly*, *fundamental*, *essential* unless load-bearing.
+- **Contrastive reframes.** Avoid *It's not X, it's Y* / *X isn't just Y, it's Z* / *Not A, but B*. The structure manufactures contrast where a direct claim would do. Rewrite as the claim alone: "The model learns distributions" instead of "The model doesn't learn features, it learns distributions". Keep the contrast only when the negated half is something a reader would plausibly have assumed and the correction carries real information.
 
 ## Prefer plain words
 
@@ -97,7 +100,7 @@ Single citation:
 Multiple citations:
 > This is documented across LLM benchmarks {cite}`Liang2022arXiv,Srivastava2023TMLR` and is precisely the Fisher-information argument IRT operationalises.
 
-- End a page always with
+- End a page always with a reference block:
 
 ```
 ## References
