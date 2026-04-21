@@ -6,170 +6,190 @@
 :class: this-will-duplicate-information-and-it-is-still-useful-here
 ```
 
-The modelling layer of Item Response Theory. We cover four variants: **1PL**, **2PL**, **$\beta^3$-IRT**, and **non-parametric IRT (Mokken)**.
+## Overview
 
-References: [nd-ball/py-irt](https://github.com/nd-ball/py-irt), [yc14600/beta3_IRT](https://github.com/yc14600/beta3_IRT).
+The goal is a joint ranking of **subjects** (submissions, planners) by ability and **items** (scenes, routes) by difficulty, read off a single response matrix. Item Response Theory (IRT) fits this ranking by assigning each subject and each item a handful of latent parameters and inferring them jointly from the data.
 
-## Setup
-
-Response matrix $X$ of shape $S \times N$.
-
-- $S$: number of **subjects** (submissions, planners).
-- $N$: number of **items** (scenes, routes).
-- $X_{s,n}$:
-  - Score of subject $s$ on item $n$.
-  - Binary for 1PL and 2PL; continuous in $[0,1]$ for $\beta^3$.
-
-We want a ranking of **subjects** by ability and of **items** by difficulty. Models differ along two axes: how many hidden numbers they use, and what noise model links those numbers to the response.
+The input is a response matrix $X$ of shape $S \times N$, where $X_{s,n}$ is the score of subject $s$ on item $n$. We cover four variants (1PL, 2PL, $\beta^3$-IRT, non-parametric Mokken) that differ along two axes: how many latents they use, and what noise model links those latents to the score.
 
 Latent parameters:
 
-| Symbol     | Name           | Per     | Means                                           | Used by             |
+| Symbol     | Name           | Per     | Means                                           | Used By             |
 | ---------- | -------------- | ------- | ----------------------------------------------- | ------------------- |
-| $\theta_s$ | ability        | subject | how good subject $s$ is                         | all                 |
-| $\beta_n$  | difficulty     | item    | how hard item $n$ is                            | 1PL, 2PL, $\beta^3$ |
-| $\alpha_n$ | discrimination | item    | how sharply item $n$ separates strong from weak | 2PL, $\beta^3$ only |
+| $\theta_s$ | Ability        | Subject | How good subject $s$ is                         | All                 |
+| $\beta_n$  | Difficulty     | Item    | How hard item $n$ is                            | 1PL, 2PL, $\beta^3$ |
+| $\alpha_n$ | Discrimination | Item    | How sharply item $n$ separates strong from weak | 2PL, $\beta^3$      |
 
-Noise models (the likelihood $p(X_{s,n} \mid \text{latents})$):
+Noise models aka. the likelihood $p(X_{s,n} \mid \text{latents})$:
 
-| Model      | Response support   | Noise model | Link to latents                                                              |
-| ---------- | ------------------ | ----------- | ---------------------------------------------------------------------------- |
-| 1PL        | $\{0, 1\}$         | Bernoulli   | $\sigma(\theta_s - \beta_n)$                                                 |
-| 2PL        | $\{0, 1\}$         | Bernoulli   | $\sigma(\alpha_n(\theta_s - \beta_n))$                                       |
-| $\beta^3$  | $[0, 1]$           | Beta        | shape params $(\theta_s / \beta_n)^{\alpha_n}, ((1-\theta_s)/(1-\beta_n))^{\alpha_n}$ |
-| Mokken     | $\{0, 1\}$ or ordinal | none (non-parametric) | monotone $P_n(\theta)$ only                                     |
+| Model     | Response support      | Noise model           | Link to latents                                                                            |
+| --------- | --------------------- | --------------------- | ------------------------------------------------------------------------------------------ |
+| 1PL       | $\{0, 1\}$            | Bernoulli             | $\sigma(\theta_s - \beta_n)$                                                               |
+| 2PL       | $\{0, 1\}$            | Bernoulli             | $\sigma(\alpha_n(\theta_s - \beta_n))$                                                     |
+| $\beta^3$ | $[0, 1]$              | Beta                  | shape params $(\theta_s / \beta_n)^{\alpha_n}$ and $((1-\theta_s)/(1-\beta_n))^{\alpha_n}$ |
 
 
-## General model
+## Posterior
 
-Our goal is the posterior $p(\theta, \beta, \alpha \mid X)$: the joint distribution over all latents after seeing the responses. From the posterior we read off three things:
+The frequentist alternative is MLE ($\arg\max p(X \mid \theta, \beta, \alpha)$), maximising the likelihood alone. In IRT it breaks: perfect scorers get $\hat\theta = \pm\infty$, and 1PL/2PL is invariant to a shared shift of $\theta$ and $\beta$ so the location is unidentified.
 
-- Posterior **mean** $\mathbb{E}[\theta_s \mid X]$: the scalar used to rank subjects.
-- Posterior **spread**: how wide the posterior of $\theta_s$ is around its mean. Summarised by a quantile range (e.g. 5th-95th percentile) or an HDI (highest-density interval, the shortest interval containing a given mass, e.g. 90%). This is the error bar on $\hat\theta_s$.
-- Posterior **samples**: $T$ draws $\{\theta^{(t)}, \beta^{(t)}, \alpha^{(t)}\}_{t=1}^T$ from the posterior ($T$ is a user-chosen sample budget, typically $10^3$ to $10^4$). Each draw induces a full ranking via `argsort`. Aggregating over draws gives rank confidence intervals and tail probabilities like $P(\mathrm{rank}(s) \le k)$ or $P(s \text{ beats } s')$.
+IRT therefore goes Bayesian: treat the latents $(\theta, \beta, \alpha)$ as random variables and compute their joint posterior by Bayes' rule,
 
-Each model specifies the two ingredients that define the posterior via Bayes' rule:
+$$p(\theta, \beta, \alpha \mid X) \;\propto\; p(X \mid \theta, \beta, \alpha) \cdot p(\theta)\, p(\beta)\, p(\alpha),$$
 
-- **Likelihood** $p(X \mid \theta, \beta, \alpha)$: the data-generating story.
-- **Priors** $p(\theta), p(\beta), p(\alpha)$: before-data beliefs. Also fixes scale and support (e.g. $\alpha > 0$).
+combining a likelihood with priors on the latents. From this posterior we read off three quantities:
+
+| Quantity | Definition                                                                                                         | Use                                                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mean     | $\mathbb{E}[\theta_s \mid X]$                                                                                      | the scalar that orders subjects by ability                                                                                                                                                                                          |
+| Spread   | quantile range (e.g. 5th-95th percentile) or HDI (shortest interval covering a given mass, e.g. 90%)               | error bar on $\hat\theta_s$                                                                                                                                                                                                         |
+| Samples  | $T$ joint draws $\{\theta^{(t)}, \beta^{(t)}, \alpha^{(t)}\}_{t=1}^T$ from the posterior ($T \sim 10^3$ to $10^4$) | the mean gives one ranking; samples give a *distribution* of rankings. Each draw orders subjects differently, so counting across draws answers questions like "how often is $s$ in the top $k$?" or "how often does $s$ beat $s'$?" |
 
 ## Priors
 
-The prior does three jobs in an IRT model:
+A prior tells the model what each latent should look like before it sees the data. In IRT this is not optional: the likelihood alone is under-determined. Perfect scorers have infinite MLEs, 1PL and 2PL are invariant to a shared shift of $\theta$ and $\beta$, and some latents need constrained support. A prior is what turns this under-determined problem into a well-posed posterior, and it does three jobs at once:
 
-1. **Regularise.** Subjects who pass every item or fail every item have no MLE ($\hat\theta_s = \pm\infty$); a finite-variance prior pulls their estimates back to plausible values. Same for items that all subjects pass or fail.
-2. **Fix the scale and location.** In 1PL and 2PL, the likelihood depends only on $\theta_s - \beta_n$: shifting all $\theta$ up and all $\beta$ up by the same constant leaves it unchanged. 2PL has an additional scale ambiguity, since $(\alpha_n, \theta_s - \beta_n)$ and $(c\alpha_n, (\theta_s - \beta_n)/c)$ give the same likelihood. Fixing $\theta_s \sim \mathcal{N}(0, 1)$ anchors both the mean and the scale, which makes $\hat\theta$ comparable across runs.
-3. **Constrain support.** $\alpha > 0$ (so strong subjects pass more often, not less) is enforced by a LogNormal prior. $\theta, \beta \in (0, 1)$ in $\beta^3$-IRT is enforced by Beta priors.
+| Job                    | Without a Prior                                                                                        | What the Prior Does                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Regularise             | Subjects who pass (or fail) every item have $\hat\theta_s = \pm\infty$                                 | A finite-variance prior pulls those estimates back to plausible values      |
+| Pin Scale and Location | 1PL/2PL likelihood is invariant to a shared shift of $\theta$ and $\beta$                              | $\theta_s \sim \mathcal{N}(0, 1)$ so $\hat\theta$ is comparable across runs |
+| Enforce Support        | Latents can drift into impossible regions: $\alpha_n \le 0$ would mean strong subjects would do worse, | LogNormal on $\alpha$                                                       |
 
-**Vague (flat) priors** use wide, hard-coded hyperparameters, e.g. $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, 3)$. They encode little prior information beyond the scale and support fixes above, and are the default in `py-irt` and `girth`.
+Three families of priors show up in practice:
 
-**Hierarchical priors** learn the hyperparameters from data: $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$, with $\mu_\theta, \sigma_\theta$ themselves drawn from hyperpriors. This is `py-irt`'s `hierarchical` model {cite}`Lalor2019EMNLP`. Useful when subjects come from a structured population (e.g. two groups of planners with different mean ability): the model pools information across subjects instead of treating every $\theta_s$ as a priori independent.
+| Family       | Idea                                              | Example                                                                                          | Where It's Used                                                            |
+| ------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Vague (flat) | Wide, hard-coded hyperparameters                  | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, 3)$                              | Default in `py-irt`                                                        |
+| Hierarchical | Hyperparameters themselves drawn from hyperpriors | $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$, with $\mu_\theta, \sigma_\theta$ learned | `py-irt`'s `hierarchical`; structured subject pools {cite}`Lalor2019EMNLP` |
 
-**Data-informed priors** use a summary of $X$ to set the prior. $\beta^3$-IRT's $\beta_n \sim \mathrm{Beta}(\sum_s(1-X_{s,n}), \sum_s X_{s,n})$ is an example: an item everyone fails gets a prior concentrated near 1 (hard), one everyone passes near 0 (easy). This is a notable departure from the usual uninformative-prior recipe and is what the original paper recommends {cite}`Chen2019AISTATS`.
+Vague prior factorises fully, both across the three groups and within each group: $p(\theta) = \prod_s p(\theta_s)$, $p(\beta) = \prod_n p(\beta_n)$, $p(\alpha) = \prod_n p(\alpha_n)$. Before seeing any data we treat every latent as independent: one subject's ability tells us nothing about another subject's, about any item's difficulty, or about any item's discrimination.
 
-**Prior strength vs data.** With $S$ in the tens, the prior visibly pulls the posterior. With $S$ in the hundreds or more, the likelihood dominates and the choice of vague prior barely matters. This is one reason 1PL (fewer parameters, weaker prior dependence) is recommended in subject-poor regimes {cite}`Schroeders2025AMPPS`.
+Hierarchical priors relax within-group independence by tying subjects through a shared hyperprior. Those priors pool information across subjects instead of treating every $\theta_s$ as a priori independent, which helps when the subject pool is structured (e.g. two groups of planners with different mean ability). <!--The data-informed Beta above concentrates near 1 for items everyone fails (hard) and near 0 for items everyone passes (easy), a notable departure from the usual uninformative-prior recipe.-->
 
-## Posterior estimation
-
-The posterior $p(\theta, \beta, \alpha \mid X)$ is non-conjugate and high-dimensional, so it has no closed form. Two algorithm families estimate it.
-
-**Stochastic Variational Inference (SVI).** Pick a tractable family $q_\phi(\theta, \beta, \alpha)$ (the *guide*) parameterised by $\phi$, then tune $\phi$ to minimise $\mathrm{KL}(q_\phi \,\|\, p)$. Equivalent to maximising the **ELBO** (evidence lower bound)
-
-$$\mathcal{L}(\phi) = \mathbb{E}_{q_\phi}[\log p(X, \theta, \beta, \alpha)] - \mathbb{E}_{q_\phi}[\log q_\phi(\theta, \beta, \alpha)].$$
-
-Typical guide choices:
-
-- **Mean-field**: $q_\phi = \prod_k q_k(\cdot)$, one independent factor per latent. Fast but underestimates posterior spread and ignores posterior correlations.
-- **Logit-Normal / LogNormal factors**: used when latents are bounded ($\theta, \beta \in (0, 1)$) or positive ($\alpha > 0$). Keeps the variational distribution on the correct support and enables the reparameterisation trick for low-variance gradients.
-
-SVI is the default in `py-irt`. Fast (seconds to minutes for thousands of subjects), scales to large $S, N$, but biased: the posterior you get is the projection of the true posterior onto the guide family.
-
-**No-U-Turn Sampler (NUTS).** An adaptive variant of Hamiltonian Monte Carlo that draws exact samples from the posterior without needing a guide. Correct in the limit of infinite samples, but slow: each leapfrog step evaluates the full joint density, so wall-clock scales with $S \cdot N$. Use when $S, N$ are small (hundreds) and getting the posterior correlations right matters.
-
-In practice, run SVI first for a quick answer and NUTS on the same model to check SVI is not missing important posterior structure.
-
-## Item Characteristic Curve (ICC)
-
-The Item Characteristic Curve for item $n$ is the map $\theta \mapsto \mathbb{E}[X_{s,n} \mid \theta]$: the expected response of a subject with ability $\theta$. Its shape depends on the model:
-
-- **1PL**: sigmoid $\sigma(\theta - \beta_n)$. Same slope for every item; only the midpoint $\beta_n$ varies.
-- **2PL**: sigmoid $\sigma(\alpha_n(\theta - \beta_n))$. Per-item slope $\alpha_n$ (steep means sharply discriminating, flat means uninformative).
-- **$\beta^3$-IRT**: $\sigma(\alpha_n(\mathrm{logit}(\theta) - \mathrm{logit}(\beta_n)))$, a richer family indexed by $\alpha_n$:
-
-| $\alpha_n$         | ICC shape               | Meaning                               |
-| ------------------ | ----------------------- | ------------------------------------- |
-| $\alpha_n > 1$     | sigmoid                 | standard discriminating item          |
-| $\alpha_n = 1$     | parabola, vertex at 0.5 | medium discrimination                 |
-| $0 < \alpha_n < 1$ | anti-sigmoid            | weak discrimination                   |
-| $\alpha_n < 0$     | **mirrored**            | **flags noisy or mis-labelled items** |
-
-The sign-flip in the last row is a genuine non-identifiability, not just a diagnostic. Joint SVI can drift into the mirror mode and needs a dedicated alternating-update schedule to stay on the correct branch {cite}`Chen2019AISTATS`.
+Prior strength scales inversely with sample size. With $S$ in the tens the prior visibly pulls the posterior; with $S$ in the hundreds or more the likelihood dominates and the choice of vague prior barely matters. This is one reason 1PL (fewer parameters, weaker prior dependence) is recommended in subject-poor regimes {cite}`Schroeders2025AMPPS`.
 
 ## One-parameter logistic (1PL)
 
-**Likelihood.** A subject passes if its ability beats the item's difficulty:
+A subject passes if its ability beats the item's difficulty:
 
-$$P(X_{s,n} = 1 \mid \theta_s, \beta_n) \;=\; \sigma(\theta_s - \beta_n), \qquad \sigma(z) = \frac{1}{1 + e^{-z}}.$$
+$$P(X_{s,n} = 1 \mid \theta_s, \beta_n) = \sigma(\theta_s - \beta_n), \qquad \sigma(z) = \frac{1}{1 + e^{-z}}.$$
 
-**Priors** (Normal latents):
+The guide is mean-field with independent Normal factors:
 
-$$\theta_s \sim \mathcal{N}(0,\,1), \qquad \beta_n \sim \mathcal{N}(0,\,\sigma_\beta).$$
+$$q(\theta, \beta) = \prod_s \mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s}) \cdot \prod_n \mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n}).$$
 
-**Guide** (mean-field, independent Normal factors):
-
-$$q(\theta, \beta) \;=\; \prod_s \mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s}) \;\cdot\; \prod_n \mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n}).$$
-
-**Output**: $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$.
-
-**Use when**: $S$ is small (tens). Fewer parameters, more stable {cite}`Schroeders2025AMPPS`.
+| Piece                 | 1PL                                                                                                                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vague priors          | $\theta_s \sim \mathcal{N}(0, 1)$<br>$\beta_n \sim \mathcal{N}(0, \sigma_\beta)$                                                                                                        |
+| Hierarchical priors   | $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$<br>$\beta_n \sim \mathcal{N}(\mu_\beta, \sigma_\beta)$<br>$\mu_\theta, \sigma_\theta, \mu_\beta, \sigma_\beta$ learned from data |
+| Point estimates       | $\hat\theta_s = \mu_{\theta,s}$<br>$\hat\beta_n = \mu_{\beta,n}$                                                                                                                        |
+| Posterior uncertainty | $\theta_s$: $\sigma_{\theta,s}$<br>$\beta_n$: $\sigma_{\beta,n}$                                                                                                                        |
+| Use when              | $S$ in the tens: fewer parameters, more stable {cite}`Schroeders2025AMPPS`                                                                                                              |
 
 ## Two-parameter logistic (2PL)
 
 Each item now has its own slope $\alpha_n$: steep means sharply discriminating, flat means uninformative.
 
-**Likelihood.**
+$$P(X_{s,n} = 1 \mid \theta_s, \alpha_n, \beta_n) = \sigma(\alpha_n (\theta_s - \beta_n)).$$
 
-$$P(X_{s,n} = 1 \mid \theta_s, \alpha_n, \beta_n) \;=\; \sigma\!\big(\alpha_n (\theta_s - \beta_n)\big).$$
+The guide is mean-field, $q(\theta, \beta, \alpha) = \prod_k \mathcal{N}(\mu_k, \sigma_k)$, with a LogNormal factor for $\alpha$.
 
-**Priors** (LogNormal on $\alpha$ to keep it positive):
+| Piece                 | 2PL                                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vague priors          | $\theta_s \sim \mathcal{N}(0, 1)$<br>$\beta_n \sim \mathcal{N}(0, \sigma_\beta)$<br>$\alpha_n \sim \mathrm{LogNormal}(0, \sigma_\alpha)$                                                                            |
+| Hierarchical priors   | $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$<br>$\beta_n \sim \mathcal{N}(\mu_\beta, \sigma_\beta)$<br>$\alpha_n \sim \mathrm{LogNormal}(\mu_\alpha, \sigma_\alpha)$<br>hyperparameters learned from data |
+| Point estimates       | $\hat\theta_s = \mu_{\theta,s}$<br>$\hat\beta_n = \mu_{\beta,n}$<br>$\hat\alpha_n = \exp(\mu_{\alpha,n})$                                                                                                           |
+| Posterior uncertainty | $\theta_s$: $\sigma_{\theta,s}$<br>$\beta_n$: $\sigma_{\beta,n}$<br>$\log\alpha_n$: $\sigma_{\alpha,n}$                                                                                                             |
+| Use when              | $S$ in the hundreds; default in [py-irt](https://github.com/nd-ball/py-irt) {cite}`Lalor2019EMNLP`                                                                                                                  |
 
-$$\theta_s \sim \mathcal{N}(0,\,1), \qquad \beta_n \sim \mathcal{N}(0,\,\sigma_\beta), \qquad \alpha_n \sim \mathrm{LogNormal}(0,\,\sigma_\alpha).$$
+## $\beta^3$-IRT
 
-**Guide** (mean-field):
+EPDMS scores live in $[0, 1]$, not $\{0, 1\}$, so 1PL and 2PL do not apply directly. Binarising at some threshold $\tau$ introduces another hyper-parameter that needs justification.
 
-$$q(\theta, \beta, \alpha) \;=\; \prod_k \mathcal{N}(\mu_k, \sigma_k) \qquad \text{(LogNormal factor for }\alpha\text{)}.$$
+$\beta^3$-IRT {cite}`Chen2019AISTATS` models the continuous response directly with a Beta likelihood. Latents $\theta, \beta$ live on the same $(0, 1)$ scale as the response; $\alpha$ is a power exponent.
 
-**Output**: $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$, $\hat\alpha_n = \exp(\mu_{\alpha,n})$.
+### The Beta distribution as a noise model
 
-Note that LogNormal on $\alpha$ keeps it on $(0, \infty)$: a negative slope would mean strong subjects do worse, which breaks the IRT story.
+We need a distribution for scores in $[0, 1]$. The Beta distribution fits: it lives on that range and has two shape numbers $p, q > 0$ that control its behaviour in two simple ways.
 
-**Use when**: $S$ in the hundreds. Default in [py-irt](https://github.com/nd-ball/py-irt) {cite}`Lalor2019EMNLP`.
+| Quantity      | Formula     | What it does                                                                        |
+| ------------- | ----------- | ----------------------------------------------------------------------------------- |
+| Mean          | $p / (p+q)$ | Where the mass sits. $p > q$ leans high, $p < q$ leans low, $p = q$ centers on 0.5. |
+| Concentration | $p + q$     | How peaked the distribution is. Small sum: spread out. Large sum: sharp.            |
 
-**3PL** adds a guessing floor $c_n$: $P = c_n + (1-c_n)\,\sigma(\alpha_n(\theta - \beta))$. Multiple-choice only.
+The job of the model is to build $(p, q)$ from $(\theta, \beta, \alpha)$ so that the right things happen: able subjects on easy items get $p > q$ and score high, weak subjects on hard items get $p < q$ and score low.
 
-## $\beta^3$-IRT (continuous responses)
+### Likelihood
 
-**Motivation.** EPDMS scores live in $[0, 1]$, not $\{0, 1\}$, so 1PL and 2PL do not apply directly. Binarising at some threshold $\tau$ makes the ranking depend on $\tau$ (empirically, deltas of up to 50 positions between threshold choices). $\beta^3$-IRT {cite}`Chen2019AISTATS` models the continuous response directly with a Beta likelihood. Latents $\theta, \beta$ live on the same $(0, 1)$ scale as the response. $\alpha$ is a power exponent.
+$$X_{s,n} \sim \mathrm{Beta}(p_{s,n},\, q_{s,n}), \qquad \mathrm{Beta}(x;\, p, q) = \frac{x^{p-1} (1 - x)^{q-1}}{B(p, q)},$$
 
-**Likelihood** (Eq. 3 of the paper):
+$$p_{s,n} = \left(\frac{\theta_s}{\beta_n}\right)^{\alpha_n}, \qquad q_{s,n} = \left(\frac{1 - \theta_s}{1 - \beta_n}\right)^{\alpha_n}.$$
 
-$$X_{s,n} \sim \mathrm{Beta}(p_{s,n},\, q_{s,n}), \qquad p_{s,n} = \left(\frac{\theta_s}{\beta_n}\right)^{\alpha_n}, \qquad q_{s,n} = \left(\frac{1 - \theta_s}{1 - \beta_n}\right)^{\alpha_n}.$$
+Here $B(p, q)$ is the Beta function, which normalises the PDF to integrate to 1.
 
-Expected response (Eq. 4):
+The two ratios are a paired comparison. $\theta_s / \beta_n$ compares ability to difficulty. $(1 - \theta_s)/(1 - \beta_n)$ does the same comparison on the flip side: how much room the subject has to grow against how much room the item has to get easier. The key case is $\theta_s = \beta_n$: both ratios become 1, giving $\mathrm{Beta}(1, 1)$, which is uniform on $[0, 1]$. A subject whose ability exactly matches the item's difficulty could score anywhere, with an average of 0.5. If $\theta_s$ is above $\beta_n$, the first ratio is bigger than 1 and the second is smaller, so $p > q$ and the scores lean high. Below, the opposite.
 
-$$\mathbb{E}[X_{s,n}] \;=\; \sigma\!\big(\alpha_n (\mathrm{logit}(\theta_s) - \mathrm{logit}(\beta_n))\big).$$
+The exponent $\alpha_n$ is per-item discrimination, same idea as in 2PL. It enters as a power here rather than a multiplier because we are working with ratios, not differences. Larger $\alpha_n$ turns small gaps between $\theta_s$ and $\beta_n$ into big gaps between $p$ and $q$, making the item more decisive. Smaller $\alpha_n$ softens the effect. $\alpha_n$ is also allowed to be negative, which flips $p$ and $q$ and flags items that behave backwards (good subjects doing worse than bad ones), usually a sign of a mis-labelled or broken item.
 
-**Priors**:
+### Expected response
 
-$$\theta_s \sim \mathrm{Beta}(1, 1), \qquad \beta_n \sim \mathrm{Beta}\!\left(\sum_s (1 - X_{s,n}),\; \sum_s X_{s,n}\right), \qquad \alpha_n \sim \mathcal{N}(1,\, \sigma_\alpha).$$
+$$\mathbb{E}[X_{s,n}] = \sigma\!\left(\alpha_n \left(\log\frac{\theta_s}{1 - \theta_s} - \log\frac{\beta_n}{1 - \beta_n}\right)\right).$$
 
-The data-informed prior on $\beta$ starts an item everyone fails near 1 (hard), and one everyone passes near 0 (easy). This is a notable departure from the typical uninformative-prior recipe, and is what the original paper recommends.
+This is the score the model predicts on average for subject $s$ on item $n$. It is just the mean of $\mathrm{Beta}(p_{s,n}, q_{s,n})$, that is, $p/(p+q)$, rewritten in a tidier form. 1PL and 2PL do not get their own expected-response line because the expected value of a Bernoulli is trivially the probability of a 1; here the algebra is non-trivial enough to be worth writing out.
 
-**Guide** (logit-Normal keeps $\theta, \beta \in (0, 1)$ and enables reparameterisation):
+The formula also reveals that β³-IRT is 2PL in disguise. Compare:
 
-$$q(\theta_s) = \sigma\!\big(\mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s})\big), \quad q(\beta_n) = \sigma\!\big(\mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n})\big), \quad q(\alpha_n) = \mathcal{N}(\mu_{\alpha,n}, \sigma_{\alpha,n}).$$
+$$\text{2PL:} \quad \sigma(\alpha_n(\theta_s - \beta_n)), \qquad \text{with } \theta, \beta \in \mathbb{R}$$
 
-**Output**: $\hat\theta_s = \sigma(\mu_{\theta,s})$, $\hat\beta_n = \sigma(\mu_{\beta,n})$, $\hat\alpha_n = \mu_{\alpha,n}$.
+$$\beta^3: \quad \sigma(\alpha_n(\mathrm{logit}(\theta_s) - \mathrm{logit}(\beta_n))), \qquad \text{with } \theta, \beta \in (0, 1)$$
+
+Logit-transform the $(0, 1)$-scale ability and difficulty, and the mean response is literally the 2PL formula. The real difference between the two models is the noise: 2PL samples 0 or 1 from a Bernoulli, β³-IRT samples a fraction from a Beta. The Beta is what lets β³-IRT take fractional scores directly, no threshold needed.
+
+### Priors, estimates, and guide
+
+| Piece                 | $\beta^3$-IRT                                                                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Priors                | $\theta_s \sim \mathrm{Beta}(1, 1)$<br>$\beta_n \sim \mathrm{Beta}(\sum_s (1 - X_{s,n}), \sum_s X_{s,n})$<br>$\alpha_n \sim \mathcal{N}(1, \sigma_\alpha)$ |
+| Point estimates       | $\hat\theta_s = \sigma(\mu_{\theta,s})$<br>$\hat\beta_n = \sigma(\mu_{\beta,n})$<br>$\hat\alpha_n = \mu_{\alpha,n}$                                        |
+| Posterior uncertainty | $\mathrm{logit}(\theta_s)$: $\sigma_{\theta,s}$<br>$\mathrm{logit}(\beta_n)$: $\sigma_{\beta,n}$<br>$\alpha_n$: $\sigma_{\alpha,n}$                        |
+| Use when              | continuous responses in $[0, 1]$                                                                                                                           |
+
+The $\theta_s \sim \mathrm{Beta}(1, 1)$ prior is just uniform on $(0, 1)$: no opinion about ability before seeing data. The $\beta_n$ prior is data-informed (empirical Bayes): the first shape parameter is the total points lost on item $n$, the second is the total points scored, so the prior sits near 1 for items everyone fails and near 0 for items everyone passes. The $\alpha_n$ prior centres discrimination at 1 and is a plain Normal rather than a LogNormal, which lets the posterior flip sign when an item behaves backwards.
+
+:::{admonition} Implementation note: the SVI guide
+:class: note, dropdown
+
+The guide uses logit-Normal for $\theta, \beta$ (respects $(0, 1)$, enables reparameterisation) and Normal for $\alpha$:
+
+$$\begin{aligned}
+q(\theta_s) &= \sigma\!\left(\mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s})\right) \\
+q(\beta_n)  &= \sigma\!\left(\mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n})\right) \\
+q(\alpha_n) &= \mathcal{N}(\mu_{\alpha,n}, \sigma_{\alpha,n})
+\end{aligned}$$
+
+The logit-Normal for $\theta, \beta$ is a standard trick: sample from an unconstrained Normal, squash through a sigmoid, and land in $(0, 1)$. This keeps the guide differentiable for SVI while respecting the latent's support. Unused under NUTS.
+:::
+<!--
+## Item Characteristic Curve (ICC)
+
+The Item Characteristic Curve for item $n$ is the map $\theta \mapsto \mathbb{E}[X_{s,n} \mid \theta]$: the expected response of a subject with ability $\theta$. For Bernoulli likelihoods (1PL, 2PL) this coincides with $P(X_{s,n} = 1 \mid \theta)$; for $\beta^3$-IRT it is the mean of the Beta likelihood.
+
+| Model         | ICC                                                                                                      | Shape behaviour                                                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1PL           | $\sigma(\theta - \beta_n)$                                                                               | same slope for every item; only the midpoint $\beta_n$ varies                           |
+| 2PL           | $\sigma(\alpha_n(\theta - \beta_n))$                                                                     | per-item slope $\alpha_n$: steep means sharply discriminating, flat means uninformative |
+| $\beta^3$-IRT | $\sigma\!\left(\alpha_n \left(\log\frac{\theta}{1-\theta} - \log\frac{\beta_n}{1-\beta_n}\right)\right)$ | richer family indexed by $\alpha_n$, see next table                                     |
+
+For $\beta^3$-IRT, the $\alpha_n$ exponent produces four qualitatively different ICC shapes:
+
+| $\alpha_n$         | ICC shape               | Meaning                           |
+| ------------------ | ----------------------- | --------------------------------- |
+| $\alpha_n > 1$     | sigmoid                 | standard discriminating item      |
+| $\alpha_n = 1$     | parabola, vertex at 0.5 | medium discrimination             |
+| $0 < \alpha_n < 1$ | anti-sigmoid            | weak discrimination               |
+| $\alpha_n < 0$     | mirrored                | flags noisy or mis-labelled items |
+
+The sign-flip in the last row is a genuine non-identifiability, not just a diagnostic. Joint SVI can drift into the mirror mode and needs a dedicated alternating-update schedule to stay on the correct branch {cite}`Chen2019AISTATS`.
 
 ## Non-parametric IRT: the Mokken $H$ diagnostic
 
@@ -199,6 +219,7 @@ $\mathrm{Cov}_{\max}$ is the largest covariance compatible with the marginals, a
 | $\ge 0.5$    | strong      |
 
 Item-level $H_i < 0.3$ flags a bad item (not driven by $\theta$, e.g. noisy or measuring something else). Scale-level $H < 0.3$ flags a bad benchmark (multi-dimensional, no single ability to estimate). Rolling $H$ from scratch is around 20 lines.
+-->
 
 ## References
 
