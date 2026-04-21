@@ -6,15 +6,6 @@
 :class: this-will-duplicate-information-and-it-is-still-useful-here
 ```
 
-An IRT model defines a posterior $p(\theta, \beta, \alpha \mid X)$ but does not compute it. This chapter covers the four posterior solvers in use:
-
-- **Mean-field SVI**: optimise a fully factorised approximation $q_\phi \approx p$.
-- **NUTS**: draw exact samples from $p$ via Hamiltonian Monte Carlo.
-- **Hierarchy-SVI**: an alternating-update schedule used to keep $\beta^3$-IRT on the correct branch of its sign-flip non-identifiability.
-- **Non-parametric IRT**: no solver; rank by sum score and diagnose with Mokken $H$.
-
-References: [nd-ball/py-irt](https://github.com/nd-ball/py-irt), [yc14600/beta3_IRT](https://github.com/yc14600/beta3_IRT).
-
 ## Setup
 
 The posterior is non-conjugate and high-dimensional, so there is no closed form. Two routes:
@@ -113,9 +104,11 @@ for epoch in range(T):
 
 Freeze and unfreeze are implemented by toggling `requires_grad` on the variational parameters each phase.
 
+<!--
 ## Non-parametric IRT
 
 No solver required. Rank subjects by the sum score $X_+^{(s)} = \sum_n X_{s,n}$, compute the Mokken $H$ coefficient {cite}`Mokken1971Book,Sijtsma2002Book`, drop any item with $H_i < 0.3$ (or abandon unidimensionality if scale-level $H < 0.3$). Around 20 lines of NumPy.
+-->
 
 ## References
 
