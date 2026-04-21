@@ -48,7 +48,7 @@ Average DS can be computed by hand. An inferred ability score is a fitted value 
 
 ## Conclusions
 
-Item response theory has scored tests by information content for decades {cite}`Embretson2000Book`, and LLM leaderboards now report ranks with bootstrap intervals {cite}`Chiang2024ICML`. AV benchmarks have not adopted either. This work brings both across: a joint difficulty-ability model for the weighting, and rank intervals for the uncertainty. The AV-specific part is the mapping. Routes carry structure that test items do not (scenario types, geography, weather), and the model has to accommodate it.
+Item response theory has scored tests by information content for decades {cite}`Embretson2000Book`, and LLM leaderboards now report ranks with bootstrap intervals {cite}`Chiang2024ICML`. AV benchmarks have not adopted either. This work brings both across: a joint difficulty-ability model for the weighting, and rank intervals for the uncertainty.
 
 ## References
 
