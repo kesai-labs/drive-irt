@@ -79,22 +79,43 @@ Three ways to misread SVI output {cite}`Blei2017JASA`:
 
 ## NUTS
 
-NUTS is an adaptive Hamiltonian MC sampler that returns exact posterior draws with no tuning knob. Warmup auto-tunes the step size $\varepsilon$ and the mass matrix $M$; after warmup they are frozen and each step emits one draw.
+NUTS is an MCMC method: it produces posterior draws one at a time by running a chain whose long-run distribution equals the posterior. Unlike SVI, there is no guide family and no projection bias; just draws.
+
+### Intuition
+
+Think of $-\log p(\theta, \beta, \alpha \mid X)$ as a landscape: regions of high posterior density are valleys, regions of low density are hills. The current sample is a ball sitting somewhere in this landscape. To produce the next draw:
+
+1. Kick the ball with a random momentum (a fresh Gaussian sample).
+2. Let it roll through the landscape under physics: the gradient of $\log p$ supplies the force, so the ball slides down into valleys and back up the other side.
+3. After rolling for a while, record where the ball is. That is the next draw.
+
+The simulated rolling path is what **Hamiltonian trajectory** means: a sequence of small gradient-following steps of size $\varepsilon$. It is not a random walk; the only randomness came from the momentum kick at the start. That is also why the chain mixes faster than random-walk methods: the gradient pulls the ball across the posterior instead of letting it drift.
+
+Plain **Hamiltonian Monte Carlo** needs a manual knob: how long to roll. Too short, the ball barely moves and consecutive draws look alike. Too long, the ball loops back and compute is wasted. **NUTS** {cite}`Hoffman2014JMLR` removes the knob by extending the trajectory adaptively and stopping the moment the ball starts heading back toward its starting point (the "U-turn").
+
+### Solver
+
+Warmup picks the step size $\varepsilon$ (how big each roll-step is) and the mass matrix $M$ (a rescaling of the momentum kick so the ball moves at a comparable pace along latents that live on different scales, e.g. $\theta \sim \mathcal{N}(0,1)$ but $\beta \sim \mathcal{N}(0, 3)$). After warmup both are frozen.
 
 ```python
 # NUTS: collect exact posterior draws in two phases. Warmup tunes the
 # sampler; sampling collects the draws we actually keep.
 
 # --- warmup (e.g. 1000 steps) ---
-# The sampler tries step sizes and learns a mass matrix M, which rescales
-# the random momentum kick so trajectories move well in every direction.
-# Warmup draws are thrown away; only eps and M carry over.
+# The sampler tries step sizes eps and learns a mass matrix M.
+# eps: how big each gradient step is. Too big overshoots valleys,
+#      too small wastes steps.
+# M:   rescales the random momentum kick so the ball moves well
+#      along latents of different scale.
+# Warmup draws are thrown away.
 eps, M = warmup(X, n_warmup=1000)
 
 # --- sampling (e.g. 1000 draws) ---
-# eps and M are frozen. Each call runs one Hamiltonian trajectory: apply
-# a random momentum kick, follow the gradient of log p until the
-# trajectory starts doubling back on itself, return the final point.
+# eps and M are frozen. Each call runs one trajectory:
+#   1. fresh random momentum kick,
+#   2. roll through the landscape following gradients of log p,
+#   3. stop when the path starts to double back,
+#   4. return the final location as the next posterior draw.
 draws = []
 for t in range(T):
     (theta, beta, alpha) = nuts_step(X, eps, M)
