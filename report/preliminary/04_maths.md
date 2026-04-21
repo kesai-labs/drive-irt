@@ -8,8 +8,6 @@
 
 The modelling layer of Item Response Theory. We cover four variants: **1PL**, **2PL**, **$\beta^3$-IRT**, and **non-parametric IRT (Mokken)**.
 
-References: [nd-ball/py-irt](https://github.com/nd-ball/py-irt), [yc14600/beta3_IRT](https://github.com/yc14600/beta3_IRT).
-
 ## Setup
 
 Response matrix $X$ of shape $S \times N$.
@@ -28,16 +26,16 @@ Latent parameters:
 | ---------- | -------------- | ------- | ----------------------------------------------- | ------------------- |
 | $\theta_s$ | ability        | subject | how good subject $s$ is                         | all                 |
 | $\beta_n$  | difficulty     | item    | how hard item $n$ is                            | 1PL, 2PL, $\beta^3$ |
-| $\alpha_n$ | discrimination | item    | how sharply item $n$ separates strong from weak | 2PL, $\beta^3$ only |
+| $\alpha_n$ | discrimination | item    | how sharply item $n$ separates strong from weak | 2PL, $\beta^3$      |
 
 Noise models (the likelihood $p(X_{s,n} \mid \text{latents})$):
 
-| Model      | Response support   | Noise model | Link to latents                                                              |
-| ---------- | ------------------ | ----------- | ---------------------------------------------------------------------------- |
-| 1PL        | $\{0, 1\}$         | Bernoulli   | $\sigma(\theta_s - \beta_n)$                                                 |
-| 2PL        | $\{0, 1\}$         | Bernoulli   | $\sigma(\alpha_n(\theta_s - \beta_n))$                                       |
-| $\beta^3$  | $[0, 1]$           | Beta        | shape params $(\theta_s / \beta_n)^{\alpha_n}, ((1-\theta_s)/(1-\beta_n))^{\alpha_n}$ |
-| Mokken     | $\{0, 1\}$ or ordinal | none (non-parametric) | monotone $P_n(\theta)$ only                                     |
+| Model     | Response support      | Noise model           | Link to latents                                                                       |
+| --------- | --------------------- | --------------------- | ------------------------------------------------------------------------------------- |
+| 1PL       | $\{0, 1\}$            | Bernoulli             | $\sigma(\theta_s - \beta_n)$                                                          |
+| 2PL       | $\{0, 1\}$            | Bernoulli             | $\sigma(\alpha_n(\theta_s - \beta_n))$                                                |
+| $\beta^3$ | $[0, 1]$              | Beta                  | shape params $(\theta_s / \beta_n)^{\alpha_n}, ((1-\theta_s)/(1-\beta_n))^{\alpha_n}$ |
+| Mokken    | $\{0, 1\}$ or ordinal | none (non-parametric) | monotone $P_n(\theta)$ only                                                           |
 
 
 ## General model
