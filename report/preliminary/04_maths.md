@@ -27,7 +27,6 @@ Noise models aka. the likelihood $p(X_{s,n} \mid \text{latents})$:
 | 1PL       | $\{0, 1\}$            | Bernoulli             | $\sigma(\theta_s - \beta_n)$                                                               |
 | 2PL       | $\{0, 1\}$            | Bernoulli             | $\sigma(\alpha_n(\theta_s - \beta_n))$                                                     |
 | $\beta^3$ | $[0, 1]$              | Beta                  | shape params $(\theta_s / \beta_n)^{\alpha_n}$ and $((1-\theta_s)/(1-\beta_n))^{\alpha_n}$ |
-| Mokken    | $\{0, 1\}$ or ordinal | none (non-parametric) | monotone $P_n(\theta)$ only                                                                |
 
 
 ## Posterior
@@ -46,17 +45,6 @@ combining a likelihood with priors on the latents. From this posterior we read o
 | Spread   | quantile range (e.g. 5th-95th percentile) or HDI (shortest interval covering a given mass, e.g. 90%)               | error bar on $\hat\theta_s$                                                                                                                                                                                                         |
 | Samples  | $T$ joint draws $\{\theta^{(t)}, \beta^{(t)}, \alpha^{(t)}\}_{t=1}^T$ from the posterior ($T \sim 10^3$ to $10^4$) | the mean gives one ranking; samples give a *distribution* of rankings. Each draw orders subjects differently, so counting across draws answers questions like "how often is $s$ in the top $k$?" or "how often does $s$ beat $s'$?" |
 
-The posterior is non-conjugate and high-dimensional, so it has no closed form. Two algorithm families estimate it:
-
-| Algorithm | How it works                                                                                                             | Speed                                                                                                  | Accuracy                                                  | Use when                                     |
-| --------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------- |
-| SVI       | **Stochastic Variational Inference**: approximate the posterior by tuning a simpler distribution (the guide) to match it | fast, seconds to minutes for thousands of subjects; scales to large $S, N$                             | biased: projects the true posterior onto the guide family | default, quick answers                       |
-| NUTS      | **No-U-Turn Sampler**: adaptive Hamiltonian Monte Carlo; draws exact samples, no guide needed                            | slow; each step needs a full pass over $X$ to compute gradients, so wall-clock scales with $S \cdot N$ | exact in the sample limit                                 | $S, N$ small (hundreds), correlations matter |
-
-The **guide** $q_\phi(\theta, \beta, \alpha)$ is SVI's approximation to the true posterior. Think of it as a *shape* we pick in advance (e.g. "one Normal per latent") with *knobs* $\phi$ (the means and standard deviations of those Normals); SVI turns the knobs until $q_\phi$ matches the true posterior as closely as the chosen shape allows.
-
-SVI is the default in `py-irt`. In practice, run SVI first for a quick answer and NUTS on the same model to check SVI is not missing important posterior structure.
-
 ## Priors
 
 A prior tells the model what each latent should look like before it sees the data. In IRT this is not optional: the likelihood alone is under-determined. Perfect scorers have infinite MLEs, 1PL and 2PL are invariant to a shared shift of $\theta$ and $\beta$, and some latents need constrained support. A prior is what turns this under-determined problem into a well-posed posterior, and it does three jobs at once:
@@ -73,7 +61,6 @@ Three families of priors show up in practice:
 | ------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | Vague (flat) | Wide, hard-coded hyperparameters                  | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, 3)$                              | Default in `py-irt`                                                        |
 | Hierarchical | Hyperparameters themselves drawn from hyperpriors | $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$, with $\mu_\theta, \sigma_\theta$ learned | `py-irt`'s `hierarchical`; structured subject pools {cite}`Lalor2019EMNLP` |
-| <!--         | Data-informed                                     | Prior set from a summary of $X$                                                                  | $\beta_n \sim \mathrm{Beta}(\sum_s(1 - X_{s,n}), \sum_s X_{s,n})$          | $\beta^3$-IRT {cite}`Chen2019AISTATS` | --> |
 
 Vague prior factorises fully, both across the three groups and within each group: $p(\theta) = \prod_s p(\theta_s)$, $p(\beta) = \prod_n p(\beta_n)$, $p(\alpha) = \prod_n p(\alpha_n)$. Before seeing any data we treat every latent as independent: one subject's ability tells us nothing about another subject's, about any item's difficulty, or about any item's discrimination.
 
