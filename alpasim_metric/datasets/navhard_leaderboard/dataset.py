@@ -11,6 +11,7 @@ from alpasim_metric.datasets.abstract_dataset import Dataset
 from alpasim_metric.datasets.navhard_leaderboard.help import (
     EVALS_DIR,
     load_submissions,
+    max_entropy_threshold,
 )
 
 log = logging.getLogger(__name__)
@@ -24,6 +25,8 @@ class NavHardLeaderboard(Dataset):
         exclude_no_timestamp: bool = False,
         team_names_conversion: dict[str, str] | None = None,
         n_first_by_time: int | None = None,
+        threshold: float | None = None,
+        automatic_threshold: bool = False,
     ) -> None:
         """NavHard leaderboard evaluations on disk.
 
@@ -43,13 +46,25 @@ class NavHardLeaderboard(Dataset):
             n_first_by_time: Keep only the first ``n_first_by_time`` submissions
                 in ``submitted_at`` order (applied after dedup / exclusion).
                 ``None`` keeps all.
+            threshold: If not None, binarize the response matrix as
+                ``score >= threshold``. Mutually exclusive with
+                ``automatic_threshold``.
+            automatic_threshold: If True, pick the threshold that maximizes
+                the mean per-task Bernoulli entropy of the binarized matrix
+                and apply it. Ignored when ``threshold`` is not None.
         """
+        if threshold is not None and automatic_threshold:
+            raise ValueError(
+                "`threshold` and `automatic_threshold` are mutually exclusive"
+            )
         self.evals_dir = EVALS_DIR
         self.deduplicate_submissions = deduplicate_submissions
         self.exclude_submission = set(exclude_submission or [])
         self.exclude_no_timestamp = exclude_no_timestamp
         self.team_names_conversion = team_names_conversion or {}
         self.n_first_by_time = n_first_by_time
+        self.threshold = threshold
+        self.automatic_threshold = automatic_threshold
 
     def load(self) -> None:
         """Scan ``evals_dir`` and build the (S, T) response matrix."""
@@ -76,7 +91,21 @@ class NavHardLeaderboard(Dataset):
         self.response_matrix = df.to_numpy(dtype=np.float32)
         self.subject_ids = df.index.tolist()
         self.task_ids = df.columns.tolist()
-        self.metas_dict = {"submissions": submissions}
+
+        chosen_threshold: float | None = None
+        if self.threshold is not None:
+            chosen_threshold = float(self.threshold)
+        elif self.automatic_threshold:
+            chosen_threshold = max_entropy_threshold(self.response_matrix)
+        if chosen_threshold is not None:
+            self.response_matrix = (self.response_matrix >= chosen_threshold).astype(
+                np.float32
+            )
+
+        self.metas_dict = {
+            "submissions": submissions,
+            "chosen_threshold": chosen_threshold,
+        }
 
         log.info(
             f"Matrix: {len(self.subject_ids)} subjects"
@@ -86,5 +115,6 @@ class NavHardLeaderboard(Dataset):
             f" (dedup={self.deduplicate_submissions},"
             f" excluded={n_before_exclude - len(submissions)},"
             f" exclude_no_timestamp={self.exclude_no_timestamp},"
-            f" n_first_by_time={self.n_first_by_time})"
+            f" n_first_by_time={self.n_first_by_time},"
+            f" chosen_threshold={chosen_threshold})"
         )

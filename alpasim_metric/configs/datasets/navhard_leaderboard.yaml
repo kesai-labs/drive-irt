@@ -29,3 +29,12 @@ team_names_conversion: {
 # Keep only the first N submissions sorted by submitted_at. null keeps all.
 # Used to sweep temporal snapshots of the leaderboard via Hydra multirun.
 n_first_by_time: null
+
+# If not null, binarize the response matrix at this threshold (score >=
+# threshold -> 1). Mutually exclusive with `automatic_threshold`.
+threshold: null
+
+# If true, pick the threshold that maximizes the mean per-task Bernoulli
+# entropy of the binarized matrix (most informative split for IRT). Ignored
+# when `threshold` is non-null.
+automatic_threshold: false

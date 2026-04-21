@@ -13,7 +13,11 @@ from math import hypot
 from pathlib import Path
 from typing import Any
 
+import jaxtyping as jt
+import numpy as np
+import numpy.typing as npt
 import pandas as pd
+from beartype import beartype
 
 EVALS_DIR = Path("outputs/navhard_evaluations")
 TEAMS_PATH = Path("data/navhard/teams.json")
@@ -265,6 +269,58 @@ def read_ego_state(
         "driving_command": cmd,
         "driving_command_label": DrivingCommand(int(cmd.argmax())),
     }
+
+
+@jt.jaxtyped(typechecker=beartype)
+def max_entropy_threshold_sweep(
+    response_matrix: jt.Float[npt.NDArray, "S T"],
+    n_candidates: int = 101,
+) -> tuple[jt.Float[npt.NDArray, " K"], jt.Float[npt.NDArray, " K"]]:
+    """Entropy curve for a grid of candidate thresholds.
+
+    For each candidate tau, binarize the response matrix as ``score >= tau``
+    and compute the mean per-task Bernoulli entropy
+    ``mean_t H(p_t) = mean_t [-p_t log p_t - (1-p_t) log(1-p_t)]``, where
+    ``p_t`` is the fraction of subjects passing task ``t``. Tasks where
+    everyone passes or everyone fails contribute zero. Candidates span
+    ``[min, max]`` of the response matrix at equally spaced points.
+
+    Args:
+        response_matrix: (S, T) continuous per-subject per-task scores.
+        n_candidates: Number of threshold candidates along the range.
+
+    Returns:
+        ``(taus, entropies)`` — candidate thresholds and their mean per-task
+        Bernoulli entropy.
+    """
+    lo = float(response_matrix.min())
+    hi = float(response_matrix.max())
+    taus = np.linspace(lo, hi, n_candidates, dtype=np.float32)
+    entropies = np.empty(n_candidates, dtype=np.float32)
+    for i, tau in enumerate(taus):
+        p = (response_matrix >= tau).mean(axis=0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            h = -(p * np.log(p) + (1 - p) * np.log(1 - p))
+        entropies[i] = float(np.nan_to_num(h, nan=0.0).mean())
+    return taus, entropies
+
+
+@jt.jaxtyped(typechecker=beartype)
+def max_entropy_threshold(
+    response_matrix: jt.Float[npt.NDArray, "S T"],
+    n_candidates: int = 101,
+) -> float:
+    """Threshold that maximizes mean per-task Bernoulli entropy.
+
+    Args:
+        response_matrix: (S, T) continuous per-subject per-task scores.
+        n_candidates: Number of threshold candidates along the range.
+
+    Returns:
+        The candidate threshold with the largest mean per-task entropy.
+    """
+    taus, entropies = max_entropy_threshold_sweep(response_matrix, n_candidates)
+    return float(taus[int(np.argmax(entropies))])
 
 
 def _parse_submission_datetime(dt_str: str) -> datetime:
