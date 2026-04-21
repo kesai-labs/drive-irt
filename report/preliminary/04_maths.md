@@ -32,34 +32,28 @@ Noise models aka. the likelihood $p(X_{s,n} \mid \text{latents})$:
 
 ## Posterior
 
-Our goal is the posterior $p(\theta, \beta, \alpha \mid X)$: the joint distribution over all latents after seeing the responses. From the posterior we read off three things:
+IRT treats the latents $(\theta, \beta, \alpha)$ as random variables and computes their joint posterior by Bayes' rule,
 
-- Posterior **mean** $\mathbb{E}[\theta_s \mid X]$: the scalar used to rank subjects.
-- Posterior **spread**: how wide the posterior of $\theta_s$ is around its mean. Summarised by a quantile range (e.g. 5th-95th percentile) or an HDI (highest-density interval, the shortest interval containing a given mass, e.g. 90%). This is the error bar on $\hat\theta_s$.
-- Posterior **samples**: $T$ draws $\{\theta^{(t)}, \beta^{(t)}, \alpha^{(t)}\}_{t=1}^T$ from the posterior ($T$ is a user-chosen sample budget, typically $10^3$ to $10^4$). Each draw induces a full ranking via `argsort`. Aggregating over draws gives rank confidence intervals and tail probabilities like $P(\mathrm{rank}(s) \le k)$ or $P(s \text{ beats } s')$.
+$$p(\theta, \beta, \alpha \mid X) \;\propto\; p(X \mid \theta, \beta, \alpha) \cdot p(\theta)\, p(\beta)\, p(\alpha),$$
 
-Each model specifies the two ingredients that define the posterior via Bayes' rule:
+combining a likelihood with priors on the latents. The prior factorises fully, both across the three groups and within each group: $p(\theta) = \prod_s p(\theta_s)$, $p(\beta) = \prod_n p(\beta_n)$, $p(\alpha) = \prod_n p(\alpha_n)$. Before seeing any data we treat every latent as independent: one subject's ability tells us nothing about another subject's, about any item's difficulty, or about any item's discrimination. Hierarchical priors (covered in the next section) relax within-group independence by tying subjects through a shared hyperprior.
 
-- **Likelihood** $p(X \mid \theta, \beta, \alpha)$: the data-generating story.
-- **Priors** $p(\theta), p(\beta), p(\alpha)$: before-data beliefs. Also fixes scale and support (e.g. $\alpha > 0$).
+From this posterior we read off three quantities:
+
+| Quantity | Definition                                                                                           | Use                                                                                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mean     | $\mathbb{E}[\theta_s \mid X]$                                                                        | the scalar that orders subjects by ability                                                                                                                            |
+| Spread   | quantile range (e.g. 5th-95th percentile) or HDI (shortest interval covering a given mass, e.g. 90%) | error bar on $\hat\theta_s$                                                                                                                                           |
+| Samples  | $T$ joint draws $\{\theta^{(t)}, \beta^{(t)}, \alpha^{(t)}\}_{t=1}^T$ from the posterior ($T \sim 10^3$ to $10^4$) | the mean gives one ranking; samples give a *distribution* of rankings. Each draw orders subjects differently, so counting across draws answers questions like "how often is $s$ in the top $k$?" or "how often does $s$ beat $s'$?" |
 
 The posterior is non-conjugate and high-dimensional, so it has no closed form. Two algorithm families estimate it:
 
 | Algorithm | How it works                                                                                 | Speed                                                                      | Accuracy                                                  | Use when                                     |
 | --------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------- |
-| SVI       | fit a tractable guide $q_\phi$ by maximising the ELBO (equivalent to minimising KL from $p$) | fast, seconds to minutes for thousands of subjects; scales to large $S, N$ | biased: projects the true posterior onto the guide family | default, quick answers                       |
-| NUTS      | adaptive Hamiltonian Monte Carlo; draws exact samples, no guide needed                       | slow; wall-clock scales with $S \cdot N$ per leapfrog step                 | exact in the sample limit                                 | $S, N$ small (hundreds), correlations matter |
+| SVI       | **Stochastic Variational Inference**: approximate the posterior by tuning a simpler distribution (the guide) to match it | fast, seconds to minutes for thousands of subjects; scales to large $S, N$                              | biased: projects the true posterior onto the guide family | default, quick answers                       |
+| NUTS      | **No-U-Turn Sampler**: adaptive Hamiltonian Monte Carlo; draws exact samples, no guide needed                            | slow; each step needs a full pass over $X$ to compute gradients, so wall-clock scales with $S \cdot N$  | exact in the sample limit                                 | $S, N$ small (hundreds), correlations matter |
 
-The ELBO that SVI maximises is
-
-$$\mathcal{L}(\phi) = \mathbb{E}_{q_\phi}[\log p(X, \theta, \beta, \alpha)] - \mathbb{E}_{q_\phi}[\log q_\phi(\theta, \beta, \alpha)].$$
-
-Typical SVI guides:
-
-| Guide                    | Form                                                             | Notes                                                                                                                |
-| ------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Mean-field               | $q_\phi = \prod_k q_k(\cdot)$, one independent factor per latent | fast; underestimates posterior spread, ignores correlations                                                          |
-| Logit-Normal / LogNormal | per-factor transforms that respect the support                   | used when $\theta, \beta \in (0, 1)$ or $\alpha > 0$; enables the reparameterisation trick for low-variance gradients |
+The **guide** $q_\phi(\theta, \beta, \alpha)$ is SVI's approximation to the true posterior. Think of it as a *shape* we pick in advance (e.g. "one Normal per latent") with *knobs* $\phi$ (the means and standard deviations of those Normals); SVI turns the knobs until $q_\phi$ matches the true posterior as closely as the chosen shape allows.
 
 SVI is the default in `py-irt`. In practice, run SVI first for a quick answer and NUTS on the same model to check SVI is not missing important posterior structure.
 
