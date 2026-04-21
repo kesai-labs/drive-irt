@@ -1,7 +1,5 @@
 # Automatic Thresholding on NavHard
 
-**Notebook:** [`notebooks/03_automatic_thresholding.ipynb`](https://github.com/ln2697/alpasim-metric/blob/main/notebooks/03_automatic_thresholding.ipynb)
-
 ```{contents}
 :local:
 :depth: 2
