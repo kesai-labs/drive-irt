@@ -26,9 +26,9 @@ Tasks where every subject passes or every subject fails contribute zero entropy.
 
 ## Findings
 
-### Max-entropy picks $\tau^* = 0.44$ on the full cohort
+### Max-entropy picks $\tau^* = 0.44$
 
-Unimodal peak at $\tau^* = 0.44$, $H = 0.572$ nats, $51.5\%$ pass rate, effectively a median split ([Figure 1](#fig-entropy-curve)). The peak is broad: a fixed $\tau = 0.45$ is within $1\%$ of $H(\tau^*)$.
+Unimodal peak at $\tau^* = 0.44$, $H = 0.572$ nats, $51.5\%$ pass rate, effectively a median split ([Figure 1](#fig-entropy-curve)).
 
 :::{figure} cell_4.png
 :name: fig-entropy-curve
