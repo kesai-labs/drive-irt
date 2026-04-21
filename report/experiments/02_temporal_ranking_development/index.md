@@ -41,6 +41,8 @@ Two distinct deltas live on this table:
 
 Rows are sorted ascending by `1pl_rank` (best 1PL team first). The `#` index is the in-sort position and matches the 1PL rank at this cutoff.
 
+**Interesting steps:** 20, 36, 43.
+
 ```{raw} html
 :file: slider.html
 ```
