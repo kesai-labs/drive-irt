@@ -1,1 +1,0 @@
-unset VIRTUAL_ENV
