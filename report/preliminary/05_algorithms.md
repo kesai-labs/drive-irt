@@ -31,11 +31,11 @@ SVI replaces the posterior with a tractable distribution $q_\phi$, the **guide**
 
 | Latent                      | Support        | Factor       |
 | --------------------------- | -------------- | ------------ |
-| $\theta, \beta$ (1PL, 2PL)  | $\mathbb{R}$   | Normal       |
-| $\alpha$ (2PL)              | $(0, \infty)$  | LogNormal    |
+| $\theta, \beta$ (1PL)       | $\mathbb{R}$   | Normal       |
 | $\theta, \beta$ ($\beta^3$) | $(0, 1)$       | logit-Normal |
+| $\alpha$ ($\beta^3$)        | $\mathbb{R}$   | Normal       |
 
-The knobs $\phi = \{\mu_k, \sigma_k\}$ are the mean and standard deviation of every factor. Point estimates: $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$, $\hat\alpha_n = \exp(\mu_{\alpha,n})$. $\sigma_k$ is the posterior standard deviation of latent $k$, with the caveats in the failure-modes table below.
+The knobs $\phi = \{\mu_k, \sigma_k\}$ are the mean and standard deviation of every factor. Point estimates: $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$, $\hat\alpha_n = \mu_{\alpha,n}$. $\sigma_k$ is the posterior standard deviation of latent $k$, with the caveats in the failure-modes table below.
 
 ### ELBO
 
@@ -69,8 +69,8 @@ for epoch in range(T):
     loss.backward()         # gradient of loss w.r.t. every mu_k, sigma_k
     adam.step()             # Adam nudges phi in the descent direction
 
-# Point estimates are just the fitted means; exp() undoes the LogNormal factor.
-theta_hat, beta_hat, alpha_hat = mu_theta, mu_beta, exp(mu_alpha)
+# Point estimates are just the fitted means.
+theta_hat, beta_hat, alpha_hat = mu_theta, mu_beta, mu_alpha
 ```
 
 Watch the ELBO curve flatten; stop early if it does. No warmup phase.
@@ -89,21 +89,30 @@ Three ways to misread SVI output {cite}`Blei2017JASA`:
 
 NUTS is an MCMC method: it produces posterior draws one at a time by running a chain whose long-run distribution equals the posterior. Unlike SVI, there is no guide family and no projection bias; just draws.
 
-### Intuition
+### Chain and draw primer
 
-Think of $-\log p(\theta, \beta, \alpha \mid X)$ as a landscape: regions of high posterior density are valleys, regions of low density are hills. The current sample is a ball sitting somewhere in this landscape. To produce the next draw:
+A **draw** is a complete snapshot of every latent: one number for every $\theta_s$, every $\beta_n$, every $\alpha_n$. For $S$ subjects and $N$ items of $\beta^3$-IRT, each draw is a single point in $\mathbb{R}^{S + 2N}$.
 
-1. Kick the ball with a random momentum (a fresh Gaussian sample).
-2. Let it roll through the landscape under physics: the gradient of $\log p$ supplies the force, so the ball slides down into valleys and back up the other side.
-3. After rolling for a while, record where the ball is. That is the next draw.
+A **chain** is an ordered sequence of draws:
 
-The simulated rolling path is what **Hamiltonian trajectory** means: a sequence of small gradient-following steps of size $\varepsilon$. It is not a random walk; the only randomness came from the momentum kick at the start. That is also why the chain mixes faster than random-walk methods: the gradient pulls the ball across the posterior instead of letting it drift.
+$$\underbrace{(\theta^{(0)}, \beta^{(0)}, \alpha^{(0)})}_{\text{draw }0} \;\to\; \underbrace{(\theta^{(1)}, \beta^{(1)}, \alpha^{(1)})}_{\text{draw }1} \;\to\; \cdots \;\to\; \underbrace{(\theta^{(T)}, \beta^{(T)}, \alpha^{(T)})}_{\text{draw }T}.$$
 
-Plain **Hamiltonian Monte Carlo** needs a manual knob: how long to roll. Too short, the ball barely moves and consecutive draws look alike. Too long, the ball loops back and compute is wasted. **NUTS** {cite}`Hoffman2014JMLR` removes the knob by extending the trajectory adaptively and stopping the moment the ball starts heading back toward its starting point (the "U-turn").
+Draws are produced sequentially within a chain, so you cannot parallelise within it. Parallelism comes from running several independent chains started from different seeds, which is also what $\hat R$ compares.
 
-### Solver
+**Advancing the chain.** Each arrow is a **transition**: a (possibly random) rule that takes the current draw as input and outputs the next one. Different MCMC algorithms differ only in how they build this rule. Gibbs samples one latent at a time from its full conditional. Metropolis-Hastings proposes a random move and accepts it with a fixed probability. HMC and NUTS simulate Hamiltonian physics. What they share is the job of the transition: push the chain towards the posterior and keep it there.
+
+**Why long-run draws match the posterior.** Any MCMC transition is designed around two ingredients.
+
+- *Stationarity.* The transition leaves $p(\theta, \beta, \alpha \mid X)$ invariant: if the current draw is distributed according to $p$, so is the next one. Once the chain reaches $p$, it stays there.
+- *Ergodicity.* The transition has enough randomness that the chain eventually visits every region of the posterior, instead of getting stuck on a subset.
+
+By the ergodic theorem, the empirical distribution of $\{(\theta^{(t)}, \beta^{(t)}, \alpha^{(t)})\}_{t=0}^{T}$ converges to $p(\theta, \beta, \alpha \mid X)$ as $T$ grows, and sample averages of any function of the draws estimate the corresponding posterior expectation. This is the MCMC framework; the NUTS-specific choice of transition, and why it satisfies both requirements, is the subject of the next two subsections.
+
+### Pseudo-code
 
 Warmup picks the step size $\varepsilon$ (how big each roll-step is) and the mass matrix $M$ (a rescaling of the momentum kick so the ball moves at a comparable pace along latents that live on different scales, e.g. $\theta \sim \mathcal{N}(0,1)$ but $\beta \sim \mathcal{N}(0, 3)$). After warmup both are frozen.
+
+Neither $\varepsilon$ nor $M$ is a model parameter. They only control how the chain moves, not which distribution it samples from. Any valid choice eventually gives the same posterior; bad choices just mix slower. Unlike SVI, nothing is fit: SVI returns knobs $(\mu_k, \sigma_k)$ that define an approximate posterior, while NUTS returns draws that, as $T \to \infty$, are the posterior.
 
 ```python
 # NUTS: collect exact posterior draws in two phases. Warmup tunes the
@@ -111,8 +120,7 @@ Warmup picks the step size $\varepsilon$ (how big each roll-step is) and the mas
 
 # --- warmup (e.g. 1000 steps) ---
 # The sampler tries step sizes eps and learns a mass matrix M.
-# eps: how big each gradient step is. Too big overshoots valleys,
-#      too small wastes steps.
+# eps: how big each gradient step is.
 # M:   rescales the random momentum kick so the ball moves well
 #      along latents of different scale.
 # Warmup draws are thrown away.
@@ -154,38 +162,9 @@ If a check fails: rerun with more warmup, a smaller target step size, or reparam
 
 $S$ is small (hundreds), credible intervals must be calibrated, or identifiability is suspect (e.g. $\beta^3$-IRT's sign-flip). NumPyro and PyMC expose NUTS directly. `py-irt` has `fit_MCMC` but does not expose it through the CLI.
 
-## Hierarchy-SVI
-
-The name is misleading: this is an optimisation schedule, not a hierarchical prior. Priors are unchanged.
-
-$\beta^3$-IRT has a sign symmetry: flipping $\alpha_n \to -\alpha_n$ and $(\theta_s, \beta_n) \to (1 - \theta_s, 1 - \beta_n)$ leaves the likelihood unchanged. Joint SVI can drift into the mirror mode mid-training and will not come back. The fix {cite}`Chen2019AISTATS` alternates: update the local latents $(\theta, \beta)$ for several steps with $\alpha$ frozen, then update $\alpha$ once with locals frozen.
-
-```python
-# Hierarchy-SVI: same SVI inner loop as plain SVI, but only a subset of
-# phi is trainable at a time. Freezing alpha while (theta, beta) settle
-# prevents alpha from drifting across zero into the mirror mode.
-
-for epoch in range(T):
-    # --- local phase: learn subject and item latents ---
-    # Freeze alpha (turn off its gradients); unfreeze (theta, beta).
-    # Run local_iter SVI steps: alpha is held fixed, (theta, beta) update.
-    freeze(alpha_params)
-    unfreeze(theta_params, beta_params)
-    for _ in range(local_iter):                 # beta3_IRT repo: 10
-        svi.step(X)                             # one ELBO gradient step
-
-    # --- global phase: learn discrimination ---
-    # Flip the freeze pattern; take one SVI step on alpha only.
-    freeze(theta_params, beta_params)
-    unfreeze(alpha_params)
-    svi.step(X)
-```
-
-Freezing is implemented by toggling `requires_grad` on the variational parameters each phase.
-
 ### Use when
 
-$\beta^3$-IRT only, and only if $\hat\alpha$ flips sign between runs on the same data. Run plain SVI first; switch if the sign instability shows up.
+$\beta^3$-IRT only. There is a competing remedy: the post-hoc sign-alignment pass described in [parameter uncertainty quantification](06_parameter_uncertainty_quantification.md), which flips mirror-basin seeds before aggregation instead of preventing them. Run plain SVI first. If $\hat\alpha$ flips sign between runs on the same data, either switch to this schedule or apply the alignment pass. NUTS is a third option and sidesteps both by sampling the posterior directly.
 
 ## References
 
