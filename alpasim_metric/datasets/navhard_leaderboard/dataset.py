@@ -87,10 +87,10 @@ class NavHardLeaderboard(Dataset):
             ]
 
         scores = {s.eval_dir: s.scores for s in submissions}
-        df = pd.DataFrame(scores).T  # (subjects × tasks)
+        df = pd.DataFrame(scores).T  # (subjects × items)
         self.response_matrix = df.to_numpy(dtype=np.float32)
         self.subject_ids = df.index.tolist()
-        self.task_ids = df.columns.tolist()
+        self.item_ids = df.columns.tolist()
 
         chosen_threshold: float | None = None
         if self.threshold is not None:
@@ -109,7 +109,7 @@ class NavHardLeaderboard(Dataset):
 
         log.info(
             f"Matrix: {len(self.subject_ids)} subjects"
-            f" × {len(self.task_ids)} tasks,"
+            f" × {len(self.item_ids)} items,"
             f" range [{self.response_matrix.min():.3f},"
             f" {self.response_matrix.max():.3f}]"
             f" (dedup={self.deduplicate_submissions},"

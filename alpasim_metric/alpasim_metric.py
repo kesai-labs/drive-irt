@@ -47,11 +47,11 @@ class AlpasimMetric:
             self.dataset.load()
         assert self.dataset.response_matrix is not None
         assert self.dataset.subject_ids is not None
-        assert self.dataset.task_ids is not None
+        assert self.dataset.item_ids is not None
 
         log.info(f"Ranking with {type(self.ranking_algorithm).__name__}")
         return self.ranking_algorithm.fit(
             self.dataset.response_matrix,
             [str(s) for s in self.dataset.subject_ids],
-            [str(t) for t in self.dataset.task_ids],
+            [str(t) for t in self.dataset.item_ids],
         )

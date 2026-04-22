@@ -26,7 +26,7 @@ dependencies = [
   "pyro-ppl==1.9.1",
   "scipy==1.15.3",
   "seaborn==0.13.2",
-  "torch==2.11.0",
+  "torch==2.5.1",
 ]
 optional-dependencies.dev = [
   "basedpyright==1.39.0",
@@ -34,6 +34,14 @@ optional-dependencies.dev = [
   "pre-commit==4.5.1",
   "pytest==9.0.3",
 ]
+
+[[tool.uv.index]]
+name = "pytorch-cu121"
+url = "https://download.pytorch.org/whl/cu121"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu121" }
 
 [tool.setuptools]
 package-data.alpasim_metric = [ "**/*" ]

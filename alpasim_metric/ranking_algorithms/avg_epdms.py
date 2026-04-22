@@ -1,4 +1,4 @@
-"""Baseline ranking: average EPDMS score across all scenes."""
+"""Baseline ranking: average EPDMS score across all items."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 
 
 class AvgEpdms(RankingAlgorithm):
-    """Rank submissions by their mean score across all scenes.
+    """Rank subjects by their mean score across all items.
 
     Args:
         seed: Random seed for reproducibility (no randomness here; kept for
@@ -30,15 +30,15 @@ class AvgEpdms(RankingAlgorithm):
     def fit(
         self,
         response_matrix: jt.Float[npt.NDArray, "S N"],
-        submission_ids: list[str],
-        scene_tokens: list[str],
+        subject_ids: list[str],
+        item_ids: list[str],
     ) -> RankingResult:
-        """Compute mean score per submission and rank descending.
+        """Compute mean score per subject and rank descending.
 
         Args:
-            response_matrix: Per-submission per-scene float32 scores.
-            submission_ids: Submission directory names.
-            scene_tokens: Scene token strings.
+            response_matrix: Per-subject per-item float32 scores.
+            subject_ids: Subject identifiers.
+            item_ids: Item identifiers.
 
         Returns:
             Ranking ordered by mean score (best first).
@@ -48,12 +48,12 @@ class AvgEpdms(RankingAlgorithm):
         mean_scores = response_matrix.mean(axis=1)
         order = np.argsort(-mean_scores)
 
-        # Average EPDMS per scene across all submissions (higher = easier).
-        scene_means = response_matrix.mean(axis=0)
-        difficulty = 1.0 - scene_means
+        # Average EPDMS per item across all subjects (higher = easier).
+        item_means = response_matrix.mean(axis=0)
+        difficulty = 1.0 - item_means
 
         return RankingResult(
-            submission_ids=[submission_ids[i] for i in order],
+            subject_ids=[subject_ids[i] for i in order],
             scores=mean_scores[order],
             item_params={"difficulty": difficulty.astype(np.float32)},
         )

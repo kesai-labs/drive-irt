@@ -1,8 +1,8 @@
 """1PL Item Response Theory ranking using py-irt.
 
 Fits a one-parameter logistic IRT model (Rasch) via variational inference.
-Subjects = submissions, items = scenes, responses = binarized scores.
-Submissions are ranked by estimated latent ability (theta).
+Responses are binarized scores; subjects are ranked by estimated latent
+ability (theta).
 """
 
 from __future__ import annotations
@@ -28,12 +28,12 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 
 
 class OnePLIrt(RankingAlgorithm):
-    """Rank submissions using a 1PL IRT model (Rasch).
+    """Rank subjects using a 1PL IRT model (Rasch).
 
-    Continuous scores are binarized before fitting: score >= threshold → 1.
-    Discrimination is implicitly fixed at 1 — only ability and difficulty
-    are learned, so the model places every route on a single latent
-    difficulty axis shared with the submissions' abilities.
+    Continuous scores are binarized before fitting: score >= threshold = 1.
+    Discrimination is implicitly fixed at 1, so only ability and difficulty
+    are learned; the model places every item on a single latent difficulty
+    axis shared with the subjects' abilities.
 
     Args:
         threshold: Binarization cutoff for pass/fail responses.
@@ -71,25 +71,25 @@ class OnePLIrt(RankingAlgorithm):
     def fit(
         self,
         response_matrix: jt.Float[npt.NDArray, "S N"],
-        submission_ids: list[str],
-        scene_tokens: list[str],
+        subject_ids: list[str],
+        item_ids: list[str],
     ) -> RankingResult:
         """Fit 1PL IRT and rank by latent ability.
 
         Args:
-            response_matrix: Per-submission per-scene float32 scores.
-            submission_ids: Submission directory names.
-            scene_tokens: Scene token strings.
+            response_matrix: Per-subject per-item float32 scores.
+            subject_ids: Subject identifiers.
+            item_ids: Item identifiers.
 
         Returns:
             Ranking ordered by IRT ability (best first). item_params contains
-            only "difficulty" in scene_tokens order.
+            only "difficulty" in item_ids order.
         """
         set_seed(self.seed)
 
         binary = (response_matrix >= self.threshold).astype(float)
 
-        wide_df = pd.DataFrame(binary, index=submission_ids, columns=scene_tokens)  # pyright: ignore[reportArgumentType]
+        wide_df = pd.DataFrame(binary, index=subject_ids, columns=item_ids)  # pyright: ignore[reportArgumentType]
         dataset = Dataset.from_pandas(wide_df)
 
         config = IrtConfig(
@@ -113,17 +113,17 @@ class OnePLIrt(RankingAlgorithm):
         abilities = np.array(params["ability"])
         order = np.argsort(-abilities)
 
-        # Build item params in original scene_tokens order
+        # Build item params in original item_ids order
         item_id_to_ix = {
             params["item_ids"][i]: i for i in range(len(params["item_ids"]))
         }
-        diff = np.array([params["diff"][item_id_to_ix[t]] for t in scene_tokens])
+        diff = np.array([params["diff"][item_id_to_ix[t]] for t in item_ids])
 
-        # Posterior std from the pyro guide — ability/diff live in a Normal
+        # Posterior std from the pyro guide. Ability/diff live in a Normal
         # space, so scale_* is the uncertainty on the same scale as the mean.
         ability_std = pyro.param("scale_ability").detach().cpu().numpy()
         diff_std_raw = pyro.param("scale_diff").detach().cpu().numpy()
-        diff_std = np.array([diff_std_raw[item_id_to_ix[t]] for t in scene_tokens])
+        diff_std = np.array([diff_std_raw[item_id_to_ix[t]] for t in item_ids])
 
         # Compute 1PL negative log-likelihood from fitted params
         # P(correct) = sigmoid(ability - diff)
@@ -132,7 +132,7 @@ class OnePLIrt(RankingAlgorithm):
         self.best_loss = -float(log_lik.sum())
 
         return RankingResult(
-            submission_ids=[submission_ids[i] for i in order],
+            subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_params={"difficulty": diff},
             score_uncertainty=ability_std[order].astype(np.float32),

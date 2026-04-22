@@ -40,7 +40,7 @@ def main(cfg: DictConfig) -> None:
 
     has_score_unc = result.score_uncertainty is not None
     for rank, (sid, score) in enumerate(
-        zip(result.submission_ids, result.scores), start=1
+        zip(result.subject_ids, result.scores), start=1
     ):
         if has_score_unc:
             unc = result.score_uncertainty[rank - 1]  # type: ignore[index]
@@ -50,7 +50,7 @@ def main(cfg: DictConfig) -> None:
 
     # Save results to Hydra output directory (cwd)
     ranking_cols: dict[str, object] = {
-        "submission_id": result.submission_ids,
+        "submission_id": result.subject_ids,
         "score": result.scores,
     }
     if has_score_unc:
@@ -63,7 +63,7 @@ def main(cfg: DictConfig) -> None:
         for key, std in result.item_param_uncertainty.items():
             item_cols[f"{key}_std"] = std
     item_df = pd.DataFrame(item_cols)
-    item_df.insert(0, "task_id", [str(t) for t in metric.dataset.task_ids])
+    item_df.insert(0, "task_id", [str(t) for t in metric.dataset.item_ids])
     item_df.to_csv(output_dir / "item_params.csv", index=False)
 
     if hasattr(ranking_algorithm, "best_loss"):
