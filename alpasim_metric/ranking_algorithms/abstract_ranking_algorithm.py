@@ -18,16 +18,21 @@ from beartype import beartype
 class RankingResult:
     """Output of a ranking algorithm.
 
+    Holds ability estimates for ``S`` subjects (sorted best-first) and fitted
+    difficulty for ``N`` items (in the order passed to
+    :meth:`RankingAlgorithm.fit`). Optional ``*_uncertainty`` fields carry
+    posterior std when the algorithm exposes it; otherwise ``None``. Use
+    :meth:`save` / :meth:`load` to round-trip through a directory of CSVs.
+
     Attributes:
-        subject_ids: Ordered list of subject identifiers (best first).
-        scores: Corresponding score for each subject (higher = better).
-        item_ids: Item identifiers, aligned with ``difficulties``.
-        difficulties: Per-item difficulty, aligned with ``item_ids``.
-        score_uncertainty: Posterior std of each score, aligned with ``scores``.
-            ``None`` if the algorithm does not expose uncertainty.
-        difficulty_uncertainty: Posterior std of each difficulty, aligned with
-            ``difficulties``. ``None`` if the algorithm does not expose
-            uncertainty.
+        subject_ids: Subject identifiers, sorted best-first.
+        scores: Ability estimate per subject; higher = better. Aligned with
+            ``subject_ids``.
+        item_ids: Item identifiers, in caller-provided order.
+        difficulties: Difficulty per item; higher = harder. Aligned with
+            ``item_ids``.
+        score_uncertainty: Posterior std of ``scores``, or ``None``.
+        difficulty_uncertainty: Posterior std of ``difficulties``, or ``None``.
     """
 
     subject_ids: list[str]
@@ -38,7 +43,15 @@ class RankingResult:
     difficulty_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
 
     def save(self, directory: Path) -> None:
-        """Write ``ranking.csv`` and ``item_params.csv`` under ``directory``."""
+        """Write the result to ``ranking.csv`` and ``item_params.csv``.
+
+        ``score_uncertainty`` and ``difficulty_uncertainty`` are written as
+        ``score_std`` / ``difficulty_std`` columns when present, and omitted
+        when ``None``.
+
+        Args:
+            directory: Output directory; created if it does not exist.
+        """
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
 
@@ -60,7 +73,17 @@ class RankingResult:
 
     @classmethod
     def load(cls, directory: Path) -> RankingResult:
-        """Rebuild a ``RankingResult`` from files written by :meth:`save`."""
+        """Reconstruct a :class:`RankingResult` from files written by :meth:`save`.
+
+        Args:
+            directory: Directory containing ``ranking.csv`` and
+                ``item_params.csv``.
+
+        Returns:
+            The reconstructed ranking result. Uncertainty fields are populated
+            when the corresponding ``*_std`` columns exist, and ``None``
+            otherwise.
+        """
         directory = Path(directory)
         ranking_df = pd.read_csv(directory / "ranking.csv")
         item_df = pd.read_csv(directory / "item_params.csv")
