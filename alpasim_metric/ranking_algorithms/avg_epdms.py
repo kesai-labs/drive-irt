@@ -55,5 +55,6 @@ class AvgEpdms(RankingAlgorithm):
         return RankingResult(
             subject_ids=[subject_ids[i] for i in order],
             scores=mean_scores[order],
-            item_params={"difficulty": difficulty.astype(np.float32)},
+            item_ids=list(item_ids),
+            difficulties=difficulty.astype(np.float32),
         )

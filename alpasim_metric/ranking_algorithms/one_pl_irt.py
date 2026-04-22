@@ -134,7 +134,8 @@ class OnePLIrt(RankingAlgorithm):
         return RankingResult(
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
-            item_params={"difficulty": diff},
+            item_ids=list(item_ids),
+            difficulties=diff.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
-            item_param_uncertainty={"difficulty": diff_std.astype(np.float32)},
+            difficulty_uncertainty=diff_std.astype(np.float32),
         )

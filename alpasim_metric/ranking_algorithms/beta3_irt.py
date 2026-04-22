@@ -237,10 +237,6 @@ class Beta3Irt(RankingAlgorithm):
         # Extract point estimates from guide parameters
         abilities = torch.sigmoid(pyro.param("theta_loc")).detach().cpu().numpy()
         difficulty = torch.sigmoid(pyro.param("delta_loc")).detach().cpu().numpy()
-        if self.fixed_a:
-            discrimination = np.full(N, self.a_prior_mean, dtype=np.float32)
-        else:
-            discrimination = pyro.param("a_loc").detach().cpu().numpy()
 
         # Posterior std. theta/delta live in logit space (pre-sigmoid Normal);
         # propagate to the displayed (0,1)-space via delta method:
@@ -251,18 +247,14 @@ class Beta3Irt(RankingAlgorithm):
         difficulty_std = (difficulty * (1.0 - difficulty) * delta_scale).astype(
             np.float32
         )
-        item_param_uncertainty = {"difficulty": difficulty_std}
-        if not self.fixed_a:
-            item_param_uncertainty["discrimination"] = (
-                pyro.param("a_scale").detach().cpu().numpy().astype(np.float32)
-            )
 
         order = np.argsort(-abilities)
 
         return RankingResult(
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
-            item_params={"difficulty": difficulty, "discrimination": discrimination},
+            item_ids=list(item_ids),
+            difficulties=difficulty.astype(np.float32),
             score_uncertainty=ability_std[order],
-            item_param_uncertainty=item_param_uncertainty,
+            difficulty_uncertainty=difficulty_std,
         )
