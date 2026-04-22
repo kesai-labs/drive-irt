@@ -37,6 +37,14 @@ SVI replaces the posterior with a tractable distribution $q_\phi$, the **guide**
 
 The knobs $\phi = \{\mu_k, \sigma_k\}$ are the mean and standard deviation of every factor. Point estimates: $\hat\theta_s = \mu_{\theta,s}$, $\hat\beta_n = \mu_{\beta,n}$, $\hat\alpha_n = \exp(\mu_{\alpha,n})$. $\sigma_k$ is the posterior standard deviation of latent $k$, with the caveats in the failure-modes table below.
 
+### ELBO
+
+SVI tunes $\phi$ by maximising the Evidence Lower Bound, the formal notion of "close to $p$":
+
+$$\text{ELBO}(\phi) = \underbrace{\mathbb{E}_{q_\phi}[\log p(X \mid \theta, \beta, \alpha)]}_{\text{data fit}} \;-\; \underbrace{\mathrm{KL}(q_\phi \,\|\, p)}_{\text{stay near prior}}.$$
+
+Two opposing pulls. The first rewards explaining the data. The second penalises straying from the prior. Both terms are sums, not averages (`.sum()` across plates in Pyro's `log_prob_sum`), which sets their relative weight automatically.
+
 ### Solver
 
 `py-irt` defaults: $T = 2000$ epochs, Adam with learning rate $0.1$, decay $0.9999$.
