@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import hydra
-import pandas as pd
 import torch
 from hydra.core.hydra_config import HydraConfig
 from hydra.utils import instantiate
@@ -40,7 +39,7 @@ def main(cfg: DictConfig) -> None:
 
     has_score_unc = result.score_uncertainty is not None
     for rank, (sid, score) in enumerate(
-        zip(result.submission_ids, result.scores), start=1
+        zip(result.subject_ids, result.scores), start=1
     ):
         if has_score_unc:
             unc = result.score_uncertainty[rank - 1]  # type: ignore[index]
@@ -48,23 +47,7 @@ def main(cfg: DictConfig) -> None:
         else:
             print(f"{rank:3d}. {sid}  ({score:.4f})")
 
-    # Save results to Hydra output directory (cwd)
-    ranking_cols: dict[str, object] = {
-        "submission_id": result.submission_ids,
-        "score": result.scores,
-    }
-    if has_score_unc:
-        ranking_cols["score_std"] = result.score_uncertainty
-    ranking_df = pd.DataFrame(ranking_cols)
-    ranking_df.to_csv(output_dir / "ranking.csv", index=False)
-
-    item_cols: dict[str, object] = dict(result.item_params)
-    if result.item_param_uncertainty is not None:
-        for key, std in result.item_param_uncertainty.items():
-            item_cols[f"{key}_std"] = std
-    item_df = pd.DataFrame(item_cols)
-    item_df.insert(0, "task_id", [str(t) for t in metric.dataset.task_ids])
-    item_df.to_csv(output_dir / "item_params.csv", index=False)
+    result.save(output_dir)
 
     if hasattr(ranking_algorithm, "best_loss"):
         (output_dir / "loss.txt").write_text(f"{ranking_algorithm.best_loss:.6f}\n")

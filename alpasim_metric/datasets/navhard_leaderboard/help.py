@@ -273,24 +273,24 @@ def read_ego_state(
 
 @jt.jaxtyped(typechecker=beartype)
 def max_entropy_threshold_sweep(
-    response_matrix: jt.Float[npt.NDArray, "S T"],
+    response_matrix: jt.Float[npt.NDArray, "S N"],
     n_candidates: int = 101,
 ) -> tuple[jt.Float[npt.NDArray, " K"], jt.Float[npt.NDArray, " K"]]:
     """Entropy curve for a grid of candidate thresholds.
 
     For each candidate tau, binarize the response matrix as ``score >= tau``
-    and compute the mean per-task Bernoulli entropy
-    ``mean_t H(p_t) = mean_t [-p_t log p_t - (1-p_t) log(1-p_t)]``, where
-    ``p_t`` is the fraction of subjects passing task ``t``. Tasks where
+    and compute the mean per-item Bernoulli entropy
+    ``mean_n H(p_n) = mean_n [-p_n log p_n - (1-p_n) log(1-p_n)]``, where
+    ``p_n`` is the fraction of subjects passing item ``n``. Items where
     everyone passes or everyone fails contribute zero. Candidates span
     ``[min, max]`` of the response matrix at equally spaced points.
 
     Args:
-        response_matrix: (S, T) continuous per-subject per-task scores.
+        response_matrix: (S, N) continuous per-subject per-item scores.
         n_candidates: Number of threshold candidates along the range.
 
     Returns:
-        ``(taus, entropies)`` — candidate thresholds and their mean per-task
+        ``(taus, entropies)``: candidate thresholds and their mean per-item
         Bernoulli entropy.
     """
     lo = float(response_matrix.min())
@@ -307,17 +307,17 @@ def max_entropy_threshold_sweep(
 
 @jt.jaxtyped(typechecker=beartype)
 def max_entropy_threshold(
-    response_matrix: jt.Float[npt.NDArray, "S T"],
+    response_matrix: jt.Float[npt.NDArray, "S N"],
     n_candidates: int = 101,
 ) -> float:
-    """Threshold that maximizes mean per-task Bernoulli entropy.
+    """Threshold that maximizes mean per-item Bernoulli entropy.
 
     Args:
-        response_matrix: (S, T) continuous per-subject per-task scores.
+        response_matrix: (S, N) continuous per-subject per-item scores.
         n_candidates: Number of threshold candidates along the range.
 
     Returns:
-        The candidate threshold with the largest mean per-task entropy.
+        The candidate threshold with the largest mean per-item entropy.
     """
     taus, entropies = max_entropy_threshold_sweep(response_matrix, n_candidates)
     return float(taus[int(np.argmax(entropies))])

@@ -18,9 +18,9 @@ where:
     alpha = (theta_s / delta_n) ^ a_n
     beta  = ((1 - theta_s) / (1 - delta_n)) ^ a_n
 
-- theta_s: ability of submission s, in (0, 1)
-- delta_n: difficulty of scene n, in (0, 1)
-- a_n:     discrimination of scene n, real-valued
+- theta_s: ability of subject s, in (0, 1)
+- delta_n: difficulty of item n, in (0, 1)
+- a_n:     discrimination of item n, real-valued
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ _AB_MAX = 50.0
 
 
 class Beta3Irt(RankingAlgorithm):
-    """Rank submissions using the Beta^3-IRT model.
+    """Rank subjects using the Beta^3-IRT model.
 
     Continuous scores in (0, 1) are modelled directly — no binarization.
 
@@ -93,19 +93,19 @@ class Beta3Irt(RankingAlgorithm):
     def fit(
         self,
         response_matrix: jt.Float[npt.NDArray, "S N"],
-        submission_ids: list[str],
-        scene_tokens: list[str],
+        subject_ids: list[str],
+        item_ids: list[str],
     ) -> RankingResult:
         """Fit Beta3-IRT and rank by latent ability.
 
         Args:
-            response_matrix: Per-submission per-scene float scores in [0, 1].
-            submission_ids: Submission directory names.
-            scene_tokens: Scene token strings.
+            response_matrix: Per-subject per-item float scores in [0, 1].
+            subject_ids: Subject identifiers.
+            item_ids: Item identifiers.
 
         Returns:
             Ranking ordered by ability (best first). item_params contains
-            "difficulty" and "discrimination" in scene_tokens order.
+            "difficulty" and "discrimination" in item_ids order.
         """
         set_seed(self.seed)
         pyro.clear_param_store()
@@ -118,7 +118,7 @@ class Beta3Irt(RankingAlgorithm):
             device=dev,
         )
 
-        # Data-informed prior for difficulty: Beta(sum(1-x), sum(x)) per scene
+        # Data-informed prior for difficulty: Beta(sum(1-x), sum(x)) per item
         col_sum = response_matrix.sum(axis=0).astype(np.float32)
         delta_a = torch.tensor(S - col_sum, dtype=torch.float32, device=dev).clamp(
             min=_EPS
@@ -237,10 +237,6 @@ class Beta3Irt(RankingAlgorithm):
         # Extract point estimates from guide parameters
         abilities = torch.sigmoid(pyro.param("theta_loc")).detach().cpu().numpy()
         difficulty = torch.sigmoid(pyro.param("delta_loc")).detach().cpu().numpy()
-        if self.fixed_a:
-            discrimination = np.full(N, self.a_prior_mean, dtype=np.float32)
-        else:
-            discrimination = pyro.param("a_loc").detach().cpu().numpy()
 
         # Posterior std. theta/delta live in logit space (pre-sigmoid Normal);
         # propagate to the displayed (0,1)-space via delta method:
@@ -251,18 +247,14 @@ class Beta3Irt(RankingAlgorithm):
         difficulty_std = (difficulty * (1.0 - difficulty) * delta_scale).astype(
             np.float32
         )
-        item_param_uncertainty = {"difficulty": difficulty_std}
-        if not self.fixed_a:
-            item_param_uncertainty["discrimination"] = (
-                pyro.param("a_scale").detach().cpu().numpy().astype(np.float32)
-            )
 
         order = np.argsort(-abilities)
 
         return RankingResult(
-            submission_ids=[submission_ids[i] for i in order],
+            subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
-            item_params={"difficulty": difficulty, "discrimination": discrimination},
+            item_ids=list(item_ids),
+            difficulties=difficulty.astype(np.float32),
             score_uncertainty=ability_std[order],
-            item_param_uncertainty=item_param_uncertainty,
+            difficulty_uncertainty=difficulty_std,
         )
