@@ -1,4 +1,4 @@
-# 1PL-IRT Ranking Reliability on NavHard
+# 1PL Prototype
 
 ```{contents}
 :local:
@@ -122,10 +122,37 @@ Relative to the baseline ranking (mean EPDMS, `avg_epdms`), the 1PL fit shifts s
 
 **Table 3.** Per-team rank under the `avg_epdms` baseline vs the 20-seed 1PL fit. `rank_delta = baseline_rank − mean_1pl_rank`; `rank_delta_std` is the std of this quantity across seeds. Rows sorted ascending by `rank_delta` (most-promoted-by-1PL first). Colour scale on `rank_delta` is RdYlGn, symmetric around 0.
 
+## Temporal Development
+
+**Question:** How does the 1PL-IRT leaderboard diverge from the `avg_epdms` baseline as submissions arrive chronologically? Does the reordering pattern observed on the full leaderboard appear from the start, or does it build up over time?
+
+**Setup.** NavHard, 47 submissions with a valid `submitted_at` (orphans without metadata are dropped via `datasets.exclude_no_timestamp=true`). 225 routes, binary EPDMS responses after threshold. Two sweeps over every temporal cutoff $k \in \{5, \dots, 47\}$: `1pl_irt` x `seed=range(0,20)` (860 jobs) and `avg_epdms` deterministic (43 jobs). Hyperparameters are those chosen above and committed to `1pl_irt.yaml`.
+
+At each cutoff the slider shows one table. Two distinct deltas appear in each row:
+
+- **`Δ rank` (column):** cross-estimator gap at fixed time. Same delta visualised in [section 1.3.5](#1pl-reorders-the-baseline-ranking).
+- **`Δ step` (column):** within-estimator movement across time, i.e. how much 1PL reshuffles the leaderboard as new submissions appear.
+
+| column | definition |
+|---|---|
+| `Δ step` | 1PL-rank movement since the previous cutoff. `▲ +N` = rose `N`; `▼ -N` = fell `N`; `★` = new entry; `=` = unchanged. Colored navy / burgundy / green. |
+| `team` | `<team>-<n>`, where `n` is the submission's 1-based index within its team |
+| `baseline_rank` | rank under `avg_epdms` at this cutoff |
+| `1pl_rank` | mean rank across 20 seeds under 1PL at this cutoff |
+| `Δ rank` | `baseline_rank - 1pl_rank`, averaged across seeds (positive = 1PL promotes the team relative to the baseline). RdYlGn gradient, symmetric around zero |
+| `Δ rank std` | seed-std of `baseline_rank - 1pl_rank` at this cutoff |
+
+Rows are sorted ascending by `1pl_rank` (best 1PL team first). **Interesting steps:** 20, 36, 43.
+
+```{raw} html
+:file: slider.html
+```
+
 ## Conclusions
 
 - Up to an affine transform of the latent scale, the fit recovers the same ordering on every seed.
 - Rank is stable at the top and bottom of the leaderboard (six teams at each end) and varies by $\sim 5$ positions among interior teams.
 - Posterior uncertainty concentrates at low skill and high difficulty (response saturation) and is decoupled from rank instability.
+- The 1PL reordering of the baseline is stable: the `Δ rank` pattern at the full cutoff is already visible at $k \approx 20$ and does not change materially as further submissions arrive.
 - Publish rankings averaged over seeds. Collapse adjacent teams whose credible intervals overlap into tied bands.
 - Residual rank variation among interior teams reflects the data, not the estimator. Reducing it requires more or harder routes, or a continuous likelihood ($\beta^3$-IRT), not estimator tuning.
