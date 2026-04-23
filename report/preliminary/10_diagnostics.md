@@ -1,42 +1,5 @@
 # Diagnostics
 
-## Hierarchy-SVI
-
-The name is misleading: this is an optimisation schedule, not a hierarchical prior. Priors are unchanged. "Hierarchy" refers to alternating between the *local* level of the model (per-subject $\theta_s$, per-item $\beta_n$) and the *global* level (per-item discrimination $\alpha_n$, shared across every response to item $n$).
-
-### The sign-flip
-
-$\beta^3$-IRT has a discrete likelihood symmetry: flipping $\alpha_n \to -\alpha_n$ and $(\theta_s, \beta_n) \to (1 - \theta_s, 1 - \beta_n)$ leaves every response probability unchanged. The posterior therefore has two symmetric modes, one on each side of $\alpha = 0$. The consequence for ranking is destructive: if a run lands in the mirror mode, the best subject has $\hat\theta_s \approx 0.1$ instead of $0.9$, and the rank order inverts.
-
-Joint SVI is gradient descent on all latents at once. Early in training $(\theta, \beta)$ sit near $0.5$ and the gradient on $\alpha$ is weak and noisy, so $\alpha_n$ can cross zero and drag the locals into the mirror basin. Once there the ELBO is locally just as high, and the optimiser will not come back.
-
-### The fix
-
-The fix {cite}`Chen2019AISTATS` breaks the joint update into two phases. Freeze $\alpha$ for several SVI steps while $(\theta, \beta)$ concentrate away from $0.5$, then update $\alpha$ once with the locals frozen. The anchoring logic: once $(\theta, \beta)$ have picked a side, the sign of $\alpha$ needed to fit the data is unambiguous, so the $\alpha$-step has a clean ascent direction. The schedule is *preventive*. It keeps training out of the mirror basin, rather than correcting afterwards.
-
-```python
-# Hierarchy-SVI: same SVI inner loop as plain SVI, but only a subset of
-# phi is trainable at a time. Freezing alpha while (theta, beta) settle
-# prevents alpha from drifting across zero into the mirror mode.
-
-for epoch in range(T):
-    # --- local phase: learn subject and item latents ---
-    # Freeze alpha (turn off its gradients); unfreeze (theta, beta).
-    # Run local_iter SVI steps: alpha is held fixed, (theta, beta) update.
-    freeze(alpha_params)
-    unfreeze(theta_params, beta_params)
-    for _ in range(local_iter):                 # beta3_IRT repo: 10
-        svi.step(X)                             # one ELBO gradient step
-
-    # --- global phase: learn discrimination ---
-    # Flip the freeze pattern; take one SVI step on alpha only.
-    freeze(theta_params, beta_params)
-    unfreeze(alpha_params)
-    svi.step(X)
-```
-
-Freezing is implemented by toggling `requires_grad` on the variational parameters each phase.
-
 ## Rank stability diagnostics
 
 Three scalar summaries describe the ordering end-to-end, complementing per-subject intervals:
@@ -46,27 +9,6 @@ Three scalar summaries describe the ordering end-to-end, complementing per-subje
 - Per-subject rank entropy $H_s = -\sum_k p_{s,k} \log p_{s,k}$ with $p_{s,k} = P(r_s = k)$. Entropy near $\log S$ means subject $s$'s rank is effectively uniform across replicates.
 
 Two axes of stability are worth reporting side by side: a data-side $W$ from the item bootstrap, and a training-side $W$ from seed refits. If data-side $W$ is high but seed $W$ is low, the optimiser is the dominant noise source rather than the benchmark. {cite}`Goldstein1996JRSSA` makes the broader case that a ranking is useful only to the extent these stability summaries are high; a league table with $W \approx 0.5$ is not a ranking.
-
-## Item Characteristic Curve (ICC)
-
-The Item Characteristic Curve for item $n$ is the map $\theta \mapsto \mathbb{E}[X_{s,n} \mid \theta]$: the expected response of a subject with ability $\theta$. For Bernoulli likelihoods (1PL, 2PL) this coincides with $P(X_{s,n} = 1 \mid \theta)$; for $\beta^3$-IRT it is the mean of the Beta likelihood.
-
-| Model         | ICC                                                                                                      | Shape behaviour                                                                         |
-| ------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| 1PL           | $\sigma(\theta - \beta_n)$                                                                               | same slope for every item; only the midpoint $\beta_n$ varies                           |
-| 2PL           | $\sigma(\alpha_n(\theta - \beta_n))$                                                                     | per-item slope $\alpha_n$: steep means sharply discriminating, flat means uninformative |
-| $\beta^3$-IRT | $\sigma\!\left(\alpha_n \left(\log\frac{\theta}{1-\theta} - \log\frac{\beta_n}{1-\beta_n}\right)\right)$ | richer family indexed by $\alpha_n$, see next table                                     |
-
-For $\beta^3$-IRT, the $\alpha_n$ exponent produces four qualitatively different ICC shapes:
-
-| $\alpha_n$         | ICC shape               | Meaning                           |
-| ------------------ | ----------------------- | --------------------------------- |
-| $\alpha_n > 1$     | sigmoid                 | standard discriminating item      |
-| $\alpha_n = 1$     | parabola, vertex at 0.5 | medium discrimination             |
-| $0 < \alpha_n < 1$ | anti-sigmoid            | weak discrimination               |
-| $\alpha_n < 0$     | mirrored                | flags noisy or mis-labelled items |
-
-The sign-flip in the last row is a genuine non-identifiability, not just a diagnostic. Joint SVI can drift into the mirror mode and needs a dedicated alternating-update schedule to stay on the correct branch {cite}`Chen2019AISTATS`.
 
 ## Non-parametric IRT: the Mokken $H$ diagnostic
 

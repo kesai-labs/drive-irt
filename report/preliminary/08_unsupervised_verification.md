@@ -30,23 +30,27 @@ The first term flags a planner confidently below route difficulty who still pass
 
 Note: in psychometrics, person-fit statistics are designed to detect invalid human responses: cheating, guessing, or inattention. That framing does not transfer directly. A planner with a high $\sum_n g_{s,n}$ is not "cheating"; it either has a corrupted or misassigned submission (the closest analogue, where discarding makes sense) or it genuinely specialises in a way the one-dimensional IRT model cannot represent. The two cases require different responses, and $g_{s,n}$ alone cannot distinguish them.
 
+## Item-fit
 
-## Posterior predictive model checking
+**Infit and Outfit.** Both statistics summarise how well each route's observed scores match the model's predictions, but they weight residuals differently.
 
-The core question is: if the fitted model were true, would it generate data that looks like the real data? Posterior predictive model checking (PPMC) answers this by simulation {cite}`Sinharay2006Psychometrika`. Draw samples from the fitted posterior, use each sample to simulate a fake response matrix, and compare a chosen statistic between the fake matrices and the real one. If the real statistic is far outside the range seen in the simulations, the model is misfitting.
+For each cell, the standardised residual is
 
-**Algorithm.**
+$$z_{s,n} = \frac{X_{s,n} - \hat p_{s,n}}{\sqrt{\hat p_{s,n}(1 - \hat p_{s,n})}}$$
 
-1. Draw $T$ posterior samples $(\theta^{(t)}, \beta^{(t)}, \alpha^{(t)})$ from the fitted posterior.
-2. For each sample, simulate a replicated matrix $X^{\text{rep},(t)}$ from the forward model.
-3. Compute the fraction of violated cells $D = \frac{1}{SN}\sum_{s,n} g_{s,n}$ on both the real data and each replicated matrix.
-4. The posterior predictive $p$-value is $\mathrm{PPP} = \Pr(D(X^{\text{rep}}) \ge D(X) \mid X)$. A PPP near 0 means the real data has far more violations than the model ever generates, which is evidence of misfit.
+where $\hat p_{s,n} = \sigma(\alpha_n(\theta_s - \beta_n))$ is the model's predicted pass probability. Outfit is the unweighted mean of squared residuals across all planners for route $n$:
 
-This also solves the threshold problem for $g_{s,n}$: rather than choosing an arbitrary cutoff for "how many violations is too many", the distribution of $D(X^{\text{rep}})$ gives the null expectation under a well-fitting model. A planner or route is flagged when its observed violation count exceeds what the model would produce by chance.
+$$\text{Outfit}_n = \frac{1}{S}\sum_s z_{s,n}^2.$$
 
-## Item-fit and local independence
+It is sensitive to outliers: a single planner who is far from the route's difficulty (very easy or very hard) dominates the sum. Infit down-weights those distant planners:
 
-**Infit and Outfit.** For each route, compute the residuals $(X_{s,n} - \hat X_{s,n})$ across all planners and summarise their squared magnitude. A route with large residuals is noisier than the model expects and is a candidate for removal or inspection.
+$$\text{Infit}_n = \frac{\sum_s \hat p_{s,n}(1-\hat p_{s,n})\, z_{s,n}^2}{\sum_s \hat p_{s,n}(1-\hat p_{s,n})}.$$
+
+The weight $\hat p_{s,n}(1-\hat p_{s,n})$ is maximised when the match is closest (probability near 0.5) and shrinks toward zero when the outcome is a foregone conclusion. Infit therefore reflects misfit in the zone where the route is actually informative.
+
+Both statistics have expected value 1.0 under a well-fitting model. Values substantially above 1 indicate more noise than the model predicts (the route is erratic); values well below 1 indicate less variance than expected (the route is redundant or too easy/hard for the planner pool). In educational testing, the conventional flags are $> 1.3$ for underfit and $> 1.5$ for serious underfit, but these cutoffs should be treated as rough guides rather than hard rules. A route flagged by either statistic is a candidate for inspection or removal.
+
+## Local independence
 
 **Yen's $Q_3$.** IRT assumes that once you know a planner's ability $\theta$, its scores on any two routes are independent. Routes that share a scenario generator, map, or traffic seed will violate this: planners that do well on one will tend to do well on the other for reasons the model has not captured. $Q_3$ checks this directly: compute residuals for every route, then measure the Pearson correlation between pairs:
 
