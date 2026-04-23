@@ -14,7 +14,7 @@ The input shape is fixed:
 
 | Parameter-uncertainty output                                 | Path to rank readouts                                                                          |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| $B$ replicates $\{\theta^{(b)}\}$ (bootstrap, NUTS draws)    | Rank inside each replicate, then post-process                                                  |
+| $B$ replicates $\{\theta^{(b)}\}$ (bootstrap, MCMC draws)    | Rank inside each replicate, then post-process                                                  |
 | Gaussian SE on each $\hat\theta_s$ (variational $\sigma$)    | Draw $\theta^{(b)} \sim \mathcal{N}(\hat\theta, \hat\Sigma)$, then proceed as above            |
 
 For the two fitters in use:
@@ -22,7 +22,7 @@ For the two fitters in use:
 | Fitter         | Replicate source                                                          |
 | -------------- | ------------------------------------------------------------------------- |
 | Mean-field SVI | Sample $\theta^{(b)} \sim q_\phi$, or wrap the fit in an item bootstrap   |
-| NUTS           | Posterior draws directly                                                  |
+| MCMC           | Posterior draws directly                                                  |
 
 Six readouts, ordered from lightest to most information-rich. Rows one through three are the working summaries a leaderboard shows; rows four through six recover the joint, decision-theoretic, and stability pictures the first three miss.
 

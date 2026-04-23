@@ -1,8 +1,5 @@
-# If not null, binarize the response matrix at this threshold (score >=
-# threshold -> 1). Mutually exclusive with `automatic_threshold`.
-threshold: null
+_target_: alpasim_metric.datasets.SyntheticDataset
 
-# If true, pick the threshold that maximizes the mean per-task Bernoulli
-# entropy of the binarized matrix (most informative split for IRT). Ignored
-# when `threshold` is non-null.
-automatic_threshold: false
+n_subjects: 20
+n_items: 100
+seed: 0

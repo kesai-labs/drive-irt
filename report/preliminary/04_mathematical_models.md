@@ -142,7 +142,7 @@ q(\beta_n)  &= \sigma\!\left(\mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n})\right)
 q(\alpha_n) &= \mathcal{N}(\mu_{\alpha,n}, \sigma_{\alpha,n})
 \end{aligned}$$
 
-The logit-Normal for $\theta, \beta$ is a standard trick: sample from an unconstrained Normal, squash through a sigmoid, and land in $(0, 1)$. This keeps the guide differentiable for SVI while respecting the latent's support. Unused under NUTS.
+The logit-Normal for $\theta, \beta$ is a standard trick: sample from an unconstrained Normal, squash through a sigmoid, and land in $(0, 1)$. This keeps the guide differentiable for SVI while respecting the latent's support. Unused under MCMC.
 :::
 
 ## References

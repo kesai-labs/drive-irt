@@ -12,7 +12,7 @@ Synthetic experiments answer target (1). Generate from known $(\theta^\star, \be
 
 **Bias and RMSE.** Per-subject and per-item $\|\hat\theta - \theta^\star\|_2$ and Spearman $\rho(\hat\theta, \theta^\star)$. Rank correlation matters more than raw RMSE for a benchmark whose output is a ranking.
 
-**Coverage.** Does the 90% posterior interval contain $\theta_s^\star$ 90% of the time? Coverage directly validates the rank-CI claim. Mean-field SVI is known to under-report spread by roughly a factor of two in published IRT benchmarks {cite}`Natesan2016FP`, so coverage will be optimistic unless the interval is widened by a bootstrap or NUTS.
+**Coverage.** Does the 90% posterior interval contain $\theta_s^\star$ 90% of the time? Coverage directly validates the rank-CI claim. Mean-field SVI is known to under-report spread by roughly a factor of two in published IRT benchmarks {cite}`Natesan2016FP`, so coverage will be optimistic unless the interval is widened by a bootstrap or MCMC.
 
 **Misspecification stress-tests.** Generate from $\beta^3$-IRT, binarise at a threshold $\tau$, and fit 1PL; generate with two correlated ability dimensions and fit the one-dimensional model; generate with route clusters that share a scenario map and fit the independence model. Measure how much rank order degrades under each violation. This is where the structural assumptions are interrogated.
 

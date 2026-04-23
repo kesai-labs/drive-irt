@@ -21,7 +21,6 @@ Three algorithms cover every case in practice:
 | -------------- | ----------- | ------------------------------------------------ |
 | Mean-field SVI | variational | default; large $S, N$; first-pass estimate       |
 | MCMC           | sampling    | $S$ in the hundreds; calibrated intervals needed |
-| Hierarchy-SVI  | variational | $\beta^3$-IRT only; guards against the sign-flip |
 
 Run SVI first. Run MCMC on the same model to check SVI is not missing structure.
 

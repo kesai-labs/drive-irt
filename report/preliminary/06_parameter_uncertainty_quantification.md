@@ -17,10 +17,10 @@ Five recipes. The first four treat the training pipeline as deterministic and ta
 | Non-parametric bootstrap        | Any    | Resample items or subjects                           | $B \times$ one fit  | Rows / columns are i.i.d.      | Wrap the existing SVI fit in a column-resample loop (minor)            |
 | Variational per-factor $\sigma$ | SVI    | Guide parameters                                     | Free, from the fit  | Factors are independent        | None: current baseline, but known to under-report spread               |
 | Parametric bootstrap            | Any    | Simulate from fitted model                           | $B \times$ one fit  | Model is the truth             | Same loop as non-parametric plus a Beta simulator (minor)              |
-| Posterior percentile / HDI      | NUTS   | MCMC draws                                           | One long MCMC run   | Exact in the sample limit      | Swap fitter from SVI to NUTS (major); gold standard for paper figures  |
+| Posterior percentile / HDI      | MCMC   | MCMC draws                                           | One long MCMC run   | Exact in the sample limit      | Swap fitter from SVI to MCMC (major); gold standard for paper figures  |
 | Seed variance                   | Any    | Refits over many seeds, aggregated after linking     | $N_\text{seed}$ fits | Seeds proxy training-side noise | None: seed multirun already runs; adds a cross-seed linking step       |
 
-The first row is the single biggest-bang-for-buck change: keep the existing SVI fitter, wrap it in a resample loop, get model-agnostic intervals that do not trust the likelihood form. The mean-field $\sigma$ we already report is cheap but optimistic (under-reports spread by roughly a factor of two in published IRT benchmarks {cite}`Natesan2016FP`), so it is a first-pass signal rather than a paper-grade interval. NUTS is the gold standard but costs a fitter swap. Seed variance is orthogonal to the first four and captures a different source of noise (training path, not data sampling).
+The first row is the single biggest-bang-for-buck change: keep the existing SVI fitter, wrap it in a resample loop, get model-agnostic intervals that do not trust the likelihood form. The mean-field $\sigma$ we already report is cheap but optimistic (under-reports spread by roughly a factor of two in published IRT benchmarks {cite}`Natesan2016FP`), so it is a first-pass signal rather than a paper-grade interval. MCMC is the gold standard but costs a fitter swap. Seed variance is orthogonal to the first four and captures a different source of noise (training path, not data sampling).
 
 ## Non-parametric bootstrap
 
@@ -48,7 +48,7 @@ Mean-field SVI fits a guide $q_\phi = \prod_k \mathcal{N}(\mu_k, \sigma_k)$ (or 
 
 $$\mathrm{CI}(\theta_s) \;\approx\; \hat\theta_s \;\pm\; 1.96\, \sigma_{\theta, s}.$$
 
-Cheap and in-band with the fit. This is what we currently report. But mean-field ignores posterior correlations and routinely under-reports spread by roughly a factor of two in published IRT benchmarks {cite}`Natesan2016FP`. Use as a first-pass signal, cross-check with a bootstrap or NUTS for any figure that appears in a paper.
+Cheap and in-band with the fit. This is what we currently report. But mean-field ignores posterior correlations and routinely under-reports spread by roughly a factor of two in published IRT benchmarks {cite}`Natesan2016FP`. Use as a first-pass signal, cross-check with a bootstrap or MCMC for any figure that appears in a paper.
 
 | Piece       | Variational $\sigma$                                                     |
 | ----------- | ------------------------------------------------------------------------ |
@@ -79,11 +79,11 @@ $$\mathrm{CI}(\theta_s) = \big[Q_{0.025}(\hat\theta_s^{(1:B)}),\; Q_{0.975}(\hat
 | Cost              | $B$ full refits                                                       |
 | Limitations       | Underestimates uncertainty if the model is misspecified               |
 
-Well-suited to SVI (seconds per fit), prohibitive with NUTS. Dominated by the non-parametric version when we do not want to bet on the likelihood being correctly specified.
+Well-suited to SVI (seconds per fit), prohibitive with MCMC. Dominated by the non-parametric version when we do not want to bet on the likelihood being correctly specified.
 
-## Posterior credible intervals (NUTS)
+## Posterior credible intervals (MCMC)
 
-Given $T$ NUTS draws $\{\theta^{(t)}\}_{t=1}^T$ (typical: $1000$ warmup, $T = 1000$ kept), every subject's posterior is already available as a sample cloud. Two readouts:
+Given $T$ MCMC draws $\{\theta^{(t)}\}_{t=1}^T$ (typical: $1000$ warmup, $T = 1000$ kept), every subject's posterior is already available as a sample cloud. Two readouts:
 
 $$\mathrm{Percentile\ CI}_s = \big[Q_{0.025}\big(\theta_s^{(1:T)}\big),\; Q_{0.975}\big(\theta_s^{(1:T)}\big)\big], \qquad \mathrm{HDI}_s = \text{shortest interval containing 95\% of } \theta_s^{(1:T)}.$$
 
@@ -94,11 +94,11 @@ $$\mathrm{Percentile\ CI}_s = \big[Q_{0.025}\big(\theta_s^{(1:T)}\big),\; Q_{0.9
 | Invariance | Invariant to monotone reparameterisation    | Depends on parameterisation                          |
 | Routine    | `numpy.percentile`                          | `arviz.hdi`                                          |
 
-Report HDI when the posterior is asymmetric; report percentile when reparameterisation-invariance matters. Requires moving off `py-irt`'s default SVI path onto a NUTS fitter (e.g. NumPyro), so the adoption cost is larger than the two bootstraps, but the resulting intervals are the gold standard for a paper figure.
+Report HDI when the posterior is asymmetric; report percentile when reparameterisation-invariance matters. Requires moving off `py-irt`'s default SVI path onto an MCMC fitter (e.g. NumPyro), so the adoption cost is larger than the two bootstraps, but the resulting intervals are the gold standard for a paper figure.
 
 ## Seed ensembling
 
-The four recipes above target *data-side* uncertainty (bootstraps) or *posterior* uncertainty given a single fit (variational $\sigma$, NUTS). Seed variance targets a different axis: randomness introduced by the training procedure itself (initialisation, SGD/Adam trajectory, data shuffling). Running $N_\text{seed}$ fits and reading the empirical spread of $\hat\theta^{(s)}$ captures this directly.
+The four recipes above target *data-side* uncertainty (bootstraps) or *posterior* uncertainty given a single fit (variational $\sigma$, MCMC). Seed variance targets a different axis: randomness introduced by the training procedure itself (initialisation, SGD/Adam trajectory, data shuffling). Running $N_\text{seed}$ fits and reading the empirical spread of $\hat\theta^{(s)}$ captures this directly.
 
 **Algorithm.** For $s = 1, \dots, N_\text{seed}$:
 
