@@ -58,14 +58,6 @@ $$Q_3(n, n') = \mathrm{Corr}_s\!\left(X_{s,n} - \hat X_{s,n},\; X_{s,n'} - \hat 
 
 A value well above zero means those two routes are measuring the same thing twice. The actionable response is to treat them as a cluster rather than independent items, or to drop one.
 
-## Invariance and stability
-
-These checks require only $X$ and are robust to model choice.
-
-**Split-half on items.** Refit on two random halves of routes, compute Spearman $\rho(\hat\theta^{\text{half-1}}, \hat\theta^{\text{half-2}})$. High $\rho$ means the planner ranking is stable to which routes happened to be included. This is the IRT equivalent of split-half reliability. Report alongside the main result; a benchmark with split-half $\rho < 0.8$ does not support the ranking claim.
-
-**Held-out log-likelihood.** Hold out a fraction of cells from $X$, fit on the remainder, predict held-out entries, and compare mean log-likelihood against baselines: the naive row-mean predictor, the column-mean predictor, and a one-way additive model. This is the validation protocol used by Chen et al. to establish $\beta^3$-IRT over prior IRT variants {cite}`Chen2019AISTATS`. For a Bayesian fit, PSIS-LOO {cite}`Vehtari2017STAT` avoids the hard train/test split by reweighting posterior samples and is implemented in ArviZ.
-
 ## References
 
 ```{bibliography}
