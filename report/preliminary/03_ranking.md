@@ -42,19 +42,6 @@ The through-line: observed scores arise from latent traits plus noise. Four dime
 
 The 1PL to 4PL ladder is the core IRT progression. The parameter-versus-subjects tradeoff drives the choice for our regime.
 
-## Choosing a Method
-
-Several families are ruled out by our setting:
-
-- Rank-order models (Plackett-Luce) {cite}`Luce1959Book,Plackett1975AppStat`: require ranked lists; we have continuous scores.
-- Online rating (Elo, Glicko, TrueSkill) {cite}`Elo1978Book,Glickman1999AppStat,Herbrich2007NeurIPS`: require a sequential match stream; planners are refit as a batch.
-- 3PL and 4PL IRT {cite}`Birnbaum1968Book,Barton1981TechReport,Hambleton1991Book`: add guessing and slipping asymptotes for binary items; no response-process meaning on continuous $[0, 1]$ scores, and both need more subjects than we have.
-- Many-facet Rasch, multidimensional IRT, and cognitive-diagnostic models {cite}`Linacre1989Book,Reckase2009Book,DeLaTorre2011Psychometrika,Junker2001APM`: add rater facets, ability vectors, or discrete skills; we assume a single ability dimension (checked by Mokken $H$).
-- Rank-aggregation and tournament methods (Kemeny-Young, Rank Centrality, HodgeRank, Massey, Colley) {cite}`Kemeny1959Daedalus,Dwork2001WWW,Negahban2017OR,Jiang2011MP,Massey1997Thesis,Colley2002TechReport`: target ordinal or head-to-head data; superseded by IRT when a full scoring matrix is available.
-- Learning-to-rank (RankNet, ListNet, GP preference) {cite}`Burges2005ICML,Cao2007ICML,Chu2005ICML`: learn a scoring function from human preference labels; a different problem.
-
-Within what remains, two axes drive the choice: response type and subject-to-item ratio. Continuous scores in $[0, 1]$ point to $\beta^3$-IRT, while binary outcomes fit 1PL or 2PL. At $S \approx 20$ to $200$ subjects, per-item discrimination (the $\alpha_n$ of 2PL and of $\beta^3$-IRT) becomes unstable without strong priors {cite}`Schroeders2025AMPPS,Natesan2016FP`, so 1PL serves as a safer sanity anchor that a more expressive model has to beat.
-
 ## Conclusions
 
 $\beta^3$-IRT {cite}`Chen2019AISTATS` is the natural primary candidate for Alpasim, since it models continuous scores in $[0, 1]$ directly. 1PL serves as the sanity anchor: simple, stable at our subject count, and the baseline that a richer model must beat. 2PL, 3PL, and 4PL require more subjects than we have, and 3PL and 4PL further lack a response-process interpretation outside binary items. Mokken $H$ enters as a diagnostic on unidimensionality rather than a ranker.
