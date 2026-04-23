@@ -22,44 +22,27 @@ Put synthetic first in any results section: it is cheap, it validates the CI mac
 
 ## Person-fit statistics
 
-A person-fit statistic asks, after fitting: does subject $s$'s observed response pattern look like the model expects for someone with estimated ability $\hat\theta_s$? Aberrant planners (broken submissions, mismatched route distributions) show up here.
+For each cell $(s, n)$, check whether the ability and difficulty ordering is consistent with the observed outcome. A cell is a confident violation if the posterior CIs on $\theta_s$ and $\beta_n$ do not overlap but the outcome contradicts the implied ordering:
 
-A Guttman error is a pair of items $(n, n')$ where item $n$ is harder than $n'$ (i.e. $\hat\beta_n > \hat\beta_{n'}$) but subject $s$ passes $n$ and fails $n'$: the harder item was passed and the easier one failed. The count $G(s)$ of all such pairs for subject $s$ is one of the simplest and best-studied person-fit statistics {cite}`Meijer1994APM`.
+$$g_{s,n} = \mathbb{1}\!\left[q_{97.5}(\theta_s) < q_{2.5}(\beta_n)\right] \cdot \mathbb{1}\!\left[X_{s,n} > 0.5\right] + \mathbb{1}\!\left[q_{2.5}(\theta_s) > q_{97.5}(\beta_n)\right] \cdot \mathbb{1}\!\left[X_{s,n} < 0.5\right].$$
 
-For continuous responses and a Bayesian posterior, the uncertainty-aware version replaces a hard threshold on difficulty with a comparison of posterior intervals. For a pair $(n, n')$ to count as a confident Guttman violation, the CIs on $\beta$ must not overlap and the response must contradict the expected order:
+The first term flags a planner confidently below route difficulty who still passes; the second flags the mirror case. The global fraction $\frac{1}{SN}\sum_{s,n} g_{s,n}$ is a single goodness-of-fit number: lower means the fitted ability and difficulty ordering better explains the observed outcomes. Per-subject sums $\sum_n g_{s,n}$ identify aberrant planners; per-item sums $\sum_s g_{s,n}$ identify routes that are systematically misfitting.
 
-$$G_{\text{unc}}(s) = \sum_{n,\,n'} \mathbb{1}\!\left[q_{97.5}(\beta_n) < q_{2.5}(\beta_{n'})\right] \cdot \mathbb{1}\!\left[X_{s,n} > X_{s,n'}\right].$$
+Note: in psychometrics, person-fit statistics are designed to detect invalid human responses: cheating, guessing, or inattention. That framing does not transfer directly. A planner with a high $\sum_n g_{s,n}$ is not "cheating"; it either has a corrupted or misassigned submission (the closest analogue, where discarding makes sense) or it genuinely specialises in a way the one-dimensional IRT model cannot represent. The two cases require different responses, and $g_{s,n}$ alone cannot distinguish them.
 
-The first indicator checks that item $n$ is confidently easier than $n'$; the second checks that subject $s$ nonetheless scored higher on the harder item. A large $G_{\text{unc}}(s)$ flags a planner whose outcomes are hard to explain under the fitted model.
-
-For a single item rather than a pair, the analogous per-cell check is:
-
-$$g_{s,n} = \mathbb{1}\!\left[q_{97.5}(\theta_s) < q_{2.5}(\beta_n)\right] \cdot \mathbb{1}\!\left[X_{s,n} > 0.5\right] + \mathbb{1}\!\left[q_{2.5}(\theta_s) > q_{97.5}(\beta_n)\right] \cdot \mathbb{1}\!\left[X_{s,n} < 0.5\right],$$
-
-where the first term flags a confident "planner well below route difficulty, yet passes" and the second flags the mirror case. Summing $g_{s,n}$ over items gives an item-level decomposition of $G_{\text{unc}}(s)$, useful for identifying which routes drive the aberrance.
 
 ## Posterior predictive model checking
 
-Posterior predictive model checking (PPMC) is the unified Bayesian framework for target (2) {cite}`Sinharay2006Psychometrika`. It subsumes person-fit and item-fit into a single computational template and sidesteps the calibration-bias problem in Section 2.3 because the comparison is always within the same posterior.
+The core question is: if the fitted model were true, would it generate data that looks like the real data? Posterior predictive model checking (PPMC) answers this by simulation {cite}`Sinharay2006Psychometrika`. Draw samples from the fitted posterior, use each sample to simulate a fake response matrix, and compare a chosen statistic between the fake matrices and the real one. If the real statistic is far outside the range seen in the simulations, the model is misfitting.
 
 **Algorithm.**
 
 1. Draw $T$ posterior samples $(\theta^{(t)}, \beta^{(t)}, \alpha^{(t)})$ from the fitted posterior.
 2. For each sample, simulate a replicated matrix $X^{\text{rep},(t)}$ from the forward model.
-3. Choose a discrepancy measure $D(X, \theta, \beta, \alpha)$.
-4. Compute the posterior predictive $p$-value $\mathrm{PPP} = \Pr(D(X^{\text{rep}}) \ge D(X) \mid X)$. A PPP near 0 or 1 flags misfit.
+3. Compute the fraction of violated cells $D = \frac{1}{SN}\sum_{s,n} g_{s,n}$ on both the real data and each replicated matrix.
+4. The posterior predictive $p$-value is $\mathrm{PPP} = \Pr(D(X^{\text{rep}}) \ge D(X) \mid X)$. A PPP near 0 means the real data has far more violations than the model ever generates, which is evidence of misfit.
 
-The choice of $D$ is the critical design decision. Sinharay, Johnson, and Stern (2006) tested many candidates on real test data {cite}`Sinharay2006Psychometrika`; the winners are:
-
-| Discrepancy $D$ | Misfit it catches |
-| --- | --- |
-| Guttman-error count $G$ | Scalogram violations: the most direct test of the ability-difficulty ordering |
-| Item-pair odds ratios | Local dependence between pairs of items (route clusters) |
-| Observed-score distribution | Global distributional misfit; shape of the total-score histogram |
-| Biserial correlations | Discrimination ($\alpha$) misspecification |
-| Per-item residual variance | Heteroskedastic routes |
-
-For our setting, the Guttman-count discrepancy formalises the intuition in Section 2 in a fully Bayesian way: compare the observed $G_{\text{unc}}$ to the distribution of $G_{\text{unc}}^{(t)}$ computed on replicated data drawn from the posterior. A PPP near 0 means the real data has far more Guttman errors than the model expects, which is evidence of structural misfit.
+This also solves the threshold problem for $g_{s,n}$: rather than choosing an arbitrary cutoff for "how many violations is too many", the distribution of $D(X^{\text{rep}})$ gives the null expectation under a well-fitting model. A planner or route is flagged when its observed violation count exceeds what the model would produce by chance.
 
 ## Item-fit and local independence
 
