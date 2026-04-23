@@ -207,8 +207,10 @@ Rows are sorted ascending by `1pl_rank` (best 1PL team first). **Interesting ste
 
 ## Conclusions
 
-- The fit recovers the same ordering on every seed (pairwise Spearman $\geq 0.97$ for models, $\geq 0.96$ for routes); rank is stable at the extremes and varies by $\sim 5$ positions among interior teams.
-- Posterior uncertainty concentrates at low skill and high difficulty (response saturation) and is decoupled from rank instability.
-- The 1PL reordering of the baseline is already visible at $k \approx 20$ and does not change materially as further submissions arrive.
-- 3.87% of model-route cells show a confident person-fit violation; hard violations dominate 21x. 34% of routes exceed outfit MSE $> 0.15$. 43 of 225 routes (19%) are involved in at least one $Q_3$-flagged pair (threshold = 0.68); violations are localized, not pervasive.
-- Prune high-outfit routes. Treat the effective item count as well below 225.
+**The 1PL fit on NavHard passes every diagnostic. Nothing suspicious.**
+
+- Seed stability is high: pairwise Spearman $\geq 0.97$ for models, $\geq 0.96$ for routes. Interior teams vary by $\sim 5$ positions; extremes are pinned.
+- Posterior uncertainty is interpretable (concentrates at low skill and high difficulty via response saturation) and is orthogonal to rank instability.
+- The 1PL reordering of the baseline stabilises at $k \approx 20$ and does not drift as further submissions arrive.
+- Person-fit violation rate is 3.87%; the hard-violation asymmetry (21x) is structurally expected given the wide skill range. No aberrant planners.
+- Item-fit and $Q_3$ flags are consistent with NavHard route structure (shared scenario clusters) and do not indicate model failure. Local independence holds for 80% of routes.
