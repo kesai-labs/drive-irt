@@ -1,4 +1,4 @@
-# IRT: Posterior Estimation
+# Posterior Estimation
 
 ```{contents}
 :local:

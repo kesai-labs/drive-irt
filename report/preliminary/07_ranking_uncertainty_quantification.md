@@ -1,4 +1,4 @@
-# IRT: Ranking Uncertainty Quantification
+# Ranking Uncertainty Quantification
 
 ```{contents}
 :local:
@@ -16,6 +16,13 @@ The input shape is fixed:
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | $B$ replicates $\{\theta^{(b)}\}$ (bootstrap, NUTS draws)    | Rank inside each replicate, then post-process                                                  |
 | Gaussian SE on each $\hat\theta_s$ (variational $\sigma$)    | Draw $\theta^{(b)} \sim \mathcal{N}(\hat\theta, \hat\Sigma)$, then proceed as above            |
+
+For the two fitters in use:
+
+| Fitter         | Replicate source                                                          |
+| -------------- | ------------------------------------------------------------------------- |
+| Mean-field SVI | Sample $\theta^{(b)} \sim q_\phi$, or wrap the fit in an item bootstrap   |
+| NUTS           | Posterior draws directly                                                  |
 
 Six readouts, ordered from lightest to most information-rich. Rows one through three are the working summaries a leaderboard shows; rows four through six recover the joint, decision-theoretic, and stability pictures the first three miss.
 
@@ -153,33 +160,16 @@ A corollary: parameter uncertainty and ranking uncertainty can be weakly or stro
 
 Seed refits produce one ability vector per seed after linking. Treating these as replicates in the algorithms above yields rank readouts (per-subject rank CI, $W$, rank entropy) that capture training-path noise rather than data-side noise. As with parameter uncertainty, seed-derived rank summaries should be reported alongside, not in place of, the data-side ones: the two axes are orthogonal.
 
-## Applied to our benchmark (navhard)
+## Summary
 
-Regime: $S \approx 20$ to $50$ planners, $N = 225$ navhard routes (around 900 after expansion to multiple variants per route), continuous EPDMS scores in $[0, 1]$.
-
-Mapping fitter to replicate source:
-
-| Fitter         | Rank replicate source                                                    |
-| -------------- | ------------------------------------------------------------------------ |
-| Mean-field SVI | Sample $\theta^{(b)} \sim q_\phi$, or wrap the fit in an item bootstrap   |
-| NUTS           | Posterior draws directly                                                  |
-
-Readouts to produce for the leaderboard:
+Readouts to produce for the leaderboard, in order of priority:
 
 1. Per-subject rank CI (marginal, 95%) from $B \ge 500$ item-bootstrap replicates on the SVI fit.
 2. Top-1 and top-3 inclusion probability for the headline "best planner" claim.
 3. Pairwise dominance matrix with Bonferroni over $S(S-1)/2$ pairs. Sharpest significance summary, matches Arena's practice.
-4. One simultaneous rank CI (Bonferroni on replicate quantiles, or KWW if we want closed form). Required whenever a claim is about the full leaderboard.
-5. Kendall's $W$ across bootstrap replicates (data-side stability) and across seeds (training-side stability). Both reported; if seed $W$ is the smaller of the two, the optimiser is the dominant noise source.
+4. One simultaneous rank CI (Bonferroni on replicate quantiles, or KWW for a closed form). Required whenever a claim is about the full leaderboard.
+5. Kendall's $W$ across bootstrap replicates (data-side stability) and across seeds (training-side stability). If seed $W$ is the smaller of the two, the optimiser is the dominant noise source.
 6. Credible set of orderings only for the final paper figure, and only if the leaderboard has a visibly crowded region where the point rank is suspect.
-
-Pipeline for the benchmark:
-
-1. Ranking backbone: $\beta^3$-IRT on native continuous scores.
-2. Sanity anchor: 1PL on binarised scores, fitted with NUTS.
-3. Scale-quality gate: compute Mokken $H$. If $H < 0.4$, flag unidimensionality.
-4. Intervals: item bootstrap as the primary CI, variational $\sigma$ as a cheap overlay, NUTS HDIs only for the final headline figure.
-5. Stability probe: report seed $W$ alongside bootstrap $W$. If seed spread exceeds posterior width, the optimiser is the dominant noise source, not the data.
 
 ## References
 

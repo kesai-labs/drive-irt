@@ -1,4 +1,4 @@
-# IRT: Parameter Uncertainty Quantification
+# Parameter Uncertainty Quantification
 
 ```{contents}
 :local:
@@ -96,7 +96,7 @@ $$\mathrm{Percentile\ CI}_s = \big[Q_{0.025}\big(\theta_s^{(1:T)}\big),\; Q_{0.9
 
 Report HDI when the posterior is asymmetric; report percentile when reparameterisation-invariance matters. Requires moving off `py-irt`'s default SVI path onto a NUTS fitter (e.g. NumPyro), so the adoption cost is larger than the two bootstraps, but the resulting intervals are the gold standard for a paper figure.
 
-## Seed variance
+## Seed ensembling
 
 The four recipes above target *data-side* uncertainty (bootstraps) or *posterior* uncertainty given a single fit (variational $\sigma$, NUTS). None of them sees the randomness introduced by the training procedure itself: initialisation of variational parameters, SGD/Adam trajectory, data shuffling during the fit. Running the same fit with $N$ different seeds and reading the empirical spread of $\hat\theta^{(s)}$ across seeds targets exactly this axis.
 
@@ -130,12 +130,6 @@ Cheap diagnostics before computing seed statistics: histogram $\hat\alpha_n$ per
 For 1PL the continuous shift is the only symmetry and linking is sufficient. For $\beta^3$-IRT, add a sign-alignment pass: if $\hat\alpha^{(s)}$ correlates negatively with a reference, flip that seed by $(\alpha, \theta, \beta) \to (-\alpha, 1 - \theta, 1 - \beta)$ before aggregation. If a large fraction of seeds land in the mirror basin, switch to an optimiser schedule designed to guard against it, or to NUTS with careful initialisation.
 
 **Practical use.** Treat seed variance as a complementary diagnostic alongside one of the first four recipes. If seed spread exceeds the posterior CI width, the optimiser is the dominant noise source rather than the data or the model, and posterior-only intervals understate real uncertainty. If seed spread is small compared to the posterior CI, single-seed reporting is defensible. A linking step, plus mode-alignment for $\beta^3$-IRT, is a prerequisite for meaningful seed aggregation.
-
-## Applied to our benchmark (navhard)
-
-Regime: $S \approx 20$ to $50$ planners, $N = 225$ navhard routes (around 900 after expansion to multiple variants per route), continuous EPDMS scores in $[0, 1]$.
-
-Pragmatic recommendation: keep the SVI fitter and use the non-parametric item bootstrap ($B \ge 500$) as the primary parameter CI. Retain the guide $\sigma_k$ as a cheap sanity overlay. Move to NUTS percentile / HDI only for the final paper figure if the bootstrap intervals hint at posterior skew.
 
 ## References
 

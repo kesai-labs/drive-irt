@@ -1,4 +1,4 @@
-# IRT: Mathematical Models
+# Mathematical Models
 
 ```{contents}
 :local:
