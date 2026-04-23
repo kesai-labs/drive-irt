@@ -136,3 +136,18 @@ bash scripts/submit_all_navhard_evaluations.sh
 ```
 
 Outputs are saved to `outputs/navhard_evaluations/`.
+
+
+### Visualize Data
+
+Plot the ground truths to `outputs/gt_visualizations_bev`
+
+```bash
+python3 scripts/visualize_scenes.py
+```
+
+And save submisions plots to `outputs/submission_visualizations`
+
+```bash
+python3 scripts/visualize_submissions.py
+```

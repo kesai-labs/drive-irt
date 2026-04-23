@@ -25,6 +25,7 @@ class NavHardLeaderboard(Dataset):
         exclude_no_timestamp: bool = False,
         team_names_conversion: dict[str, str] | None = None,
         n_first_by_time: int | None = None,
+        number_submissions: bool = True,
         threshold: float | None = None,
         automatic_threshold: bool = False,
     ) -> None:
@@ -46,6 +47,10 @@ class NavHardLeaderboard(Dataset):
             n_first_by_time: Keep only the first ``n_first_by_time`` submissions
                 in ``submitted_at`` order (applied after dedup / exclusion).
                 ``None`` keeps all.
+            number_submissions: If True, append a per-team temporal index to
+                each ``team_name`` (e.g. ``"Davar-1"``, ``"Davar-2"``), ordered
+                by ``submitted_at`` (submissions without a timestamp sort last).
+                Applied after ``team_names_conversion`` and ``n_first_by_time``.
             threshold: If not None, binarize the response matrix as
                 ``score >= threshold``. Mutually exclusive with
                 ``automatic_threshold``.
@@ -63,6 +68,7 @@ class NavHardLeaderboard(Dataset):
         self.exclude_no_timestamp = exclude_no_timestamp
         self.team_names_conversion = team_names_conversion or {}
         self.n_first_by_time = n_first_by_time
+        self.number_submissions = number_submissions
         self.threshold = threshold
         self.automatic_threshold = automatic_threshold
 
@@ -85,6 +91,14 @@ class NavHardLeaderboard(Dataset):
             submissions = sorted(submissions, key=lambda s: s.submitted_at)[
                 : self.n_first_by_time
             ]
+
+        if self.number_submissions:
+            team_counter: dict[str, int] = {}
+            for s in sorted(
+                submissions, key=lambda s: (s.submitted_at is None, s.submitted_at)
+            ):
+                team_counter[s.team_name] = team_counter.get(s.team_name, 0) + 1
+                s.team_name = f"{s.team_name}-{team_counter[s.team_name]}"
 
         scores = {s.eval_dir: s.scores for s in submissions}
         df = pd.DataFrame(scores).T  # (subjects × items)
@@ -116,5 +130,6 @@ class NavHardLeaderboard(Dataset):
             f" excluded={n_before_exclude - len(submissions)},"
             f" exclude_no_timestamp={self.exclude_no_timestamp},"
             f" n_first_by_time={self.n_first_by_time},"
+            f" number_submissions={self.number_submissions},"
             f" chosen_threshold={chosen_threshold})"
         )

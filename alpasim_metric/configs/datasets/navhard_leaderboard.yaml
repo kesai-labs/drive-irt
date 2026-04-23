@@ -30,6 +30,11 @@ team_names_conversion: {
 # Used to sweep temporal snapshots of the leaderboard via Hydra multirun.
 n_first_by_time: null
 
+# Append a per-team temporal index to each team_name (e.g. "Davar-1",
+# "Davar-2"), ordered by submitted_at. Applied after team_names_conversion
+# and n_first_by_time.
+number_submissions: true
+
 # If not null, binarize the response matrix at this threshold (score >=
 # threshold -> 1). Mutually exclusive with `automatic_threshold`.
 threshold: null

@@ -1,4 +1,4 @@
-# Beta3-IRT Ranking Reliability and Temporal Development
+# Beta3 Prototype
 
 ```{contents}
 :local:
