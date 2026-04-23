@@ -11,6 +11,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from alpasim_metric.datasets.navhard_leaderboard.dataset import NavHardLeaderboard
 from navsim.common.dataclasses import SceneFilter, SensorConfig
 from navsim.common.dataloader import SceneLoader
 from navsim.visualization.bev import add_trajectory_to_bev_ax
@@ -18,6 +19,9 @@ from navsim.visualization.config import TRAJECTORY_CONFIG
 from navsim.visualization.plots import plot_cameras_frame
 from PIL import Image
 from tqdm.auto import tqdm
+from omegaconf import OmegaConf
+from hydra.utils import instantiate
+
 
 DATASET_ROOT = Path("3rd_party/navsim_workspace/dataset")
 ITEM_PARAMS_CSV = sorted(
@@ -36,18 +40,16 @@ PRED_TRAJ_CONFIG = {
 }
 
 
-def render_submission(pkl_path: Path, tokens: list[str]) -> str:
+def render_submission(pkl_path: Path, tokens: list[str], team_name: str) -> str:
     try:
         with open(pkl_path, "rb") as f:
             sub = pickle.load(f)
     except Exception as e:
         return f"SKIP {pkl_path.name}: {type(e).__name__}: {e}"
 
-    subject_id = pkl_path.stem
-    team_name = sub.get("team_name") or subject_id
     pred_dict = sub["first_stage_predictions"][0]
 
-    out_subdir = OUT_DIR / subject_id
+    out_subdir = OUT_DIR / team_name
     out_subdir.mkdir(parents=True, exist_ok=True)
 
     pending = [
@@ -55,7 +57,7 @@ def render_submission(pkl_path: Path, tokens: list[str]) -> str:
     ]
     missing = [t for t in tokens if t not in pred_dict]
     if not pending:
-        return f"{subject_id}: nothing to do (missing preds for {len(missing)} tokens)"
+        return f"{team_name}: nothing to do (missing preds for {len(missing)} tokens)"
 
     scene_loader = SceneLoader(
         data_path=DATASET_ROOT / "navsim_logs" / "test",
@@ -116,20 +118,29 @@ def render_submission(pkl_path: Path, tokens: list[str]) -> str:
         buf.close()
 
     suffix = f" (skipped {len(missing)} tokens missing from preds)" if missing else ""
-    return f"{subject_id}: rendered {len(pending)}{suffix}"
+    return f"{team_name}: rendered {len(pending)}{suffix}"
 
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     tokens = pd.read_csv(ITEM_PARAMS_CSV)["item_id"].tolist()
-    pkl_files = sorted(SUBMISSIONS_DIR.glob("*.pkl"))
+    dataset = instantiate(
+        OmegaConf.load("alpasim_metric/configs/datasets/navhard_leaderboard.yaml")
+    )
+    dataset.load()
+    name_map = {s.eval_dir: s.team_name for s in dataset.metas_dict["submissions"]}
+
+    pkl_files = [p for p in sorted(SUBMISSIONS_DIR.glob("*.pkl")) if p.stem in name_map]
     print(
         f"{len(pkl_files)} submissions  |  {len(tokens)} tokens each  |  "
         f"item_params: {ITEM_PARAMS_CSV}"
     )
 
     with ProcessPoolExecutor(max_workers=64) as pool:
-        futures = {pool.submit(render_submission, p, tokens): p for p in pkl_files}
+        futures = {
+            pool.submit(render_submission, p, tokens, name_map[p.stem]): p
+            for p in pkl_files
+        }
         for fut in tqdm(as_completed(futures), total=len(futures), desc="Submissions"):
             print(fut.result())
 

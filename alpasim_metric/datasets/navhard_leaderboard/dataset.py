@@ -104,7 +104,7 @@ class NavHardLeaderboard(Dataset):
         df = pd.DataFrame(scores).T  # (subjects × items)
         self.response_matrix = df.to_numpy(dtype=np.float32)
         self.subject_ids = df.index.tolist()
-        self.item_ids = df.columns.tolist()
+        self.conf = df.columns.tolist()
 
         chosen_threshold: float | None = None
         if self.threshold is not None:
