@@ -98,15 +98,13 @@ Report HDI when the posterior is asymmetric; report percentile when reparameteri
 
 ## Seed ensembling
 
-The four recipes above target *data-side* uncertainty (bootstraps) or *posterior* uncertainty given a single fit (variational $\sigma$, NUTS). None of them sees the randomness introduced by the training procedure itself: initialisation of variational parameters, SGD/Adam trajectory, data shuffling during the fit. Running the same fit with $N$ different seeds and reading the empirical spread of $\hat\theta^{(s)}$ across seeds targets exactly this axis.
+The four recipes above target *data-side* uncertainty (bootstraps) or *posterior* uncertainty given a single fit (variational $\sigma$, NUTS). Seed variance targets a different axis: randomness introduced by the training procedure itself (initialisation, SGD/Adam trajectory, data shuffling). Running $N_\text{seed}$ fits and reading the empirical spread of $\hat\theta^{(s)}$ captures this directly.
 
 **Algorithm.** For $s = 1, \dots, N_\text{seed}$:
 
 1. Refit the model on the full $X$ with seed $s$.
-2. Apply a linking transform to place every seed's parameters on a common scale. For 1PL under a hierarchical prior, this reduces to centring each seed's abilities and difficulties by the same per-seed constant; more care is needed for $\beta^3$-IRT.
-3. Per subject, report the mean and an interval over linked abilities: either $\mu \pm z\,\sigma$ or a percentile CI depending on sample size.
-
-The axis is orthogonal to the first four recipes: seed variance captures training-path noise that a single-fit CI cannot see, and data-side CIs capture what a single seed cannot. Both can be reported together.
+2. Centre each seed's $\hat\theta$ and $\hat\beta$ by the same per-seed constant (with $\alpha$ fixed, the continuous shift is the only symmetry).
+3. Per subject, report mean and spread over linked abilities.
 
 | Piece         | Seed variance                                                                                  |
 | ------------- | ---------------------------------------------------------------------------------------------- |
@@ -116,20 +114,9 @@ The axis is orthogonal to the first four recipes: seed variance captures trainin
 | Cost          | $N_\text{seed}$ full refits                                                                    |
 | Limitations   | Seeds are not a random sample from any population; misses data-side and hyperparameter variance |
 
-**What the literature says about seed-only intervals.** Four findings frame the tradeoff and none of them argue against reporting seed variance; they argue against reading it as the full uncertainty.
+**Multi-mode risk.** Mean-field SVI minimises reverse KL and is mode-seeking: different seeds can land in different posterior basins, and mean $\pm$ std across basins gives a number that does not correspond to any mode. Check Kendall's $W$ across seeds; flag $W \lesssim 0.8$.
 
-- Training-side variance decomposes. {cite}`Bouthillier2021MLSys` estimated variance contributions in common ML benchmarks and found data split, hyperparameter choice, and weight initialisation usually dominate seed variance. Seed variance is a lower bound on real between-run variability, not an upper bound.
-- Single-seed reporting is misleading. {cite}`Picard2021arXiv` scanned 10000 seeds on CIFAR-10 and found that even when variance is modest, outlier seeds routinely produce notably better or worse fits than average. Reporting a single seed or a favourable few overstates what a fresh run would produce.
-- Small-$N$ seed reporting needs specialised tools. {cite}`Agarwal2021NeurIPS` (rliable) shows that mean and median across a handful of seeds are statistically unreliable and proposes the interquartile mean with stratified-bootstrap CIs as more robust aggregate metrics. Applicable here because most of our sweeps land in the $N = 5$ to $20$ range.
-- Seeds alone do not form a real population. Seed 42 is deterministic, not a draw from a distribution. CIs constructed from seed variance have no clean frequentist interpretation; they describe spread across an arbitrary choice of runs, not a generative process. Reporting them as "spread across seeds" rather than "95% CI" is honest framing.
-
-**Multi-mode risk.** Seed aggregation assumes each refit converges into the same posterior basin up to a benign affine shift. Two failure modes break this. First, mean-field SVI minimises reverse KL, which is mode-seeking: if the posterior has well-separated modes, different seeds can land in different basins, and mean $\pm$ std across basins gives a number that does not correspond to any mode. Second, $\beta^3$-IRT has a discrete likelihood symmetry where flipping $\alpha_n \to -\alpha_n$ and $(\theta_s, \beta_n) \to (1 - \theta_s, 1 - \beta_n)$ leaves the likelihood unchanged; the affine linking step that handles the 1PL shift does not collapse this mirror mode, and seeds that land in the mirror contribute destructive interference when aggregated.
-
-Cheap diagnostics before computing seed statistics: histogram $\hat\alpha_n$ per seed for each item (bimodality at $\pm a$ signals sign-flip); correlate each seed's $\hat\alpha$ vector with a reference seed (strong negative correlation flags a mirror-basin seed); compute Kendall's $W$ across seeds and flag $W \lesssim 0.8$ under a hierarchical prior even after linking.
-
-For 1PL the continuous shift is the only symmetry and linking is sufficient. For $\beta^3$-IRT, add a sign-alignment pass: if $\hat\alpha^{(s)}$ correlates negatively with a reference, flip that seed by $(\alpha, \theta, \beta) \to (-\alpha, 1 - \theta, 1 - \beta)$ before aggregation. If a large fraction of seeds land in the mirror basin, switch to an optimiser schedule designed to guard against it, or to NUTS with careful initialisation.
-
-**Practical use.** Treat seed variance as a complementary diagnostic alongside one of the first four recipes. If seed spread exceeds the posterior CI width, the optimiser is the dominant noise source rather than the data or the model, and posterior-only intervals understate real uncertainty. If seed spread is small compared to the posterior CI, single-seed reporting is defensible. A linking step, plus mode-alignment for $\beta^3$-IRT, is a prerequisite for meaningful seed aggregation.
+**Practical use.** Treat seed variance as a complementary diagnostic alongside one of the first four recipes. If seed spread exceeds the posterior CI width, the optimiser is the dominant noise source and posterior-only intervals understate real uncertainty. If seed spread is small, single-seed reporting is defensible. Seeds are not a draw from any distribution; report as "spread across seeds", not "95% CI" {cite}`Bouthillier2021MLSys,Picard2021arXiv`.
 
 ## References
 

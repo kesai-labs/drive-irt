@@ -46,15 +46,13 @@ This also solves the threshold problem for $g_{s,n}$: rather than choosing an ar
 
 ## Item-fit and local independence
 
-Item-fit statistics ask the same question as person-fit but at the item level.
+**Infit and Outfit.** For each route, compute the residuals $(X_{s,n} - \hat X_{s,n})$ across all planners and summarise their squared magnitude. A route with large residuals is noisier than the model expects and is a candidate for removal or inspection.
 
-**Infit and Outfit.** Weighted and unweighted mean-squares of standardised residuals $(X_{s,n} - \hat X_{s,n})$ per item. Infit is sensitive to subjects near the item difficulty; Outfit is sensitive to subjects far from it. Items with Outfit $\gg 1$ are noisy in a way the model does not account for.
-
-**Yen's $Q_3$.** The most important item-level diagnostic for our setup. IRT assumes conditional independence of items given $\theta$. Routes that share a scenario generator, map, or traffic seed violate this. $Q_3$ for a pair $(n, n')$ is the Pearson correlation of residuals across subjects:
+**Yen's $Q_3$.** IRT assumes that once you know a planner's ability $\theta$, its scores on any two routes are independent. Routes that share a scenario generator, map, or traffic seed will violate this: planners that do well on one will tend to do well on the other for reasons the model has not captured. $Q_3$ checks this directly: compute residuals for every route, then measure the Pearson correlation between pairs:
 
 $$Q_3(n, n') = \mathrm{Corr}_s\!\left(X_{s,n} - \hat X_{s,n},\; X_{s,n'} - \hat X_{s,n'}\right).$$
 
-Values substantially above zero flag locally dependent pairs. Positive $Q_3$ between routes in the same scenario cluster is the most likely structural violation in the AV setting.
+A value well above zero means those two routes are measuring the same thing twice. The actionable response is to treat them as a cluster rather than independent items, or to drop one.
 
 ## Invariance and stability
 
