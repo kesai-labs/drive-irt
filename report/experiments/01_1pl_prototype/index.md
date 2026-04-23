@@ -122,6 +122,63 @@ Relative to the baseline ranking (mean EPDMS, `avg_epdms`), the 1PL fit shifts s
 
 **Table 3.** Per-team rank under the `avg_epdms` baseline vs the 20-seed 1PL fit. `rank_delta = baseline_rank − mean_1pl_rank`; `rank_delta_std` is the std of this quantity across seeds. Rows sorted ascending by `rank_delta` (most-promoted-by-1PL first). Colour scale on `rank_delta` is RdYlGn, symmetric around 0.
 
+### Person-fit: hard violations dominate
+
+For each cell $(s, n)$, a confident violation is flagged when the 95% credible intervals on $\theta_s$ and $\beta_n$ (seed-averaged posterior, $z = 1.96$) do not overlap but the observed outcome contradicts the implied ordering:
+
+$$g_{s,n} = \underbrace{\mathbb{1}\!\left[q_{97.5}(\theta_s) < q_{2.5}(\beta_n)\right] \cdot \mathbb{1}\!\left[X_{s,n} > 0.7\right]}_{\text{hard violation: weak model passes hard route}} + \underbrace{\mathbb{1}\!\left[q_{2.5}(\theta_s) > q_{97.5}(\beta_n)\right] \cdot \mathbb{1}\!\left[X_{s,n} < 0.7\right]}_{\text{easy violation: strong model fails easy route}}$$
+
+The global fraction $\frac{1}{SN}\sum_{s,n} g_{s,n}$ is a scalar goodness-of-fit indicator (lower is better).
+
+:::{table} **Table 4.** Person-fit summary across 51 models x 225 routes. Hard violations (weak model passes hard route) outnumber easy violations by 21x.
+:name: tab-person-fit
+
+| Violation type | Count | Fraction |
+|---|---:|---:|
+| Easy (strong fails easy) | 20 | 0.00174 |
+| Hard (weak passes hard) | 424 | 0.03695 |
+| **Total** | **444** | **0.0387** |
+:::
+
+3.87% of model-route cells $(444 / 11475)$ show a confident violation. The asymmetry is structurally expected: with 51 submissions spanning a wide skill range and 225 routes spanning a wide difficulty range, the bulk of floor mismatches arise from weak models clearing hard routes, which is a far more common regime than strong models failing easy routes.
+
+### Item-fit: 76 routes exhibit excess residual variance
+
+For each route $n$, the 1PL model predicts $\hat X_{s,n} = \sigma(\theta_s - \beta_n)$. Two per-item residual summaries are computed:
+
+$$\text{Outfit}_n = \frac{1}{S} \sum_s (X_{s,n} - \hat X_{s,n})^2, \qquad \text{Infit}_n = \frac{\sum_s \hat X_{s,n}(1-\hat X_{s,n})(X_{s,n} - \hat X_{s,n})^2}{\sum_s \hat X_{s,n}(1-\hat X_{s,n})}$$
+
+Outfit is outlier-sensitive; infit down-weights responses far from the ICC inflection point.
+
+:::{figure} cell_20.png
+:name: fig-item-fit
+
+**Figure 6.** Distribution of per-route outfit MSE (left) and infit MSE (right) across 225 routes. Both distributions are right-skewed. 76 routes exceed outfit MSE $> 0.15$.
+:::
+
+76 of 225 routes (34%) exceed outfit MSE $> 0.15$, indicating more response noise than the Rasch model expects. These routes are candidates for inspection or removal before leaderboard publication.
+
+### Local independence holds broadly; violations are localized to 43 routes
+
+IRT assumes that, conditioning on $\theta_s$, route outcomes are independent. Yen's $Q_3$ tests this by measuring pairwise Pearson correlation of per-item residual vectors:
+
+$$Q_3(n, n') = \mathrm{Corr}_s(X_{s,n} - \hat X_{s,n},\; X_{s,n'} - \hat X_{s,n'})$$
+
+Under a well-fitting model, $\mathbb{E}[Q_3] \approx -1/(S-1) = -0.020$. Pairs more than 0.70 above this baseline (threshold $= 0.680$) share variance the model has not captured.
+
+:::{table} **Table 5.** Yen's $Q_3$ local-independence summary. Expected baseline $\approx -0.020$.
+:name: tab-q3
+
+| Statistic | Value |
+|---|---:|
+| $Q_3$ expected baseline | $-0.020$ |
+| Flagging threshold (baseline $+$ 0.70) | $0.680$ |
+| Flagged pairs | 48 |
+| Routes involved in $\geq 1$ flagged pair | 43 / 225 |
+:::
+
+48 route pairs exceed the threshold, involving 43 of 225 routes (19%) ([Table 5](#tab-q3)). Local independence holds for the remaining 182 routes. The flagged routes likely share scenario, map, or traffic-seed structure that produces correlated residuals for reasons outside the 1PL latent dimension: planners succeeding on one variant tend to succeed on the other. These clusters are isolated rather than pervasive; the effective item count is modestly reduced below 225, not severely so.
+
 ## Temporal Development
 
 **Question:** How does the 1PL-IRT leaderboard diverge from the `avg_epdms` baseline as submissions arrive chronologically? Does the reordering pattern observed on the full leaderboard appear from the start, or does it build up over time?
@@ -150,9 +207,8 @@ Rows are sorted ascending by `1pl_rank` (best 1PL team first). **Interesting ste
 
 ## Conclusions
 
-- Up to an affine transform of the latent scale, the fit recovers the same ordering on every seed.
-- Rank is stable at the top and bottom of the leaderboard (six teams at each end) and varies by $\sim 5$ positions among interior teams.
+- The fit recovers the same ordering on every seed (pairwise Spearman $\geq 0.97$ for models, $\geq 0.96$ for routes); rank is stable at the extremes and varies by $\sim 5$ positions among interior teams.
 - Posterior uncertainty concentrates at low skill and high difficulty (response saturation) and is decoupled from rank instability.
-- The 1PL reordering of the baseline is stable: the `Δ rank` pattern at the full cutoff is already visible at $k \approx 20$ and does not change materially as further submissions arrive.
-- Publish rankings averaged over seeds. Collapse adjacent teams whose credible intervals overlap into tied bands.
-- Residual rank variation among interior teams reflects the data, not the estimator. Reducing it requires more or harder routes, or a continuous likelihood ($\beta^3$-IRT), not estimator tuning.
+- The 1PL reordering of the baseline is already visible at $k \approx 20$ and does not change materially as further submissions arrive.
+- 3.87% of model-route cells show a confident person-fit violation; hard violations dominate 21x. 34% of routes exceed outfit MSE $> 0.15$. 43 of 225 routes (19%) are involved in at least one $Q_3$-flagged pair (threshold = 0.68); violations are localized, not pervasive.
+- Prune high-outfit routes. Treat the effective item count as well below 225.

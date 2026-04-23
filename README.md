@@ -136,3 +136,10 @@ bash scripts/submit_all_navhard_evaluations.sh
 ```
 
 Outputs are saved to `outputs/navhard_evaluations/`.
+
+
+### Visualize Data
+
+```bash
+python3 scripts/visualize_scenes.py
+```
