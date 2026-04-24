@@ -43,3 +43,6 @@ threshold: null
 # entropy of the binarized matrix (most informative split for IRT). Ignored
 # when `threshold` is non-null.
 automatic_threshold: false
+
+# If true, only keep the best submission per team (after applying all other filters). If false, keep all submissions (after applying all other filters).
+best_per_team: false

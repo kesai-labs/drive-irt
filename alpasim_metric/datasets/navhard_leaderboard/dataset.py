@@ -10,6 +10,7 @@ import pandas as pd
 from alpasim_metric.datasets.abstract_dataset import Dataset
 from alpasim_metric.datasets.navhard_leaderboard.help import (
     EVALS_DIR,
+    Submission,
     load_submissions,
     max_entropy_threshold,
 )
@@ -26,6 +27,7 @@ class NavHardLeaderboard(Dataset):
         team_names_conversion: dict[str, str] | None = None,
         n_first_by_time: int | None = None,
         number_submissions: bool = True,
+        best_per_team: bool = False,
         threshold: float | None = None,
         automatic_threshold: bool = False,
     ) -> None:
@@ -51,6 +53,9 @@ class NavHardLeaderboard(Dataset):
                 each ``team_name`` (e.g. ``"Davar-1"``, ``"Davar-2"``), ordered
                 by ``submitted_at`` (submissions without a timestamp sort last).
                 Applied after ``team_names_conversion`` and ``n_first_by_time``.
+            best_per_team: If True, keep only the single best submission per
+                team (highest mean score across scenes). Applied after
+                ``n_first_by_time`` and before ``number_submissions``.
             threshold: If not None, binarize the response matrix as
                 ``score >= threshold``. Mutually exclusive with
                 ``automatic_threshold``.
@@ -69,6 +74,7 @@ class NavHardLeaderboard(Dataset):
         self.team_names_conversion = team_names_conversion or {}
         self.n_first_by_time = n_first_by_time
         self.number_submissions = number_submissions
+        self.best_per_team = best_per_team
         self.threshold = threshold
         self.automatic_threshold = automatic_threshold
 
@@ -91,6 +97,16 @@ class NavHardLeaderboard(Dataset):
             submissions = sorted(submissions, key=lambda s: s.submitted_at)[
                 : self.n_first_by_time
             ]
+
+        if self.best_per_team:
+            best: dict[str, Submission] = {}
+            for s in submissions:
+                mean = np.mean(list(s.scores.values()))
+                if s.team_name not in best or mean > np.mean(
+                    list(best[s.team_name].scores.values())
+                ):
+                    best[s.team_name] = s
+            submissions = list(best.values())
 
         if self.number_submissions:
             team_counter: dict[str, int] = {}
