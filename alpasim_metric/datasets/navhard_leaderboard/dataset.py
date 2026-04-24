@@ -101,9 +101,9 @@ class NavHardLeaderboard(Dataset):
         if self.best_per_team:
             best: dict[str, Submission] = {}
             for s in submissions:
-                mean = np.mean(list(s.scores.values()))
-                if s.team_name not in best or mean > np.mean(
-                    list(best[s.team_name].scores.values())
+                if (
+                    s.team_name not in best
+                    or s.scores.mean() > best[s.team_name].scores.mean()
                 ):
                     best[s.team_name] = s
             submissions = list(best.values())
