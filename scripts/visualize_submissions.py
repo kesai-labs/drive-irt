@@ -1,5 +1,4 @@
 import io
-import os
 import pickle
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -11,7 +10,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from alpasim_metric.datasets.navhard_leaderboard.dataset import NavHardLeaderboard
 from navsim.common.dataclasses import SceneFilter, SensorConfig
 from navsim.common.dataloader import SceneLoader
 from navsim.visualization.bev import add_trajectory_to_bev_ax
