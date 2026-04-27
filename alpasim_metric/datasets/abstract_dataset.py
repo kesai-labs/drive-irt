@@ -10,30 +10,33 @@ import numpy.typing as npt
 
 
 class Dataset(ABC):
-    """Base class for ranking datasets.
+    """Base class for ranking datasets."""
 
-    Domain-neutral naming: each row of ``response_matrix`` is a subject (for
-    NAVSIM, a submission) and each column is an item (for NAVSIM, a scene).
-    Subclasses populate all four attributes inside :meth:`load`.
+    @property
+    @abstractmethod
+    def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
+        """The (S, N) subject-by-item response matrix."""
+        ...
 
-    Attributes:
-        response_matrix: (S, N) float32 scores per (subject, item).
-        subject_ids: Subject identifiers, length = S. Strings or ints.
-        item_ids: Item identifiers, length = N. Strings or ints.
-        metas_dict: Free-form dataset-specific extras. For synthetic
-            datasets, expected to contain a ``"ground_truth"`` entry. For
-            real-data datasets, typically empty or carries auxiliary
-            metadata (team names, submission info, ego state, etc.).
-    """
+    @property
+    @abstractmethod
+    def subject_ids(self) -> list[str] | list[int]:
+        """Length-S list of subject identifiers."""
+        ...
 
-    response_matrix: jt.Float[npt.NDArray, "S N"] | None = None
-    subject_ids: list[str] | list[int] | None = None
-    item_ids: list[str] | list[int] | None = None
-    metas_dict: dict[str, Any] | None = None
+    @property
+    @abstractmethod
+    def item_ids(self) -> list[str] | list[int]:
+        """Length-N list of item identifiers."""
+        ...
+
+    @property
+    @abstractmethod
+    def metas_dict(self) -> dict[str, Any]:
+        """Free-form per-dataset metadata."""
+        ...
 
     @abstractmethod
     def load(self) -> None:
-        """Populate ``response_matrix``, ``subject_ids``, ``item_ids``, and
-        ``metas_dict``.
-        """
+        """Populate the internal state backing the dataset properties."""
         ...

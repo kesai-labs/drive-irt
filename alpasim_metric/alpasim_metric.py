@@ -43,12 +43,6 @@ class AlpasimMetric:
         Returns:
             Ranking result with subjects ordered best-first.
         """
-        if self.dataset.response_matrix is None:
-            self.dataset.load()
-        assert self.dataset.response_matrix is not None
-        assert self.dataset.subject_ids is not None
-        assert self.dataset.item_ids is not None
-
         log.info(f"Ranking with {type(self.ranking_algorithm).__name__}")
         return self.ranking_algorithm.fit(
             self.dataset.response_matrix,

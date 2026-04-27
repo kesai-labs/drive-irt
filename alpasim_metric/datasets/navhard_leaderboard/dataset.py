@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
+import jaxtyping as jt
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
+from beartype import beartype
 
 from alpasim_metric.datasets.abstract_dataset import Dataset
 from alpasim_metric.datasets.navhard_leaderboard.help import (
@@ -19,6 +23,7 @@ log = logging.getLogger(__name__)
 
 
 class NavHardLeaderboard(Dataset):
+    @beartype
     def __init__(
         self,
         deduplicate_submissions: bool = False,
@@ -77,7 +82,12 @@ class NavHardLeaderboard(Dataset):
         self.best_per_team = best_per_team
         self.threshold = threshold
         self.automatic_threshold = automatic_threshold
+        self._response_matrix: npt.NDArray | None = None
+        self._subject_ids: list[str] | list[int] | None = None
+        self._item_ids: list[str] | list[int] | None = None
+        self._metas_dict: dict[str, Any] | None = None
 
+    @beartype
     def load(self) -> None:
         """Scan ``evals_dir`` and build the (S, T) response matrix."""
         submissions = load_submissions(
@@ -118,30 +128,30 @@ class NavHardLeaderboard(Dataset):
 
         scores = {s.eval_dir: s.scores for s in submissions}
         df = pd.DataFrame(scores).T  # (subjects × items)
-        self.response_matrix = df.to_numpy(dtype=np.float32)
-        self.subject_ids = df.index.tolist()
-        self.item_ids = df.columns.tolist()
+        self._response_matrix = df.to_numpy(dtype=np.float32)
+        self._subject_ids = df.index.tolist()
+        self._item_ids = df.columns.tolist()
 
         chosen_threshold: float | None = None
         if self.threshold is not None:
             chosen_threshold = float(self.threshold)
         elif self.automatic_threshold:
-            chosen_threshold = max_entropy_threshold(self.response_matrix)
+            chosen_threshold = max_entropy_threshold(self._response_matrix)
         if chosen_threshold is not None:
-            self.response_matrix = (self.response_matrix >= chosen_threshold).astype(
+            self._response_matrix = (self._response_matrix >= chosen_threshold).astype(
                 np.float32
             )
 
-        self.metas_dict = {
+        self._metas_dict = {
             "submissions": submissions,
             "chosen_threshold": chosen_threshold,
         }
 
         log.info(
-            f"Matrix: {len(self.subject_ids)} subjects"
-            f" × {len(self.item_ids)} items,"
-            f" range [{self.response_matrix.min():.3f},"
-            f" {self.response_matrix.max():.3f}]"
+            f"Matrix: {len(self._subject_ids)} subjects"
+            f" × {len(self._item_ids)} items,"
+            f" range [{self._response_matrix.min():.3f},"
+            f" {self._response_matrix.max():.3f}]"
             f" (dedup={self.deduplicate_submissions},"
             f" excluded={n_before_exclude - len(submissions)},"
             f" exclude_no_timestamp={self.exclude_no_timestamp},"
@@ -149,3 +159,35 @@ class NavHardLeaderboard(Dataset):
             f" number_submissions={self.number_submissions},"
             f" chosen_threshold={chosen_threshold})"
         )
+
+    @property
+    @jt.jaxtyped(typechecker=beartype)
+    def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
+        if self._response_matrix is None:
+            self.load()
+        assert self._response_matrix is not None
+        return self._response_matrix
+
+    @property
+    @beartype
+    def subject_ids(self) -> list[str] | list[int]:
+        if self._subject_ids is None:
+            self.load()
+        assert self._subject_ids is not None
+        return self._subject_ids
+
+    @property
+    @beartype
+    def item_ids(self) -> list[str] | list[int]:
+        if self._item_ids is None:
+            self.load()
+        assert self._item_ids is not None
+        return self._item_ids
+
+    @property
+    @beartype
+    def metas_dict(self) -> dict[str, Any]:
+        if self._metas_dict is None:
+            self.load()
+        assert self._metas_dict is not None
+        return self._metas_dict
