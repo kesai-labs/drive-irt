@@ -12,8 +12,9 @@
     - [3.2.1. Download data](#321-download-data)
     - [3.2.2. Evaluate submissions](#322-evaluate-submissions)
     - [3.2.3. Visualize NAVSIM Data](#323-visualize-navsim-data)
+- [4. Build the Report](#4-build-the-report)
 
-This repo serves two audiences. **Library users** plug their own dataset and ranking algorithm into `alpasim_metric` and only need section 2. **Developers** reproducing or extending the research in [report/](report/) follow section 3, which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
+This repo serves two audiences. **Library users** plug their own dataset and ranking algorithm into [alpasim_metric](alpasim_metric) and only need [section 2](#2-use-as-a-library). **Developers** reproducing or extending the research in [report/](report/) follow section 3, which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
 
 
 ## 2. Use as a Library
@@ -222,4 +223,31 @@ And save submisions plots to `outputs/submission_visualizations`
 
 ```bash
 python3 scripts/visualize_submissions.py
+```
+
+
+## 4. Build the Report
+
+The Sphinx sources live in [report/](report/). Make sure the `report` extra is installed (see [3.1. Conda Environment](#31-conda-environment)):
+
+```bash
+uv sync --active --extra dev --extra report
+```
+
+Build the HTML output to `report/_build/html`:
+
+```bash
+make -C report html
+```
+
+Or serve it locally at http://localhost:8000:
+
+```bash
+make -C report serve
+```
+
+Clean intermediate build artefacts:
+
+```bash
+make -C report clean
 ```
