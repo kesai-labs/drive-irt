@@ -98,7 +98,8 @@ rm -r 3rd_party/navsim_workspace/dataset/test_navsim_logs
 
 #### 2.2.2. Evaluate submissions
 
-This step can be skipped, the evaluations are already stored in `outputs/navhard_evaluations`.
+> [!NOTE]
+> This step can be skipped if the submissions are up-to-date. The evaluations' results are already stored in `outputs/navhard_evaluations`.
 
 Caches map-based sub-metrics for each scene.
 
