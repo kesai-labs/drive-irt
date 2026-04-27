@@ -46,8 +46,6 @@ result = AlpasimMetric(ranking_algorithm=algo, dataset=dataset).rank()
 result.save("outputs/run")
 ```
 
-`RankingResult.save` / `.load` round-trip through CSVs. Swap in `NavHardLeaderboard` for the real leaderboard data (requires the NAVSIM eval outputs from [Section 3.2](#32-setup-navsim)).
-
 ### 2.3. Custom Dataset
 
 Subclass [Dataset](alpasim_metric/datasets/abstract_dataset.py) and fill the four fields inside `load()`:
