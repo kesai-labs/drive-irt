@@ -1,4 +1,4 @@
-"""Entry point: ``python -m alpasim_metric."""
+"""Entry point: python -m alpasim_metric."""
 
 from __future__ import annotations
 

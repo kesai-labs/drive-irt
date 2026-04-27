@@ -107,10 +107,13 @@ class NavHardLeaderboard(Dataset):
                 s.team_name = self.team_names_conversion[s.team_name]
 
         # Keep the first N submissions in chronological order.
+        # Submissions without timestamps are allowed unless explicitly
+        # excluded, so sort them after timestamped submissions.
         if self.n_first_by_time is not None:
-            submissions = sorted(submissions, key=lambda s: s.submitted_at)[
-                : self.n_first_by_time
-            ]
+            submissions = sorted(
+                submissions,
+                key=lambda s: (s.submitted_at is None, s.submitted_at),
+            )[: self.n_first_by_time]
 
         # Per team, keep only the submission with the highest mean per-scene score.
         if self.best_per_team:
@@ -178,19 +181,27 @@ class NavHardLeaderboard(Dataset):
     @property
     @jt.jaxtyped(typechecker=beartype)
     def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
+        if self._response_matrix is None:
+            raise ValueError("Call load() before accessing.")
         return self._response_matrix
 
     @property
     @beartype
     def subject_ids(self) -> list[str]:
+        if self._subject_ids is None:
+            raise ValueError("Call load() before accessing.")
         return self._subject_ids
 
     @property
     @beartype
     def item_ids(self) -> list[str]:
+        if self._item_ids is None:
+            raise ValueError("Call load() before accessing.")
         return self._item_ids
 
     @property
     @beartype
     def metas_dict(self) -> dict[str, Any]:
+        if self._metas_dict is None:
+            raise ValueError("Call load() before accessing.")
         return self._metas_dict

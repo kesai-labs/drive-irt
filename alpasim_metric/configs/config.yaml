@@ -7,7 +7,7 @@ experiment_name: default
 
 hydra:
   run:
-    dir: outputs/ranking/${hydra:runtime.choices.datasets}/${hydra:runtime.choices.ranking_algorithms}/${experiment_name}_${now:%Y.%m.%d.%H.%M.%S}
+    dir: outputs/ranking/${hydra:runtime.choices.datasets}/${hydra:runtime.choices.ranking_algorithms}/${experiment_name}
   sweep:
-    dir: outputs/multirun/${experiment_name}_${now:%Y.%m.%d.%H.%M.%S}
+    dir: outputs/multirun/${experiment_name}
     subdir: ${hydra.job.num}
