@@ -2,12 +2,12 @@
 
 - [Table of Content](#table-of-content)
 - [Setup Repository](#setup-repository)
-  - [Environments](#environments)
   - [Main Conda Environment](#main-conda-environment)
   - [NAVSIM Conda Environment](#navsim-conda-environment)
   - [Download data](#download-data)
   - [Cache EPDMS metrics](#cache-epdms-metrics)
   - [Prepare NAVHARD Data](#prepare-navhard-data)
+  - [Visualize Data](#visualize-data)
 
 
 ## Setup Repository
@@ -23,17 +23,6 @@ Source the hook in `~/.bashrc`:
 ```bash
 echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 ```
-
-### Environments
-
-<div align="center">
-
-| Conda env               | Python | Purpose                                      |
-|-------------------------|--------|----------------------------------------------|
-| `alpasim_metric`        | 3.10   | Main metric development (this repo)          |
-| `alpasim_metric_navsim` | 3.9    | NavSim evaluation — route-wise EPDMS scoring |
-
-</div>
 
 ### Main Conda Environment
 
@@ -59,8 +48,8 @@ echo 'unset VIRTUAL_ENV'                > $CONDA_PREFIX/etc/conda/deactivate.d/u
 # Reactivate so the export takes effect
 conda activate alpasim_metric
 
-# Install Python dependencies (runtime + dev)
-uv sync --active --extra dev
+# Install Python dependencies (runtime + dev + report)
+uv sync --active --extra dev --extra report
 
 # Optional: activate git hooks
 pre-commit install

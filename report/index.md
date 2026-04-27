@@ -8,23 +8,12 @@ myst:
 
 Research report accompanying the [alpasim-metric](https://github.com/ln2697/alpasim-metric) repository.
 
-::::{grid} 1 1 2 2
-:gutter: 3
-:margin: 2
-
-:::{grid-item-card} 📚 Preliminary
-:link: preliminary/index
-:link-type: doc
-
-Literature digests on efficient evaluation, ranking, theory, etc.
-:::
-
-::::
-
 ## Contents
 
 ```{toctree}
 :maxdepth: 2
+:numbered: 3
+:glob:
 
-preliminary/index
+preliminary/*
 ```
