@@ -1,4 +1,9 @@
-"""1PL Item Response Theory ranking using py-irt."""
+"""1PL Item Response Theory ranking using py-irt.
+
+Usage tips:
+    - Tune the optimizer hyperparameters (epochs, lr, lr_decay) when fits look under- or over-trained; the defaults are not universal.
+    - Sweep threshold values too: the binarization cutoff materially changes which items are informative and the resulting ranking.
+"""
 
 from __future__ import annotations
 
@@ -75,6 +80,14 @@ class OnePLIrt(RankingAlgorithm):
         internally), and uncertainty fields hold the variational guide's
         posterior std on the same scale as the mean.
         """
+        assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
+            f"response_matrix shape {response_matrix.shape} does not match "
+            f"({len(subject_ids)}, {len(item_ids)})"
+        )
+        assert ((response_matrix >= 0.0) & (response_matrix <= 1.0)).all(), (
+            "response_matrix entries must lie in [0, 1] before binarization"
+        )
+
         set_seed(self.seed)
 
         # py-irt expects 0/1 responses, so binarize at the configured cutoff.

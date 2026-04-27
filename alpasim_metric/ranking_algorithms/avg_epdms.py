@@ -38,6 +38,14 @@ class AvgEpdms(RankingAlgorithm):
         that everyone solves has difficulty 0 and an item that nobody
         solves has difficulty 1.
         """
+        assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
+            f"response_matrix shape {response_matrix.shape} does not match "
+            f"({len(subject_ids)}, {len(item_ids)})"
+        )
+        assert ((response_matrix >= 0.0) & (response_matrix <= 1.0)).all(), (
+            "response_matrix entries must lie in [0, 1]"
+        )
+
         # set_seed is a no-op for the math here, but we still call it so
         # any side-channel randomness (numpy, torch global RNG) stays
         # reproducible across algorithms in a benchmark sweep.

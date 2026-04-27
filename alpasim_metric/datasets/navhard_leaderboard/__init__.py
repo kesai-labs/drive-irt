@@ -2,22 +2,16 @@
 
 from alpasim_metric.datasets.navhard_leaderboard.dataset import NavHardLeaderboard
 from alpasim_metric.datasets.navhard_leaderboard.help import (
-    ATTR_CSV,
     EVALS_DIR,
     INFO_DIR,
-    LOGS_DIR,
     TEAMS_PATH,
-    DrivingCommand,
     Submission,
 )
 
 __all__ = [
     "NavHardLeaderboard",
     "Submission",
-    "ATTR_CSV",
     "EVALS_DIR",
     "INFO_DIR",
-    "LOGS_DIR",
     "TEAMS_PATH",
-    "DrivingCommand",
 ]

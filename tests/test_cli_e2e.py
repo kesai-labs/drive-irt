@@ -1,6 +1,6 @@
 """End-to-end smoke tests for `python -m alpasim_metric`.
 
-Runs the Hydra CLI as a subprocess against the synthetic dataset for each
+Runs the Hydra CLI as a subprocess against each supported dataset for each
 ranking algorithm and only checks that the expected output files appear.
 Mirrors the shape of commands used in `experiments/`.
 """
@@ -27,9 +27,6 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
         "alpasim_metric",
         f"hydra.run.dir={run_dir}",
         "hydra.output_subdir=null",
-        "datasets=synthetic",
-        f"datasets.n_subjects={N_SUBJECTS}",
-        f"datasets.n_items={N_ITEMS}",
         *overrides,
     ]
     return subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -64,7 +61,13 @@ def test_cli_writes_expected_files(
     """CLI runs to completion and writes ranking + item params (+ loss for IRT)."""
     result = _run_cli(
         run_dir=tmp_path,
-        overrides=[f"ranking_algorithms={algorithm}", *extra_overrides],
+        overrides=[
+            "datasets=synthetic",
+            f"datasets.n_subjects={N_SUBJECTS}",
+            f"datasets.n_items={N_ITEMS}",
+            f"ranking_algorithms={algorithm}",
+            *extra_overrides,
+        ],
     )
     assert result.returncode == 0, (
         f"CLI failed for {algorithm}\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
@@ -89,3 +92,65 @@ def test_cli_writes_expected_files(
         assert loaded.score_uncertainty.shape == (N_SUBJECTS,)
         assert loaded.difficulty_uncertainty is not None
         assert loaded.difficulty_uncertainty.shape == (N_ITEMS,)
+
+
+@pytest.mark.parametrize(
+    ("algorithm", "extra_overrides", "expects_loss"),
+    [
+        ("avg_epdms", [], False),
+        (
+            "1pl_irt",
+            ["ranking_algorithms.epochs=10", "ranking_algorithms.device=cpu"],
+            True,
+        ),
+        (
+            "beta3_irt",
+            [
+                "ranking_algorithms.epochs=10",
+                "ranking_algorithms.local_iter=2",
+                "ranking_algorithms.device=cpu",
+            ],
+            True,
+        ),
+    ],
+)
+def test_cli_navhard_writes_expected_files(
+    tmp_path: Path,
+    algorithm: str,
+    extra_overrides: list[str],
+    expects_loss: bool,
+) -> None:
+    """CLI runs end-to-end against the navhard_leaderboard dataset.
+
+    Subject / item counts come from the per-scene CSVs and metadata
+    checked into the repo, so we only assert non-emptiness and that
+    saved CSV shapes round-trip via RankingResult.load.
+    """
+    result = _run_cli(
+        run_dir=tmp_path,
+        overrides=[
+            "datasets=navhard_leaderboard",
+            f"ranking_algorithms={algorithm}",
+            *extra_overrides,
+        ],
+    )
+    assert result.returncode == 0, (
+        f"CLI failed for {algorithm}\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    )
+    assert (tmp_path / "ranking.csv").exists()
+    assert (tmp_path / "item_params.csv").exists()
+    if expects_loss:
+        assert (tmp_path / "loss.txt").exists()
+
+    loaded = RankingResult.load(tmp_path)
+    n_subjects = len(loaded.subject_ids)
+    n_items = len(loaded.item_ids)
+    assert n_subjects > 0
+    assert n_items > 0
+    assert loaded.scores.shape == (n_subjects,)
+    assert loaded.difficulties.shape == (n_items,)
+    if expects_loss:
+        assert loaded.score_uncertainty is not None
+        assert loaded.score_uncertainty.shape == (n_subjects,)
+        assert loaded.difficulty_uncertainty is not None
+        assert loaded.difficulty_uncertainty.shape == (n_items,)

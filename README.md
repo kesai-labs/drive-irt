@@ -12,6 +12,9 @@
     - [3.2.1. Download data](#321-download-data)
     - [3.2.2. Evaluate submissions](#322-evaluate-submissions)
     - [3.2.3. Visualize NAVSIM Data](#323-visualize-navsim-data)
+- [4. Build the Report](#4-build-the-report)
+
+This repo serves two audiences. **Library users** plug their own dataset and ranking algorithm into [alpasim_metric](alpasim_metric) and only need [section 2](#2-use-as-a-library). **Developers** reproducing or extending the research in [report/](report/) follow section 3, which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
 
 
 ## 2. Use as a Library
@@ -100,7 +103,12 @@ Reference impls: [avg_epdms.py](alpasim_metric/ranking_algorithms/avg_epdms.py) 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
 cd alpasim-metric
+
+# Download navhard leaderboard data
 git submodule update --init --recursive
+
+# Sync the navhard leaderboard's meta datas to this repository
+bash scripts/sync_navhard_metas.sh`
 ```
 
 Source the hook in `~/.bashrc`:
@@ -215,4 +223,33 @@ And save submisions plots to `outputs/submission_visualizations`
 
 ```bash
 python3 scripts/visualize_submissions.py
+```
+
+
+## 4. Build the Report
+
+The [report/](report/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model derivations, and the empirical findings from the NAVHARD experiments. It is the place to read *why* the library is shaped the way it is, not how to use it.
+
+The Sphinx sources live in [report/](report/). Install dependencies:
+
+```bash
+uv sync --active --extra dev --extra report
+```
+
+Build the HTML output to `report/_build/html`:
+
+```bash
+make -C report html
+```
+
+Or serve it locally at http://localhost:8000:
+
+```bash
+make -C report serve
+```
+
+Clean intermediate build artefacts:
+
+```bash
+make -C report clean
 ```

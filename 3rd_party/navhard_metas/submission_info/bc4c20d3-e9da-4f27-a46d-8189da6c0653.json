@@ -1,0 +1,57 @@
+{
+    "id": "bc4c20d3-e9da-4f27-a46d-8189da6c0653",
+    "submissions": [
+        {
+            "datetime": "2025-11-27 13:34:23",
+            "submission_id": "b853efdf8248b1de208e819613923c242c888992__35968a81-1bc1-47e0-b4e0-5dfc81d93006",
+            "submission_comment": "",
+            "submission_repo": "OpenDriveLab-org/navhard_cv",
+            "space_id": "AGC2025/comp-b853efdf8248b1de208e819613923c242c888992__35968a81-1bc1-47e0-b4e0-5dfc81d93006",
+            "submitted_by": "64e57309b78bc92221ce3b70",
+            "status": 3,
+            "selected": false,
+            "public_score": {
+                "extended_pdm_score_combined": 11.48160844159967,
+                "no_at_fault_collisions_stage_one": 88.88888888888889,
+                "drivable_area_compliance_stage_one": 42.888888888888886,
+                "driving_direction_compliance_stage_one": 70.66666666666667,
+                "traffic_light_compliance_stage_one": 99.33333333333333,
+                "ego_progress_stage_one": 77.53343063251052,
+                "time_to_collision_within_bound_stage_one": 87.33333333333333,
+                "lane_keeping_stage_one": 78.66666666666666,
+                "history_comfort_stage_one": 97.11111111111111,
+                "two_frame_extended_comfort_stage_one": 60.44444444444444,
+                "no_at_fault_collisions_stage_two": 83.20799459890021,
+                "drivable_area_compliance_stage_two": 59.13586789370279,
+                "driving_direction_compliance_stage_two": 76.53314393712489,
+                "traffic_light_compliance_stage_two": 98.05979731707633,
+                "ego_progress_stage_two": 71.38477655958305,
+                "time_to_collision_within_bound_stage_two": 81.14316924359215,
+                "lane_keeping_stage_two": 47.98008021213655,
+                "history_comfort_stage_two": 97.1744042485965,
+                "two_frame_extended_comfort_stage_two": 61.98124659133393
+            },
+            "private_score": {
+                "extended_pdm_score_combined": 11.48160844159967,
+                "no_at_fault_collisions_stage_one": 88.88888888888889,
+                "drivable_area_compliance_stage_one": 42.888888888888886,
+                "driving_direction_compliance_stage_one": 70.66666666666667,
+                "traffic_light_compliance_stage_one": 99.33333333333333,
+                "ego_progress_stage_one": 77.53343063251052,
+                "time_to_collision_within_bound_stage_one": 87.33333333333333,
+                "lane_keeping_stage_one": 78.66666666666666,
+                "history_comfort_stage_one": 97.11111111111111,
+                "two_frame_extended_comfort_stage_one": 60.44444444444444,
+                "no_at_fault_collisions_stage_two": 83.20799459890021,
+                "drivable_area_compliance_stage_two": 59.13586789370279,
+                "driving_direction_compliance_stage_two": 76.53314393712489,
+                "traffic_light_compliance_stage_two": 98.05979731707633,
+                "ego_progress_stage_two": 71.38477655958305,
+                "time_to_collision_within_bound_stage_two": 81.14316924359215,
+                "lane_keeping_stage_two": 47.98008021213655,
+                "history_comfort_stage_two": 97.1744042485965,
+                "two_frame_extended_comfort_stage_two": 61.98124659133393
+            }
+        }
+    ]
+}
