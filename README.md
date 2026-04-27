@@ -32,17 +32,14 @@ From a clone of this repository (recommended, since it tracks `uv.lock`):
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
 cd alpasim-metric
 uv pip install -e .                  # runtime only
-uv pip install -e ".[dev]"           # add navsim, jupyterlab, pytest, pre-commit
 ```
 
 Or, from another project's `pyproject.toml`:
 
 ```toml
 [tool.uv.sources]
-alpasim_metric = { path = "../alpasim-metric", editable = true }
+alpasim_metric = { path = "<path_to_alpasim_metric>", editable = true }
 ```
-
-If you only need the ranking core (no NAVSIM), the runtime extras are enough.
 
 ### 2.2. Quickstart
 
