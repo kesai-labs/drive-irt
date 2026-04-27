@@ -228,6 +228,8 @@ python3 scripts/visualize_submissions.py
 
 ## 4. Build the Report
 
+The [report/](report/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model derivations, and the empirical findings from the NAVHARD experiments. It is the place to read *why* the library is shaped the way it is, not how to use it.
+
 The Sphinx sources live in [report/](report/). Make sure the `report` extra is installed (see [3.1. Conda Environment](#31-conda-environment)):
 
 ```bash
