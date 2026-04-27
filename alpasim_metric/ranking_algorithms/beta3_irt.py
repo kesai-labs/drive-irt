@@ -83,6 +83,14 @@ class Beta3Irt(RankingAlgorithm):
         score_uncertainty and difficulty_uncertainty are populated from
         the Pyro guide's posterior std.
         """
+        assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
+            f"response_matrix shape {response_matrix.shape} does not match "
+            f"({len(subject_ids)}, {len(item_ids)})"
+        )
+        assert ((response_matrix >= 0.0) & (response_matrix <= 1.0)).all(), (
+            "response_matrix entries must lie in [0, 1] for the Beta likelihood"
+        )
+
         # Reset Pyro state. Param names are reused across runs, so any
         # stale tensors from a previous fit would otherwise leak in.
         set_seed(self.seed)
