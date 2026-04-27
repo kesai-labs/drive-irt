@@ -162,31 +162,19 @@ class NavHardLeaderboard(Dataset):
     @property
     @jt.jaxtyped(typechecker=beartype)
     def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
-        if self._response_matrix is None:
-            self.load()
-        assert self._response_matrix is not None
         return self._response_matrix
 
     @property
     @beartype
     def subject_ids(self) -> list[str] | list[int]:
-        if self._subject_ids is None:
-            self.load()
-        assert self._subject_ids is not None
         return self._subject_ids
 
     @property
     @beartype
     def item_ids(self) -> list[str] | list[int]:
-        if self._item_ids is None:
-            self.load()
-        assert self._item_ids is not None
         return self._item_ids
 
     @property
     @beartype
     def metas_dict(self) -> dict[str, Any]:
-        if self._metas_dict is None:
-            self.load()
-        assert self._metas_dict is not None
         return self._metas_dict
