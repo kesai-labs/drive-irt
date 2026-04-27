@@ -56,10 +56,23 @@ Subclass [Dataset](alpasim_metric/datasets/abstract_dataset.py) and fill the fou
 class MyDataset(Dataset):
     def load(self) -> None:
         ...
-        self._response_matrix = matrix.astype(np.float32)  # (S, N), NaN = missing
-        self._subject_ids = subject_ids
-        self._item_ids = item_ids
-        self._metas_dict = {...}                           # free-form
+
+    @property
+    def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
+        ...
+
+    @property
+    def subject_ids(self) -> list[str]:
+        ...
+
+    @property
+    def item_ids(self) -> list[str]:
+        ...
+
+    @property
+    def metas_dict(self) -> dict[str, Any]:
+        ...
+
 ```
 
 Reference impls: [synthetic/dataset.py](alpasim_metric/datasets/synthetic/dataset.py) (minimal), [navhard_leaderboard/dataset.py](alpasim_metric/datasets/navhard_leaderboard/dataset.py) (full filtering pipeline).
