@@ -19,13 +19,16 @@ import numpy.typing as npt
 import pandas as pd
 from beartype import beartype
 
-EVALS_DIR = Path("outputs/navhard_evaluations")
-TEAMS_PATH = Path("data/navhard/teams.json")
-INFO_DIR = Path("data/navhard/submission_info")
-ATTR_CSV = Path(
-    "3rd_party/navsim_workspace/dataset/navhard_two_stage/synthetic_scenes_attributes.csv"
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
+EVALS_DIR = _REPO_ROOT / "outputs/navhard_evaluations"
+TEAMS_PATH = _REPO_ROOT / "data/navhard/teams.json"
+INFO_DIR = _REPO_ROOT / "data/navhard/submission_info"
+ATTR_CSV = (
+    _REPO_ROOT
+    / "3rd_party/navsim_workspace/dataset/navhard_two_stage/synthetic_scenes_attributes.csv"
 )
-LOGS_DIR = Path("3rd_party/navsim_workspace/dataset/navsim_logs/test")
+LOGS_DIR = _REPO_ROOT / "3rd_party/navsim_workspace/dataset/navsim_logs/test"
 
 
 @dataclass
