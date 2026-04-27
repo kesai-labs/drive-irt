@@ -33,10 +33,6 @@ from alpasim_metric.datasets.navhard_leaderboard.help import (
     _read_team_names as read_team_names,
 )
 
-# ---------------------------------------------------------------------------
-# Fixtures — tiny on-disk data that mirrors the real layout
-# ---------------------------------------------------------------------------
-
 TEAM_ID = "006d8f09-be56-4989-b141-9099286d9eb9"
 COMMIT_HASH = "5d6997a01c2544ddccd2e8bcc0efb09cf1ae29e7"
 RUN_UUID = "9a0afd2d-adee-4b1d-8008-3b3b76ca3c71"
@@ -96,12 +92,9 @@ def data_root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-# ---------------------------------------------------------------------------
-# Unit tests — helpers
-# ---------------------------------------------------------------------------
-
-
 class TestCleanTeamName:
+    """Stripping HTML anchors and Markdown links out of team-name strings."""
+
     def test_html_anchor(self) -> None:
         assert clean_team_name('<a href="http://x">My Team</a>') == "My Team"
 
@@ -116,6 +109,8 @@ class TestCleanTeamName:
 
 
 class TestExtractIds:
+    """Parsing team_id and submission_id out of an eval_dir name."""
+
     def test_extract_team_id(self) -> None:
         assert extract_team_id(EVAL_DIR_NAME) == TEAM_ID
 
@@ -123,12 +118,9 @@ class TestExtractIds:
         assert extract_submission_id(EVAL_DIR_NAME, TEAM_ID) == SUBMISSION_ID
 
 
-# ---------------------------------------------------------------------------
-# Unit tests — per-source readers
-# ---------------------------------------------------------------------------
-
-
 class TestReadTeamNames:
+    """Loading the team_id to cleaned team-name map from teams.json."""
+
     def test_returns_cleaned_names(self, data_root: Path) -> None:
         names = read_team_names(data_root / "teams.json")
         assert names == {TEAM_ID: "Cool Team"}
@@ -140,6 +132,8 @@ class TestReadTeamNames:
 
 
 class TestReadSubmissionInfo:
+    """Loading submission_id to metadata map from the submission_info dir."""
+
     def test_parses_metadata(self, data_root: Path) -> None:
         info = read_submission_info(data_root / "submission_info")
         assert SUBMISSION_ID in info
@@ -158,6 +152,8 @@ class TestReadSubmissionInfo:
 
 
 class TestReadScores:
+    """Reading per-scene scores from an eval dir's *_per_scene.csv."""
+
     def test_reads_csv(self, data_root: Path) -> None:
         eval_dir = data_root / "evaluations" / EVAL_DIR_NAME
         scores = read_scores(eval_dir)
@@ -173,12 +169,9 @@ class TestReadScores:
             read_scores(empty)
 
 
-# ---------------------------------------------------------------------------
-# Integration test — load_submissions
-# ---------------------------------------------------------------------------
-
-
 class TestLoadSubmissions:
+    """End-to-end: scan eval dirs, join scores with team names and metadata."""
+
     def test_loads_single_submission(self, data_root: Path) -> None:
         subs = load_submissions(
             evals_dir=data_root / "evaluations",
@@ -256,11 +249,6 @@ class TestLoadSubmissions:
         assert subs[1].team_id == TEAM_ID
 
 
-# ---------------------------------------------------------------------------
-# _dedup_submissions
-# ---------------------------------------------------------------------------
-
-
 def _make_submission(
     team_id: str,
     eval_dir: str,
@@ -284,6 +272,8 @@ def _make_submission(
 
 
 class TestDedupSubmissions:
+    """Collapsing same-team submissions that share an identical per-scene score vector."""
+
     def test_removes_same_team_same_scores(self) -> None:
         subs = [
             _make_submission("t1", "t1-a__1", {"s1": 0.5, "s2": 0.9}),
