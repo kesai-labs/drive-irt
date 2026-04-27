@@ -27,7 +27,7 @@ DATASET_ROOT = Path("3rd_party/navsim_workspace/dataset")
 ITEM_PARAMS_CSV = sorted(
     Path("outputs/ranking/navhard_leaderboard").rglob("item_params.csv")
 )[-1]
-SUBMISSIONS_DIR = Path("data/navhard/submissions")
+SUBMISSIONS_DIR = Path("3rd_party/navhard/submissions")
 OUT_DIR = Path("outputs/submission_visualizations")
 
 COMMAND_LABELS = ["LEFT", "STRAIGHT", "RIGHT", "UNKNOWN"]

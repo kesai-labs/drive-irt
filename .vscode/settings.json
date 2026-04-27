@@ -1,12 +1,5 @@
 {
-  "explorer.enableDragAndDrop": true, // disable drag and drop in explorer to avoid moving files accidentally
-  "python.analysis.extraPaths": [
-  ],
-  "python.autoComplete.extraPaths": [
-  ],
-  "python.analysis.exclude": [
-    "data/**"
-  ],
+  "explorer.enableDragAndDrop": true,
   "files.exclude": {
     ".idea": false,
     "**/.svn": true,
@@ -22,7 +15,6 @@
     "alpasim_metric.egg-info": true,
   },
   "jupyter.notebookFileRoot": "${workspaceRoot}",
-  "python.envFile": "${workspaceFolder}/.env",
   "[python]": {
     "editor.formatOnSaveMode": "file",
     "editor.formatOnSave": true,
@@ -40,7 +32,7 @@
     {
       "splitTerminals": [
         {
-          "name": "Local",
+          "name": "Update Local Git Content",
           "commands": [
             "pull && up && update_utils"
           ]

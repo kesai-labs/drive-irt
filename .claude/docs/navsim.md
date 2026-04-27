@@ -78,7 +78,7 @@ For **navhard_two_stage**, `openscene_meta_datas/` contains 5-frame scene snippe
 
 ## Submission & Team ID Conventions
 
-Both `data/navhard/submissions/` (`.pkl`) and `outputs/navhard_evaluations/` (directories) use:
+Both `3rd_party/navhard/submissions/` (`.pkl`) and `outputs/navhard_evaluations/` (directories) use:
 
 ```
 {team_id}-{submission_id}.pkl   (submissions)
@@ -142,10 +142,10 @@ metric_cache_navhard_two_stage/
 └── {log_name}/unknown/{scene_token}/metric_cache.pkl
 ```
 
-### `data/navhard/` (submissions & teams)
+### `3rd_party/navhard/` (submissions & teams)
 
 ```
-data/navhard/
+3rd_party/navhard/
 ├── teams.json                  # team_id → {name, members, leader}
 ├── user_team.json              # hf_user_id → team_id
 ├── submission_info/

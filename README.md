@@ -109,7 +109,7 @@ bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_nav
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
 
-Run NAVHARD evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
+Run NAVHARD evaluations for all submissions. This evaluates every `.pkl` in `3rd_party/navhard/submissions/` and writes per-route EPDMS scores.
 
 ```bash
 bash scripts/submit_all_navhard_evaluations.sh
