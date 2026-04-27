@@ -3,11 +3,12 @@
 - [Table of Content](#table-of-content)
 - [Setup Repository](#setup-repository)
   - [Main Conda Environment](#main-conda-environment)
-  - [NAVSIM Conda Environment](#navsim-conda-environment)
-  - [Download data](#download-data)
-  - [Cache EPDMS metrics](#cache-epdms-metrics)
-  - [Prepare NAVHARD Data](#prepare-navhard-data)
-  - [Visualize Data](#visualize-data)
+  - [Setup NAVSIM](#setup-navsim)
+    - [Evaluate submissions](#evaluate-submissions)
+      - [Download data](#download-data)
+      - [Cache EPDMS metrics](#cache-epdms-metrics)
+      - [Evaluate route-wise NavHard data](#evaluate-route-wise-navhard-data)
+    - [Visualize NAVSIM Data](#visualize-navsim-data)
 
 
 ## Setup Repository
@@ -24,7 +25,7 @@ Source the hook in `~/.bashrc`:
 echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 ```
 
-### Main Conda Environment
+### Conda Environment
 
 Runtime and dev dependencies are declared entirely in `pyproject.toml`. We use Miniconda for Python + system tools, then `uv` for Python dependency management.
 
@@ -38,7 +39,7 @@ conda create -n alpasim_metric python=3.10 -y
 conda activate alpasim_metric
 
 # Install system tools
-conda install -c conda-forge ffmpeg parallel tree gcc zip unzip git-lfs uv
+conda install -c conda-forge parallel tree zip unzip git-lfs uv
 
 # Configure uv to use the active conda env as its virtualenv
 mkdir -p $CONDA_PREFIX/etc/conda/activate.d $CONDA_PREFIX/etc/conda/deactivate.d
@@ -64,16 +65,13 @@ uv sync --active --extra dev           # Re-install from pyproject.toml + uv.loc
 uv lock                                # Refresh the lock file
 ```
 
-### NAVSIM Conda Environment
+### Setup NAVSIM
 
-```bash
-conda env create -n alpasim_metric_navsim \
-    -f 3rd_party/navsim_workspace/navsim/environment.yml
-conda activate alpasim_metric_navsim
-pip install -e 3rd_party/navsim_workspace/navsim/
-```
+#### Evaluate submissions
 
-### Download data
+This step can be skipped.
+
+##### Download data
 
 ```bash
 mkdir -p 3rd_party/navsim_workspace/dataset/
@@ -97,13 +95,11 @@ mv 3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
    3rd_party/navsim_workspace/dataset/sensor_blobs/test
 ```
 
-### Cache EPDMS metrics
+##### Cache EPDMS metrics
 
 Run once before any evaluation. Caches map-based sub-metrics for each scene.
 
 ```bash
-conda activate alpasim_metric_navsim
-
 # If on slurm
 sbatch \
   3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
@@ -115,19 +111,17 @@ bash \
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
 
-### Prepare NAVHARD Data
+##### Evaluate route-wise NavHard data
 
 Run NAVHARD evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
 
 ```bash
-conda activate alpasim_metric_navsim
 bash scripts/submit_all_navhard_evaluations.sh
 ```
 
 Outputs are saved to `outputs/navhard_evaluations/`.
 
-
-### Visualize Data
+#### Visualize NAVSIM Data
 
 Plot the ground truths to `outputs/gt_visualizations_bev`
 
