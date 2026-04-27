@@ -16,12 +16,6 @@
 
 ## 2. Use as a Library
 
-Three pluggable pieces:
-
-- [Dataset](alpasim_metric/datasets/abstract_dataset.py): yields an `(S, N)` float32 response matrix with `subject_ids`, `item_ids`, and a free-form `metas_dict`. NaN means missing.
-- [RankingAlgorithm](alpasim_metric/ranking_algorithms/abstract_ranking_algorithm.py): consumes the matrix, returns a `RankingResult` sorted best-first (with optional posterior std).
-- [AlpasimMetric](alpasim_metric/alpasim_metric.py): glue, runs `.rank()`.
-
 ### 2.1. Install
 
 ```bash
