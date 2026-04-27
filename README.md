@@ -102,15 +102,13 @@ Reference impls: [avg_epdms.py](alpasim_metric/ranking_algorithms/avg_epdms.py) 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
 cd alpasim-metric
-git submodule update --init --recursive
-```
 
-> [!NOTE]
-> The navhard submodule at `3rd_party/navhard/` is the upstream source of truth.
-> Library users (step 2) read leaderboard metadata from `3rd_party/navhard_metas/`,
-> which is committed to this repo. After pulling a fresh submodule with new
-> submissions or teams, refresh the committed copy with
-> `bash scripts/sync_navhard_metas.sh` and commit the resulting diff.
+# Download navhard leaderboard data
+git submodule update --init --recursive
+
+# Sync the navhard leaderboard's meta datas to this repository
+bash scripts/sync_navhard_metas.sh`
+```
 
 Source the hook in `~/.bashrc`:
 
