@@ -55,9 +55,6 @@ class SyntheticDataset(Dataset):
     @property
     @jt.jaxtyped(typechecker=beartype)
     def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
-        if self._response_matrix is None:
-            self.load()
-        assert self._response_matrix is not None
         return self._response_matrix
 
     @property
@@ -73,7 +70,4 @@ class SyntheticDataset(Dataset):
     @property
     @beartype
     def metas_dict(self) -> dict[str, Any]:
-        if self._metas_dict is None:
-            self.load()
-        assert self._metas_dict is not None
         return self._metas_dict
