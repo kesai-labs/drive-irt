@@ -30,20 +30,20 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 class OnePLIrt(RankingAlgorithm):
     """Rank subjects using a 1PL IRT model (Rasch).
 
-    Continuous scores are binarized before fitting: score >= threshold = 1.
-    Discrimination is implicitly fixed at 1, so only ability and difficulty
-    are learned; the model places every item on a single latent difficulty
-    axis shared with the subjects' abilities.
+    Continuous scores are binarized before fitting: pass = score >=
+    threshold. Discrimination is implicitly fixed at 1, so only ability
+    and difficulty are learned. The model places every item on a single
+    latent difficulty axis shared with the subjects' abilities.
 
     Args:
         threshold: Binarization cutoff for pass/fail responses.
         epochs: Number of variational inference iterations.
-        lr: Initial learning rate for Adam optimizer.
+        lr: Initial learning rate for the Adam optimizer.
         lr_decay: Exponential decay factor applied each epoch.
-        priors: Prior specification for py-irt (e.g. ``"vague"``, ``"hierarchical"``).
+        priors: py-irt prior name, e.g. "vague" or "hierarchical".
         log_every: Log training progress every N epochs.
         seed: Random seed for reproducibility.
-        device: Torch device string ("cpu" or "cuda").
+        device: Torch device string, e.g. "cpu" or "cuda".
     """
 
     @beartype
@@ -74,21 +74,19 @@ class OnePLIrt(RankingAlgorithm):
         subject_ids: list[str],
         item_ids: list[str],
     ) -> RankingResult:
-        """Fit 1PL IRT and rank by latent ability.
+        """Fit a 1PL IRT model and rank subjects by latent ability.
 
-        Args:
-            response_matrix: Per-subject per-item float32 scores.
-            subject_ids: Subject identifiers.
-            item_ids: Item identifiers.
-
-        Returns:
-            Ranking ordered by IRT ability (best first). item_params contains
-            only "difficulty" in item_ids order.
+        Returns subjects in best-first order. The reported difficulties
+        are in the caller's item_ids order (not the order py-irt chose
+        internally), and uncertainty fields hold the variational guide's
+        posterior std on the same scale as the mean.
         """
         set_seed(self.seed)
 
+        # py-irt expects 0/1 responses, so binarize at the configured cutoff.
         binary = (response_matrix >= self.threshold).astype(float)
 
+        # py-irt consumes a wide DataFrame indexed by subject, columns by item.
         wide_df = pd.DataFrame(binary, index=subject_ids, columns=item_ids)  # pyright: ignore[reportArgumentType]
         dataset = Dataset.from_pandas(wide_df)
 
@@ -101,6 +99,7 @@ class OnePLIrt(RankingAlgorithm):
             log_every=self.log_every,
         )
 
+        # data_path is required by the API but unused when dataset is supplied.
         trainer = IrtModelTrainer(
             data_path=Path("."),
             config=config,
@@ -110,23 +109,27 @@ class OnePLIrt(RankingAlgorithm):
         params = trainer.best_params
         assert params is not None, "IRT training produced no parameters"
 
+        # Sort subjects descending by latent ability.
         abilities = np.array(params["ability"])
         order = np.argsort(-abilities)
 
-        # Build item params in original item_ids order
+        # py-irt re-orders items internally, so build a lookup back to
+        # the caller's original item_ids order.
         item_id_to_ix = {
             params["item_ids"][i]: i for i in range(len(params["item_ids"]))
         }
         diff = np.array([params["diff"][item_id_to_ix[t]] for t in item_ids])
 
-        # Posterior std from the pyro guide. Ability/diff live in a Normal
-        # space, so scale_* is the uncertainty on the same scale as the mean.
+        # Posterior std from the pyro guide. Ability and diff live in a
+        # Normal space, so scale_* is the uncertainty on the same scale
+        # as the corresponding mean.
         ability_std = pyro.param("scale_ability").detach().cpu().numpy()
         diff_std_raw = pyro.param("scale_diff").detach().cpu().numpy()
+        # Reorder diff_std to match caller-provided item_ids, same as diff.
         diff_std = np.array([diff_std_raw[item_id_to_ix[t]] for t in item_ids])
 
-        # Compute 1PL negative log-likelihood from fitted params
-        # P(correct) = sigmoid(ability - diff)
+        # Negative log-likelihood under the fitted model:
+        # P(correct) = sigmoid(ability - diff). 1e-12 keeps log(0) finite.
         prob = expit(abilities[:, None] - diff[None, :])
         log_lik = np.where(binary, np.log(prob + 1e-12), np.log(1 - prob + 1e-12))
         self.best_loss = -float(log_lik.sum())

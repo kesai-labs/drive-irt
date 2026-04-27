@@ -10,3 +10,4 @@ outputs/
 **/.ipynb_checkpoints/
 .understand-anything
 !outputs/navhard_evaluations/**/*_per_scene.csv
+/*.sh

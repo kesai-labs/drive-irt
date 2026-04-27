@@ -17,9 +17,8 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 class AvgEpdms(RankingAlgorithm):
     """Rank subjects by their mean score across all items.
 
-    Args:
-        seed: Random seed for reproducibility (no randomness here; kept for
-            interface consistency with stochastic ranking algorithms).
+    seed has no effect here (the computation is deterministic) but is
+    accepted to match the interface of stochastic ranking algorithms.
     """
 
     @beartype
@@ -33,22 +32,23 @@ class AvgEpdms(RankingAlgorithm):
         subject_ids: list[str],
         item_ids: list[str],
     ) -> RankingResult:
-        """Compute mean score per subject and rank descending.
+        """Rank subjects by mean per-item score, best first.
 
-        Args:
-            response_matrix: Per-subject per-item float32 scores.
-            subject_ids: Subject identifiers.
-            item_ids: Item identifiers.
-
-        Returns:
-            Ranking ordered by mean score (best first).
+        Per-item difficulty is reported as 1 - mean_score, so an item
+        that everyone solves has difficulty 0 and an item that nobody
+        solves has difficulty 1.
         """
+        # set_seed is a no-op for the math here, but we still call it so
+        # any side-channel randomness (numpy, torch global RNG) stays
+        # reproducible across algorithms in a benchmark sweep.
         set_seed(self.seed)
 
+        # Subject score = mean across items. argsort with negated scores
+        # gives descending order (best first).
         mean_scores = response_matrix.mean(axis=1)
         order = np.argsort(-mean_scores)
 
-        # Average EPDMS per item across all subjects (higher = easier).
+        # Item difficulty = 1 - mean pass rate across subjects.
         item_means = response_matrix.mean(axis=0)
         difficulty = 1.0 - item_means
 

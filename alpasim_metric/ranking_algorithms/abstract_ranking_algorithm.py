@@ -18,21 +18,21 @@ from beartype import beartype
 class RankingResult:
     """Output of a ranking algorithm.
 
-    Holds ability estimates for ``S`` subjects (sorted best-first) and fitted
-    difficulty for ``N`` items (in the order passed to
-    :meth:`RankingAlgorithm.fit`). Optional ``*_uncertainty`` fields carry
-    posterior std when the algorithm exposes it; otherwise ``None``. Use
-    :meth:`save` / :meth:`load` to round-trip through a directory of CSVs.
+    Holds ability estimates for S subjects (sorted best-first) and
+    fitted difficulty for N items (in the order passed to
+    RankingAlgorithm.fit). The two *_uncertainty fields carry posterior
+    std when the algorithm exposes it, and are None otherwise. Use
+    save / load to round-trip through a directory of CSVs.
 
     Attributes:
         subject_ids: Subject identifiers, sorted best-first.
-        scores: Ability estimate per subject; higher = better. Aligned with
-            ``subject_ids``.
+        scores: Ability estimate per subject; higher = better. Aligned
+            with subject_ids.
         item_ids: Item identifiers, in caller-provided order.
         difficulties: Difficulty per item; higher = harder. Aligned with
-            ``item_ids``.
-        score_uncertainty: Posterior std of ``scores``, or ``None``.
-        difficulty_uncertainty: Posterior std of ``difficulties``, or ``None``.
+            item_ids.
+        score_uncertainty: Posterior std of scores, or None.
+        difficulty_uncertainty: Posterior std of difficulties, or None.
     """
 
     subject_ids: list[str]
@@ -43,18 +43,19 @@ class RankingResult:
     difficulty_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
 
     def save(self, directory: Path) -> None:
-        """Write the result to ``ranking.csv`` and ``item_params.csv``.
+        """Write the result to ranking.csv and item_params.csv.
 
-        ``score_uncertainty`` and ``difficulty_uncertainty`` are written as
-        ``score_std`` / ``difficulty_std`` columns when present, and omitted
-        when ``None``.
-
-        Args:
-            directory: Output directory; created if it does not exist.
+        Subject scores go to ranking.csv, item difficulties to
+        item_params.csv. Uncertainty arrays, when present, are written
+        as score_std / difficulty_std columns; when None, those columns
+        are omitted.
         """
+        # Create the output directory (and any missing parents) so the
+        # caller can pass a fresh path.
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
 
+        # Subject ranking: subject_id, score, optional score_std.
         ranking_cols: dict[str, object] = {
             "subject_id": self.subject_ids,
             "score": self.scores,
@@ -63,6 +64,7 @@ class RankingResult:
             ranking_cols["score_std"] = self.score_uncertainty
         pd.DataFrame(ranking_cols).to_csv(directory / "ranking.csv", index=False)
 
+        # Item parameters: item_id, difficulty, optional difficulty_std.
         item_cols: dict[str, object] = {
             "item_id": self.item_ids,
             "difficulty": self.difficulties,
@@ -73,26 +75,26 @@ class RankingResult:
 
     @classmethod
     def load(cls, directory: Path) -> RankingResult:
-        """Reconstruct a :class:`RankingResult` from files written by :meth:`save`.
+        """Reconstruct a RankingResult from the files written by save().
 
-        Args:
-            directory: Directory containing ``ranking.csv`` and
-                ``item_params.csv``.
-
-        Returns:
-            The reconstructed ranking result. Uncertainty fields are populated
-            when the corresponding ``*_std`` columns exist, and ``None``
-            otherwise.
+        Reads ranking.csv and item_params.csv from the given directory.
+        Uncertainty fields are populated when the matching *_std column
+        is present, and left as None otherwise.
         """
         directory = Path(directory)
         ranking_df = pd.read_csv(directory / "ranking.csv")
         item_df = pd.read_csv(directory / "item_params.csv")
 
+        # IDs are coerced to str so a CSV that wrote integer-looking
+        # IDs (e.g. "42") still loads as the string "42", matching what
+        # fit() received from AlpasimMetric.rank().
         return cls(
             subject_ids=ranking_df["subject_id"].astype(str).tolist(),
             scores=ranking_df["score"].to_numpy(dtype=np.float32),
             item_ids=item_df["item_id"].astype(str).tolist(),
             difficulties=item_df["difficulty"].to_numpy(dtype=np.float32),
+            # Uncertainty columns are optional; their absence on disk
+            # means the algorithm did not produce a posterior std.
             score_uncertainty=(
                 ranking_df["score_std"].to_numpy(dtype=np.float32)
                 if "score_std" in ranking_df.columns

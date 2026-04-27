@@ -56,6 +56,5 @@
     "**/data/*/**": true,
     "**/outputs/*/**": true,
   },
-  "python-envs.defaultEnvManager": "ms-python.python:system",
-  "liveServer.settings.port": 5504,
+  "python-envs.defaultEnvManager": "ms-python.python:system"
 }
