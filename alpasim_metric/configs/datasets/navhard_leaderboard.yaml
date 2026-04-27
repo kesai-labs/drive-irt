@@ -1,5 +1,9 @@
 _target_: alpasim_metric.datasets.NavHardLeaderboard
 
+# Convert OmegaConf containers to plain Python list/dict before instantiate,
+# so beartype-typed `__init__` params (list[str], dict[str, str]) accept them.
+_convert_: all
+
 # Collapse same-team submissions with identical per-scene score vectors,
 # keeping the one with the later submitted_at.
 deduplicate_submissions: true
