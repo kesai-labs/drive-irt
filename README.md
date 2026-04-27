@@ -18,9 +18,9 @@
 
 Three pluggable pieces:
 
-- `Dataset` ([abstract_dataset.py](alpasim_metric/datasets/abstract_dataset.py)): yields an `(S, N)` float32 response matrix with `subject_ids`, `item_ids`, and a free-form `metas_dict`. NaN means missing.
-- `RankingAlgorithm` ([abstract_ranking_algorithm.py](alpasim_metric/ranking_algorithms/abstract_ranking_algorithm.py)): consumes the matrix, returns a `RankingResult` sorted best-first (with optional posterior std).
-- `AlpasimMetric` ([alpasim_metric.py](alpasim_metric/alpasim_metric.py)): glue, runs `.rank()`.
+- [Dataset](alpasim_metric/datasets/abstract_dataset.py): yields an `(S, N)` float32 response matrix with `subject_ids`, `item_ids`, and a free-form `metas_dict`. NaN means missing.
+- [RankingAlgorithm](alpasim_metric/ranking_algorithms/abstract_ranking_algorithm.py): consumes the matrix, returns a `RankingResult` sorted best-first (with optional posterior std).
+- [AlpasimMetric](alpasim_metric/alpasim_metric.py): glue, runs `.rank()`.
 
 ### 2.1. Install
 
@@ -41,10 +41,10 @@ alpasim_metric = { path = "<path_to_alpasim_metric>", editable = true }
 
 ```python
 from alpasim_metric import AlpasimMetric
-from alpasim_metric.datasets import NavHardLeaderboard
+from alpasim_metric.datasets import SyntheticDataset
 from alpasim_metric.ranking_algorithms import OnePLIrt
 
-dataset = NavHardLeaderboard(deduplicate_submissions=True, automatic_threshold=True)
+dataset = SyntheticDataset(n_subjects=20, n_items=100, seed=0)
 dataset.load()
 
 algo = OnePLIrt(epochs=200, lr=0.1, priors="hierarchical", device="cuda")
@@ -52,11 +52,11 @@ result = AlpasimMetric(ranking_algorithm=algo, dataset=dataset).rank()
 result.save("outputs/run")
 ```
 
-`RankingResult.save` / `.load` round-trip through CSVs. `NavHardLeaderboard` needs the NAVSIM eval outputs from [Section 3.2](#32-setup-navsim); for a quick smoke test use `SyntheticDataset(n_subjects=20, n_items=100, seed=0)`.
+`RankingResult.save` / `.load` round-trip through CSVs. Swap in `NavHardLeaderboard` for the real leaderboard data (requires the NAVSIM eval outputs from [Section 3.2](#32-setup-navsim)).
 
 ### 2.3. Custom Dataset
 
-Subclass `Dataset` ([abstract_dataset.py](alpasim_metric/datasets/abstract_dataset.py)) and fill the four fields inside `load()`:
+Subclass [Dataset](alpasim_metric/datasets/abstract_dataset.py) and fill the four fields inside `load()`:
 
 ```python
 class MyDataset(Dataset):
@@ -68,11 +68,11 @@ class MyDataset(Dataset):
         self._metas_dict = {...}                           # free-form
 ```
 
-The four `@property` accessors should raise before `load()` runs. See [synthetic/dataset.py](alpasim_metric/datasets/synthetic/dataset.py) (minimal) and [navhard_leaderboard/dataset.py](alpasim_metric/datasets/navhard_leaderboard/dataset.py) (full filtering pipeline).
+Reference impls: [synthetic/dataset.py](alpasim_metric/datasets/synthetic/dataset.py) (minimal), [navhard_leaderboard/dataset.py](alpasim_metric/datasets/navhard_leaderboard/dataset.py) (full filtering pipeline).
 
 ### 2.4. Custom Ranking Algorithm
 
-Subclass `RankingAlgorithm` ([abstract_ranking_algorithm.py](alpasim_metric/ranking_algorithms/abstract_ranking_algorithm.py)) and implement `fit`, returning subjects sorted best-first:
+Subclass [RankingAlgorithm](alpasim_metric/ranking_algorithms/abstract_ranking_algorithm.py) and implement `fit`, returning subjects sorted best-first:
 
 ```python
 class MyAlgo(RankingAlgorithm):
