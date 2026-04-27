@@ -122,7 +122,7 @@ Outputs are saved to `outputs/navhard_evaluations/`.
 Plot the ground truths to `outputs/gt_visualizations_bev`
 
 ```bash
-python3 scripts/visualize_scenes.py
+python3 scripts/visualize_gt.py
 ```
 
 And save submisions plots to `outputs/submission_visualizations`
