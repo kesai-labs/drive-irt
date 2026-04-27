@@ -202,6 +202,20 @@ class NavHardLeaderboard(Dataset):
     @property
     @beartype
     def metas_dict(self) -> dict[str, Any]:
+        """Side-channel metadata produced by load().
+
+        Keys:
+            submissions (list[Submission]): One entry per row of
+                response_matrix, in the same order as subject_ids.
+                Reflects every filter applied during load().
+
+            chosen_threshold (float | None): The threshold actually
+                applied to produce a binary response_matrix. Equals the
+                user-supplied threshold when set; otherwise the
+                entropy-maximizing threshold computed by
+                automatic_threshold; None when neither was requested and
+                response_matrix holds the raw scores.
+        """
         if self._metas_dict is None:
             raise ValueError("Call load() before accessing.")
         return self._metas_dict
