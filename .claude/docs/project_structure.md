@@ -92,8 +92,9 @@ alpasim-metric/
 │           └── metric_cache_navhard_two_stage/    # Cached EPDMS features (~5 912 features)
 │
 ├── scripts/
-│   ├── main.sh                       # Shell bootstrap — source in ~/.bashrc
+│   ├── main.sh                       # Shell bootstrap, source in ~/.bashrc
 │   ├── submit_all_navhard_evaluations.sh  # Submits all navhard pkl submissions for local evaluation
+│   ├── sync_navhard_metas.sh         # Refresh 3rd_party/navhard_metas/ from the navhard submodule
 │   └── hotkeys/                      # Numbered shell scripts (symlinked to repo root)
 │
 ├── outputs/                          # All outputs (gitignored)

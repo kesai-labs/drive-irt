@@ -13,6 +13,8 @@
     - [3.2.2. Evaluate submissions](#322-evaluate-submissions)
     - [3.2.3. Visualize NAVSIM Data](#323-visualize-navsim-data)
 
+This repo serves two audiences. **Library users** plug their own dataset and ranking algorithm into `alpasim_metric` and only need section 2. **Developers** reproducing or extending the research in [report/](report/) follow section 3, which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
+
 
 ## 2. Use as a Library
 
