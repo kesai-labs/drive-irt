@@ -71,6 +71,8 @@ This step can be skipped if you do not need to work with NAVSIM data.
 
 #### Download data
 
+Download NavSim's required splits
+
 ```bash
 mkdir -p 3rd_party/navsim_workspace/dataset/
 cd 3rd_party/navsim_workspace/dataset/
@@ -79,7 +81,7 @@ bash 3rd_party/navsim_workspace/navsim/download/download_test_parallel.sh
 bash 3rd_party/navsim_workspace/navsim/download/download_navhard_two_stage.sh
 ```
 
-and restructure
+And restructure the structure
 
 ```bash
 mkdir -p 3rd_party/navsim_workspace/dataset/navsim_logs/
@@ -91,6 +93,9 @@ mkdir -p 3rd_party/navsim_workspace/dataset/sensor_blobs/
 
 mv 3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
    3rd_party/navsim_workspace/dataset/sensor_blobs/test
+
+rm -r 3rd_party/navsim_workspace/dataset/test_sensor_blobs
+rm -r 3rd_party/navsim_workspace/dataset/test_navsim_logs
 ```
 
 #### Evaluate submissions
@@ -102,13 +107,7 @@ This step can be skipped, the evaluations are already stored in `outputs/navhard
 Run once before any evaluation. Caches map-based sub-metrics for each scene.
 
 ```bash
-# If on slurm
-sbatch \
-  3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
-
-# Otherwise
-bash \
-  3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
+bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
 ```
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`

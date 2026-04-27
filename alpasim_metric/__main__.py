@@ -11,6 +11,9 @@ from hydra.utils import instantiate
 from omegaconf import DictConfig, OmegaConf
 
 from alpasim_metric.alpasim_metric import AlpasimMetric
+from alpasim_metric.common.logging import setup_logging
+
+setup_logging()
 
 
 @hydra.main(
