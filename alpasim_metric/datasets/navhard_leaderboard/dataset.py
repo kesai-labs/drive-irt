@@ -38,35 +38,37 @@ class NavHardLeaderboard(Dataset):
     ) -> None:
         """NavHard leaderboard evaluations on disk.
 
-        Paths are hardcoded in :mod:`.help`. Each sub-directory under
-        :data:`.help.EVALS_DIR` corresponds to one submission and contains a
-        ``*_per_scene.csv`` file with per-scene Alpasim scores.
+        Paths are hardcoded in help.py. Each sub-directory under EVALS_DIR
+        is one submission and contains a *_per_scene.csv with per-scene
+        Alpasim scores.
 
         Args:
-            deduplicate_submissions: Collapse same-team submissions with identical
-                per-scene score vectors, keeping the later one.
-            exclude_submission: List of ``eval_dir`` names to drop.
-            exclude_no_timestamp: Drop submissions whose ``submitted_at`` is
-                ``None`` (orphaned eval dirs with no metadata entry). Required
-                for any study that relies on a well-defined temporal order.
-            team_names_conversion: ``{old_name: new_name}`` overrides applied to
-                ``team_name`` after loading.
-            n_first_by_time: Keep only the first ``n_first_by_time`` submissions
-                in ``submitted_at`` order (applied after dedup / exclusion).
-                ``None`` keeps all.
-            number_submissions: If True, append a per-team temporal index to
-                each ``team_name`` (e.g. ``"Davar-1"``, ``"Davar-2"``), ordered
-                by ``submitted_at`` (submissions without a timestamp sort last).
-                Applied after ``team_names_conversion`` and ``n_first_by_time``.
-            best_per_team: If True, keep only the single best submission per
-                team (highest mean score across scenes). Applied after
-                ``n_first_by_time`` and before ``number_submissions``.
-            threshold: If not None, binarize the response matrix as
-                ``score >= threshold``. Mutually exclusive with
-                ``automatic_threshold``.
-            automatic_threshold: If True, pick the threshold that maximizes
-                the mean per-task Bernoulli entropy of the binarized matrix
-                and apply it. Ignored when ``threshold`` is not None.
+            deduplicate_submissions: Collapse same-team submissions with
+                identical per-scene score vectors. Keeps the later one.
+            exclude_submission: List of eval_dir names to drop.
+            exclude_no_timestamp: Drop submissions whose submitted_at is
+                missing (orphaned eval dirs with no metadata entry).
+                Required for any study that needs a well-defined temporal
+                order.
+            team_names_conversion: {old_name: new_name} overrides applied
+                to team_name after loading.
+            n_first_by_time: Keep only the first N submissions in
+                submitted_at order (applied after dedup and exclusion).
+                None keeps all.
+            number_submissions: If True, append a per-team temporal index
+                to each team_name (e.g. "Davar-1", "Davar-2"), ordered by
+                submitted_at; submissions without a timestamp sort last.
+                Applied after team_names_conversion and n_first_by_time.
+            best_per_team: If True, keep only the single best submission
+                per team (highest mean score across scenes). Applied
+                after n_first_by_time and before number_submissions.
+            threshold: If set, binarize the response matrix as
+                score >= threshold. Mutually exclusive with
+                automatic_threshold.
+            automatic_threshold: If True, pick the threshold that
+                maximizes the mean per-task Bernoulli entropy of the
+                binarized matrix and apply it. Ignored when threshold is
+                set.
         """
         if threshold is not None and automatic_threshold:
             raise ValueError(
@@ -88,25 +90,33 @@ class NavHardLeaderboard(Dataset):
         self._metas_dict: dict[str, Any] | None = None
 
     def load(self) -> None:
-        """Scan ``evals_dir`` and build the (S, T) response matrix."""
+        """Scan evals_dir and build the (S, T) response matrix."""
+        # One Submission per eval dir, joined with team names and metadata.
         submissions = load_submissions(
             self.evals_dir, dedup=self.deduplicate_submissions
         )
         n_before_exclude = len(submissions)
+
+        # Drop user-specified eval_dirs.
         submissions = [
             s for s in submissions if s.eval_dir not in self.exclude_submission
         ]
+        # Drop orphans: eval dir on disk but no matching submission_info entry,
+        # so submitted_at is missing.
         if self.exclude_no_timestamp:
             submissions = [s for s in submissions if s.submitted_at is not None]
+        # Apply user team-name overrides.
         for s in submissions:
             if s.team_name in self.team_names_conversion:
                 s.team_name = self.team_names_conversion[s.team_name]
 
+        # Keep the first N submissions in chronological order.
         if self.n_first_by_time is not None:
             submissions = sorted(submissions, key=lambda s: s.submitted_at)[
                 : self.n_first_by_time
             ]
 
+        # Per team, keep only the submission with the highest mean per-scene score.
         if self.best_per_team:
             best: dict[str, Submission] = {}
             for s in submissions:
@@ -117,6 +127,8 @@ class NavHardLeaderboard(Dataset):
                     best[s.team_name] = s
             submissions = list(best.values())
 
+        # Append a per-team temporal index. The sort key puts no-timestamp
+        # submissions last (True > False), then orders by submitted_at.
         if self.number_submissions:
             team_counter: dict[str, int] = {}
             for s in sorted(
@@ -125,12 +137,18 @@ class NavHardLeaderboard(Dataset):
                 team_counter[s.team_name] = team_counter.get(s.team_name, 0) + 1
                 s.team_name = f"{s.team_name}-{team_counter[s.team_name]}"
 
+        # Stack per-scene Series into a (subjects x items) matrix.
+        # Rows = eval_dirs (subjects), columns = scene tokens (items).
+        # pd.DataFrame aligns columns by index, so missing scenes become NaN.
         scores = {s.eval_dir: s.scores for s in submissions}
         df = pd.DataFrame(scores).T  # (subjects × items)
         self._response_matrix = df.to_numpy(dtype=np.float32)
         self._subject_ids = df.index.tolist()
         self._item_ids = df.columns.tolist()
 
+        # Optionally binarize: explicit threshold wins over automatic.
+        # Auto-threshold maximizes the mean per-item Bernoulli entropy,
+        # producing the most "informative" pass/fail split.
         chosen_threshold: float | None = None
         if self.threshold is not None:
             chosen_threshold = float(self.threshold)
