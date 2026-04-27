@@ -13,6 +13,7 @@
     ".mypy_cache": true,
     ".pytest_cache": true,
     "alpasim_metric.egg-info": true,
+    ".venv": true,
   },
   "jupyter.notebookFileRoot": "${workspaceRoot}",
   "[python]": {
