@@ -1,0 +1,81 @@
+{
+    "id": "bb46a775-7c6d-4cf2-a0af-ba15ddc89c91",
+    "submissions": [
+        {
+            "datetime": "2025-11-20 19:19:57",
+            "submission_id": "5e49c99f9a21f8e2a031dd292dac0cc931dd3c88__63571824-b7c0-4dd3-bcdb-fa5a066e2470",
+            "submission_comment": "[ERROR] Invalid Submission File\n",
+            "submission_repo": "longpollehn/TFv6_navhard",
+            "space_id": "AGC2025/comp-5e49c99f9a21f8e2a031dd292dac0cc931dd3c88__63571824-b7c0-4dd3-bcdb-fa5a066e2470",
+            "submitted_by": "64b1a95093679cd009134a96",
+            "status": 4,
+            "selected": false,
+            "public_score": {},
+            "private_score": {}
+        },
+        {
+            "datetime": "2025-11-20 19:31:57",
+            "submission_id": "f687e3fe7a5f8ede7e324f42caf2c4a7fac8c751__b9ee71e5-c4ca-428c-8fe1-b5e6fea6a0cf",
+            "submission_comment": "",
+            "submission_repo": "longpollehn/TFv6_navhard",
+            "space_id": "AGC2025/comp-f687e3fe7a5f8ede7e324f42caf2c4a7fac8c751__b9ee71e5-c4ca-428c-8fe1-b5e6fea6a0cf",
+            "submitted_by": "64b1a95093679cd009134a96",
+            "status": 4,
+            "selected": false,
+            "public_score": {},
+            "private_score": {}
+        },
+        {
+            "datetime": "2025-11-21 08:59:07",
+            "submission_id": "38f1c346dc513b27279c54b17b587d4359c73d99__7d349b18-c3fa-4f5b-91ac-9c70f32aff61",
+            "submission_comment": "",
+            "submission_repo": "longpollehn/TFv6",
+            "space_id": "AGC2025/comp-38f1c346dc513b27279c54b17b587d4359c73d99__7d349b18-c3fa-4f5b-91ac-9c70f32aff61",
+            "submitted_by": "64b1a95093679cd009134a96",
+            "status": 3,
+            "selected": true,
+            "public_score": {
+                "extended_pdm_score_combined": 31.910110004842263,
+                "no_at_fault_collisions_stage_one": 96.55555555555554,
+                "drivable_area_compliance_stage_one": 86.66666666666667,
+                "driving_direction_compliance_stage_one": 99.22222222222223,
+                "traffic_light_compliance_stage_one": 99.55555555555556,
+                "ego_progress_stage_one": 84.49589020029448,
+                "time_to_collision_within_bound_stage_one": 95.11111111111111,
+                "lane_keeping_stage_one": 94.44444444444444,
+                "history_comfort_stage_one": 97.77777777777777,
+                "two_frame_extended_comfort_stage_one": 76.44444444444444,
+                "no_at_fault_collisions_stage_two": 79.86660339923918,
+                "drivable_area_compliance_stage_two": 75.5857058958418,
+                "driving_direction_compliance_stage_two": 86.29235370927057,
+                "traffic_light_compliance_stage_two": 97.8525128827117,
+                "ego_progress_stage_two": 89.56600901566237,
+                "time_to_collision_within_bound_stage_two": 76.0596920526392,
+                "lane_keeping_stage_two": 50.05293529605912,
+                "history_comfort_stage_two": 95.21115657919246,
+                "two_frame_extended_comfort_stage_two": 66.7245381649841
+            },
+            "private_score": {
+                "extended_pdm_score_combined": 31.910110004842263,
+                "no_at_fault_collisions_stage_one": 96.55555555555554,
+                "drivable_area_compliance_stage_one": 86.66666666666667,
+                "driving_direction_compliance_stage_one": 99.22222222222223,
+                "traffic_light_compliance_stage_one": 99.55555555555556,
+                "ego_progress_stage_one": 84.49589020029448,
+                "time_to_collision_within_bound_stage_one": 95.11111111111111,
+                "lane_keeping_stage_one": 94.44444444444444,
+                "history_comfort_stage_one": 97.77777777777777,
+                "two_frame_extended_comfort_stage_one": 76.44444444444444,
+                "no_at_fault_collisions_stage_two": 79.86660339923918,
+                "drivable_area_compliance_stage_two": 75.5857058958418,
+                "driving_direction_compliance_stage_two": 86.29235370927057,
+                "traffic_light_compliance_stage_two": 97.8525128827117,
+                "ego_progress_stage_two": 89.56600901566237,
+                "time_to_collision_within_bound_stage_two": 76.0596920526392,
+                "lane_keeping_stage_two": 50.05293529605912,
+                "history_comfort_stage_two": 95.21115657919246,
+                "two_frame_extended_comfort_stage_two": 66.7245381649841
+            }
+        }
+    ]
+}

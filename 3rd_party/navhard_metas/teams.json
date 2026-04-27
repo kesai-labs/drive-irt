@@ -1,0 +1,298 @@
+{
+    "adced767-2d09-48ee-b438-f18ceec42d23": {
+        "id": "adced767-2d09-48ee-b438-f18ceec42d23",
+        "name": "<a href=https://github.com/autonomousvision/navsim/blob/main/docs/agents.md>Baseline: CV</a>",
+        "members": [
+            "67a1efbe7e1f49c831cc423d"
+        ],
+        "leader": "67a1efbe7e1f49c831cc423d"
+    },
+    "06a903da-0c97-43f5-90f1-11c51bc25844": {
+        "id": "06a903da-0c97-43f5-90f1-11c51bc25844",
+        "name": "<a href=https://github.com/autonomousvision/navsim/blob/main/docs/agents.md>Baseline: LTF</a>",
+        "members": [
+            "67d03dfa0fc5d2bf950ddbb2"
+        ],
+        "leader": "67d03dfa0fc5d2bf950ddbb2"
+    },
+    "9f098842-b69c-43df-bc74-70125d8f2699": {
+        "id": "9f098842-b69c-43df-bc74-70125d8f2699",
+        "name": "hehehehe",
+        "members": [
+            "6828994d76e10bc38ddb7db2"
+        ],
+        "leader": "6828994d76e10bc38ddb7db2"
+    },
+    "90c81d65-e2e1-4393-9d67-a1a5f8dbdd82": {
+        "id": "90c81d65-e2e1-4393-9d67-a1a5f8dbdd82",
+        "name": "liulin813",
+        "members": [
+            "6855210647ffb9bc49228d31"
+        ],
+        "leader": "6855210647ffb9bc49228d31"
+    },
+    "db2b1592-5b43-49eb-a54a-2a99618aa8b9": {
+        "id": "db2b1592-5b43-49eb-a54a-2a99618aa8b9",
+        "name": "heheheh",
+        "members": [
+            "68bd8dd87bcabff61a0d2fc8"
+        ],
+        "leader": "68bd8dd87bcabff61a0d2fc8"
+    },
+    "006d8f09-be56-4989-b141-9099286d9eb9": {
+        "id": "006d8f09-be56-4989-b141-9099286d9eb9",
+        "name": "<a href=\"https://alan-lanfeng.github.io/RAP\">RAP</a>",
+        "members": [
+            "64dcda632c0f53b6826d545f"
+        ],
+        "leader": "64dcda632c0f53b6826d545f"
+    },
+    "48cb35eb-af04-4ea1-bff1-7ec00c2e2c45": {
+        "id": "48cb35eb-af04-4ea1-bff1-7ec00c2e2c45",
+        "name": "testtest222",
+        "members": [
+            "67f381fa0dad3893b2e384d8"
+        ],
+        "leader": "67f381fa0dad3893b2e384d8"
+    },
+    "65ba2d97-a452-437a-bc86-32160b2bf029": {
+        "id": "65ba2d97-a452-437a-bc86-32160b2bf029",
+        "name": "<a href=https://github.com/autonomousvision/navsim/blob/main/docs/agents.md>Baseline: MLP</a>",
+        "members": [
+            "6874c976891a6ac7f127b977"
+        ],
+        "leader": "6874c976891a6ac7f127b977"
+    },
+    "1ec8c5e5-7c41-400a-a6e1-76057f2af49e": {
+        "id": "1ec8c5e5-7c41-400a-a6e1-76057f2af49e",
+        "name": "[**DrivoR**](https://valeoai.github.io/driving-on-registers/)",
+        "members": [
+            "651eb43d5fb51b9ec2495dc7"
+        ],
+        "leader": "651eb43d5fb51b9ec2495dc7"
+    },
+    "7cae5f09-1004-4f0b-ab53-4e0606893493": {
+        "id": "7cae5f09-1004-4f0b-ab53-4e0606893493",
+        "name": "PFTW",
+        "members": [
+            "67279ae42b2929e833f287c7"
+        ],
+        "leader": "67279ae42b2929e833f287c7"
+    },
+    "b9107e76-925e-41de-8196-6afa26038f3d": {
+        "id": "b9107e76-925e-41de-8196-6afa26038f3d",
+        "name": "IRL-VLA",
+        "members": [
+            "681f2ca7f74ae6948d50e84a"
+        ],
+        "leader": "681f2ca7f74ae6948d50e84a"
+    },
+    "6cf18b10-d625-4652-856b-afa58b3bad5a": {
+        "id": "6cf18b10-d625-4652-856b-afa58b3bad5a",
+        "name": "Westwell",
+        "members": [
+            "669a33a9a8b62d051563256c"
+        ],
+        "leader": "669a33a9a8b62d051563256c"
+    },
+    "e2f7faa0-445e-46c0-b848-7a1209309e84": {
+        "id": "e2f7faa0-445e-46c0-b848-7a1209309e84",
+        "name": "<a href=\"https://github.com/woxihuanjiangguo/ZTRS\">ZTRS</a >",
+        "members": [
+            "65b22296e312613c60d9917c"
+        ],
+        "leader": "65b22296e312613c60d9917c"
+    },
+    "8b4aa439-53bb-4cc6-86f9-612e5a0374a3": {
+        "id": "8b4aa439-53bb-4cc6-86f9-612e5a0374a3",
+        "name": "davar",
+        "members": [
+            "68ee0050e278faecb38013cf"
+        ],
+        "leader": "68ee0050e278faecb38013cf"
+    },
+    "bb46a775-7c6d-4cf2-a0af-ba15ddc89c91": {
+        "id": "bb46a775-7c6d-4cf2-a0af-ba15ddc89c91",
+        "name": "<a href=\"https://ln2697.github.io/lead/\">LTFv6</a>",
+        "members": [
+            "64b1a95093679cd009134a96"
+        ],
+        "leader": "64b1a95093679cd009134a96"
+    },
+    "a7543bfa-8568-4667-bdd4-6fcac536aa4d": {
+        "id": "a7543bfa-8568-4667-bdd4-6fcac536aa4d",
+        "name": "anbc",
+        "members": [
+            "69128d522384a4b39db5d2db"
+        ],
+        "leader": "69128d522384a4b39db5d2db"
+    },
+    "a3c88ab5-ec1b-4f7d-ab40-120e55e49483": {
+        "id": "a3c88ab5-ec1b-4f7d-ab40-120e55e49483",
+        "name": "polar-explorer",
+        "members": [
+            "677e52722b73e03b12d03922"
+        ],
+        "leader": "677e52722b73e03b12d03922"
+    },
+    "23dc26e5-7eef-4cc3-89d1-bc8ac491b54c": {
+        "id": "23dc26e5-7eef-4cc3-89d1-bc8ac491b54c",
+        "name": "SimScale",
+        "members": [
+            "64ec6055f827684f65731320"
+        ],
+        "leader": "64ec6055f827684f65731320"
+    },
+    "bc4c20d3-e9da-4f27-a46d-8189da6c0653": {
+        "id": "bc4c20d3-e9da-4f27-a46d-8189da6c0653",
+        "name": "OpenDriveLab-org",
+        "members": [
+            "64e57309b78bc92221ce3b70"
+        ],
+        "leader": "64e57309b78bc92221ce3b70"
+    },
+    "b1325f6c-67b8-4f49-a456-2d86bf738f96": {
+        "id": "b1325f6c-67b8-4f49-a456-2d86bf738f96",
+        "name": "**[SimScale](https://opendrivelab.com/SimScale)**",
+        "members": [
+            "6448baa3e780dbfc89058bc3"
+        ],
+        "leader": "6448baa3e780dbfc89058bc3"
+    },
+    "87764d0a-0f11-4476-ae00-af760b3b3ab2": {
+        "id": "87764d0a-0f11-4476-ae00-af760b3b3ab2",
+        "name": "12herry",
+        "members": [
+            "6910a2c5f754715016a63450"
+        ],
+        "leader": "6910a2c5f754715016a63450"
+    },
+    "8f0c318e-83f5-40c9-a820-e10b73ae4ecf": {
+        "id": "8f0c318e-83f5-40c9-a820-e10b73ae4ecf",
+        "name": "Kris-Drive",
+        "members": [
+            "67aef349ce5e4da911252112"
+        ],
+        "leader": "67aef349ce5e4da911252112"
+    },
+    "e1f4ffcc-4e6c-45cf-9139-cce1f9966eab": {
+        "id": "e1f4ffcc-4e6c-45cf-9139-cce1f9966eab",
+        "name": "**[GuideFlow](https://github.com/adept-thu/GuideFlow)**",
+        "members": [
+            "68be49556ac5c06cbb36d12e"
+        ],
+        "leader": "68be49556ac5c06cbb36d12e"
+    },
+    "3a9aa904-9381-4a79-845d-4d1b7ab925c3": {
+        "id": "3a9aa904-9381-4a79-845d-4d1b7ab925c3",
+        "name": "HistVLA",
+        "members": [
+            "67aac0036486617963feddfa"
+        ],
+        "leader": "67aac0036486617963feddfa"
+    },
+    "b31fbf9c-8e45-41c1-835c-34b69f7c114b": {
+        "id": "b31fbf9c-8e45-41c1-835c-34b69f7c114b",
+        "name": "lyltc",
+        "members": [
+            "665e74890d51208812f52c74"
+        ],
+        "leader": "665e74890d51208812f52c74"
+    },
+    "e5153ac5-f836-47cb-9c10-3eb489fa194b": {
+        "id": "e5153ac5-f836-47cb-9c10-3eb489fa194b",
+        "name": "tianxiajunlin",
+        "members": [
+            "697d77368e87635d083a3d38"
+        ],
+        "leader": "697d77368e87635d083a3d38"
+    },
+    "3b092f6e-76dd-4462-9a3f-414ddfa219a1": {
+        "id": "3b092f6e-76dd-4462-9a3f-414ddfa219a1",
+        "name": "Turing",
+        "members": [
+            "6305c84c1e731505a76a5521"
+        ],
+        "leader": "6305c84c1e731505a76a5521"
+    },
+    "884fe5f0-17b3-4818-8b3c-325ea0de2afd": {
+        "id": "884fe5f0-17b3-4818-8b3c-325ea0de2afd",
+        "name": "P",
+        "members": [
+            "6950f21d023d46357b59cb3a"
+        ],
+        "leader": "6950f21d023d46357b59cb3a"
+    },
+    "31ab83c7-e303-47fa-9283-c3162ab35855": {
+        "id": "31ab83c7-e303-47fa-9283-c3162ab35855",
+        "name": "static_planner",
+        "members": [
+            "68377c3a3a59bcd6aa27a343"
+        ],
+        "leader": "68377c3a3a59bcd6aa27a343"
+    },
+    "e11e1bed-e6cc-4002-b9b2-d02679040a27": {
+        "id": "e11e1bed-e6cc-4002-b9b2-d02679040a27",
+        "name": "test",
+        "members": [
+            "6589307ff8b453e1f5736a99"
+        ],
+        "leader": "6589307ff8b453e1f5736a99"
+    },
+    "250c1d5a-5e98-47d2-89bc-8a7991da308d": {
+        "id": "250c1d5a-5e98-47d2-89bc-8a7991da308d",
+        "name": "**[Baseline: NavFormer](https://github.com/OpenDriveLab/Navformer)**",
+        "members": [
+            "64f022aa9e7770db74d98655"
+        ],
+        "leader": "64f022aa9e7770db74d98655"
+    },
+    "cd90c219-1723-454d-b123-816b842c4cfc": {
+        "id": "cd90c219-1723-454d-b123-816b842c4cfc",
+        "name": "zjqwq",
+        "members": [
+            "6711cca1a23af3913b81a2b8"
+        ],
+        "leader": "6711cca1a23af3913b81a2b8"
+    },
+    "8c94eb94-9e2a-4949-babe-0a610132bb13": {
+        "id": "8c94eb94-9e2a-4949-babe-0a610132bb13",
+        "name": "Coda",
+        "members": [
+            "6912ffc00610df3fe9c87039"
+        ],
+        "leader": "6912ffc00610df3fe9c87039"
+    },
+    "9677935e-31be-45a2-b9b7-bcf4c476d60a": {
+        "id": "9677935e-31be-45a2-b9b7-bcf4c476d60a",
+        "name": "DriveFuture",
+        "members": [
+            "69d7b0d5f94a5ed6283edf21"
+        ],
+        "leader": "69d7b0d5f94a5ed6283edf21"
+    },
+    "41b62af5-f910-4f60-ad21-bff92e656455": {
+        "id": "41b62af5-f910-4f60-ad21-bff92e656455",
+        "name": "drive",
+        "members": [
+            "6629b1711e0bcab8cf88aa7b"
+        ],
+        "leader": "6629b1711e0bcab8cf88aa7b"
+    },
+    "294c3da3-290a-40ae-8589-fbb1515c583e": {
+        "id": "294c3da3-290a-40ae-8589-fbb1515c583e",
+        "name": "test",
+        "members": [
+            "69e2182d6aa35c87a75046f7"
+        ],
+        "leader": "69e2182d6aa35c87a75046f7"
+    },
+    "009a56b1-85a1-4c1b-83fd-51e057cc3b39": {
+        "id": "009a56b1-85a1-4c1b-83fd-51e057cc3b39",
+        "name": "pobiren",
+        "members": [
+            "662f8a439ff7d538339d6a84"
+        ],
+        "leader": "662f8a439ff7d538339d6a84"
+    }
+}

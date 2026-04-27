@@ -17,8 +17,8 @@ from beartype import beartype
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 EVALS_DIR = _REPO_ROOT / "outputs/navhard_evaluations"
-TEAMS_PATH = _REPO_ROOT / "3rd_party/navhard/teams.json"
-INFO_DIR = _REPO_ROOT / "3rd_party/navhard/submission_info"
+TEAMS_PATH = _REPO_ROOT / "3rd_party/navhard_metas/teams.json"
+INFO_DIR = _REPO_ROOT / "3rd_party/navhard_metas/submission_info"
 
 
 @dataclass

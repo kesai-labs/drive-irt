@@ -1,0 +1,17 @@
+{
+    "id": "8f0c318e-83f5-40c9-a820-e10b73ae4ecf",
+    "submissions": [
+        {
+            "datetime": "2025-12-05 07:30:35",
+            "submission_id": "1937ed61b1cf8c45eec4551daab15409e9692dad__6c60f3c4-493a-49e4-80d3-bb74f2db3a52",
+            "submission_comment": "[ERROR] Invalid Submission File\nhttps://huggingface.co/Jamie1998/Kris_Drive/tree/main",
+            "submission_repo": "Jamie1998/Kris_Drive",
+            "space_id": "AGC2025/comp-1937ed61b1cf8c45eec4551daab15409e9692dad__6c60f3c4-493a-49e4-80d3-bb74f2db3a52",
+            "submitted_by": "67aef349ce5e4da911252112",
+            "status": 4,
+            "selected": true,
+            "public_score": {},
+            "private_score": {}
+        }
+    ]
+}

@@ -63,21 +63,22 @@ alpasim-metric/
 │   ├── __init__.py
 │   └── test_navhard_leaderboard.py
 │
-├── data/
-│   └── navhard/                      # NavHard dataset (git submodule)
-│       ├── submissions/              # Per-team/route predictions: {team_id}-{hash}__{route_id}.pkl
-│       ├── submission_info/          # Aggregated EPDMS scores per team: {team_id}.json
-│       ├── submission_error/         # Routes that failed evaluation: {team_id}-{hash}__{route_id}.json
-│       ├── navhard_two_stage.yaml    # Split definition for navhard_two_stage
-│       ├── metric_cache_navhard_two_stage_4s.zip  # Pre-built metric cache (zipped)
-│       ├── maps.zip                  # nuPlan maps (zipped)
-│       ├── metric.py                 # Official NavHard evaluation metric
-│       ├── solution.csv              # Ground-truth leaderboard scores
-│       ├── teams.json / user_team.json
-│       └── conf.json
-│
 ├── 3rd_party/
 │   ├── beta3_IRT/                    # Beta3-IRT reference implementation (git submodule)
+│   ├── navhard/                      # NavHard dataset (git submodule, step 3 only)
+│   │   ├── submissions/              # Per-team/route predictions: {team_id}-{hash}__{route_id}.pkl
+│   │   ├── submission_info/          # Aggregated EPDMS scores per team: {team_id}.json
+│   │   ├── submission_error/         # Routes that failed evaluation: {team_id}-{hash}__{route_id}.json
+│   │   ├── navhard_two_stage.yaml    # Split definition for navhard_two_stage
+│   │   ├── metric_cache_navhard_two_stage_4s.zip  # Pre-built metric cache (zipped)
+│   │   ├── maps.zip                  # nuPlan maps (zipped)
+│   │   ├── metric.py                 # Official NavHard evaluation metric
+│   │   ├── solution.csv              # Ground-truth leaderboard scores
+│   │   ├── teams.json / user_team.json
+│   │   └── conf.json
+│   ├── navhard_metas/                # Committed mirror of navhard metadata (read by the library)
+│   │   ├── teams.json                # Synced from 3rd_party/navhard/teams.json
+│   │   └── submission_info/          # Synced from 3rd_party/navhard/submission_info/
 │   └── navsim_workspace/
 │       ├── navsim/                   # NavSim evaluation framework
 │       │   ├── scripts/evaluation/   # run_metric_caching.sh and other eval scripts

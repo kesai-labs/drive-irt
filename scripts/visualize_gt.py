@@ -19,11 +19,12 @@ from navsim.visualization.config import TRAJECTORY_CONFIG
 from navsim.visualization.plots import plot_cameras_frame
 
 
-DATASET_ROOT = Path("3rd_party/navsim_workspace/dataset")
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DATASET_ROOT = REPO_ROOT / "3rd_party/navsim_workspace/dataset"
 ITEM_PARAMS_CSV = sorted(
-    Path("outputs/ranking/navhard_leaderboard").rglob("item_params.csv")
+    (REPO_ROOT / "outputs/ranking/navhard_leaderboard").rglob("item_params.csv")
 )[-1]
-OUT_DIR = Path("outputs/gt_visualizations_bev")
+OUT_DIR = REPO_ROOT / "outputs/gt_visualizations_bev"
 NUM_WORKERS = 225
 
 # driving_command is one-hot over [LEFT, STRAIGHT, RIGHT, UNKNOWN]

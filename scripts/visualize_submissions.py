@@ -21,12 +21,13 @@ from omegaconf import OmegaConf
 from hydra.utils import instantiate
 
 
-DATASET_ROOT = Path("3rd_party/navsim_workspace/dataset")
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DATASET_ROOT = REPO_ROOT / "3rd_party/navsim_workspace/dataset"
 ITEM_PARAMS_CSV = sorted(
-    Path("outputs/ranking/navhard_leaderboard").rglob("item_params.csv")
+    (REPO_ROOT / "outputs/ranking/navhard_leaderboard").rglob("item_params.csv")
 )[-1]
-SUBMISSIONS_DIR = Path("3rd_party/navhard/submissions")
-OUT_DIR = Path("outputs/submission_visualizations")
+SUBMISSIONS_DIR = REPO_ROOT / "3rd_party/navhard/submissions"
+OUT_DIR = REPO_ROOT / "outputs/submission_visualizations"
 
 COMMAND_LABELS = ["LEFT", "STRAIGHT", "RIGHT", "UNKNOWN"]
 
@@ -123,7 +124,7 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     tokens = pd.read_csv(ITEM_PARAMS_CSV)["item_id"].tolist()
     dataset = instantiate(
-        OmegaConf.load("alpasim_metric/configs/datasets/navhard_leaderboard.yaml")
+        OmegaConf.load(REPO_ROOT / "alpasim_metric/configs/datasets/navhard_leaderboard.yaml")
     )
     dataset.load()
     name_map = {s.eval_dir: s.team_name for s in dataset.metas_dict["submissions"]}

@@ -1,0 +1,53 @@
+{
+    "id": "9f098842-b69c-43df-bc74-70125d8f2699",
+    "submissions": [
+        {
+            "datetime": "2025-08-30 03:40:01",
+            "submission_id": "b85596e49e14b8db4025fdcc80c30fe06fe379de__656d008b-1129-41a6-b637-53339b0e7787",
+            "submission_comment": "[ERROR] Incomplete Submission\n",
+            "submission_repo": "qiaoceng/LatentTransFuser",
+            "space_id": "AGC2025/comp-b85596e49e14b8db4025fdcc80c30fe06fe379de__656d008b-1129-41a6-b637-53339b0e7787",
+            "submitted_by": "6828994d76e10bc38ddb7db2",
+            "status": 4,
+            "selected": false,
+            "public_score": {},
+            "private_score": {}
+        },
+        {
+            "datetime": "2025-08-30 04:25:38",
+            "submission_id": "76bf86be707b51afea2314c8785e70f9b0ee24f7__ec4fe3df-d389-430d-9bc5-d70239f80fa8",
+            "submission_comment": "",
+            "submission_repo": "qiaoceng/submission_transfuser",
+            "space_id": "AGC2025/comp-76bf86be707b51afea2314c8785e70f9b0ee24f7__ec4fe3df-d389-430d-9bc5-d70239f80fa8",
+            "submitted_by": "6828994d76e10bc38ddb7db2",
+            "status": 4,
+            "selected": false,
+            "public_score": {},
+            "private_score": {}
+        },
+        {
+            "datetime": "2025-08-30 09:57:50",
+            "submission_id": "3e182638e7b3c0d13641c676c32e10dfeb2f131e__76492d1b-2345-4e27-9ddd-0bfe0319e7c0",
+            "submission_comment": "LatentTransFuser+MiniSplit",
+            "submission_repo": "qiaoceng/LatentTransFuser_mini",
+            "space_id": "AGC2025/comp-3e182638e7b3c0d13641c676c32e10dfeb2f131e__76492d1b-2345-4e27-9ddd-0bfe0319e7c0",
+            "submitted_by": "6828994d76e10bc38ddb7db2",
+            "status": 4,
+            "selected": false,
+            "public_score": {},
+            "private_score": {}
+        },
+        {
+            "datetime": "2025-08-30 11:08:32",
+            "submission_id": "1e8a546e189fab998e7c426ef445631563f2144b__64ee36e1-9ffd-463d-be35-9d6e68a52f1a",
+            "submission_comment": "LatentTransfuser_mini",
+            "submission_repo": "qiaoceng/LatentTransfuser_mini",
+            "space_id": "AGC2025/comp-1e8a546e189fab998e7c426ef445631563f2144b__64ee36e1-9ffd-463d-be35-9d6e68a52f1a",
+            "submitted_by": "6828994d76e10bc38ddb7db2",
+            "status": 4,
+            "selected": false,
+            "public_score": {},
+            "private_score": {}
+        }
+    ]
+}
