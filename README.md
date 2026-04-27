@@ -7,7 +7,7 @@
   - [2.3. Run via Hydra Entry Point](#23-run-via-hydra-entry-point)
   - [2.4. Extending: Custom Dataset](#24-extending-custom-dataset)
   - [2.5. Extending: Custom Ranking Algorithm](#25-extending-custom-ranking-algorithm)
-- [3. Experiments](#3-experiments)
+- [3. Research Experiments](#3-research-experiments)
   - [3.1. Conda Environment](#31-conda-environment)
   - [3.2. Setup NAVSIM](#32-setup-navsim)
     - [3.2.1. Download data](#321-download-data)
