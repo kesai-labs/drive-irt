@@ -1,17 +1,15 @@
 ## 1. Table of Content
 
-- [Table of Content](#table-of-content)
-- [Setup Repository](#setup-repository)
-  - [Conda Environment](#conda-environment)
-  - [Setup NAVSIM](#setup-navsim)
-    - [Download data](#download-data)
-    - [Evaluate submissions](#evaluate-submissions)
-      - [Cache EPDMS metrics](#cache-epdms-metrics)
-      - [Evaluate route-wise NavHard data](#evaluate-route-wise-navhard-data)
-    - [Visualize NAVSIM Data](#visualize-navsim-data)
+- [1. Table of Content](#1-table-of-content)
+- [2. Setup Repository for Development](#2-setup-repository-for-development)
+  - [2.1. Conda Environment](#21-conda-environment)
+  - [2.2. Setup NAVSIM](#22-setup-navsim)
+    - [2.2.1. Download data](#221-download-data)
+    - [2.2.2. Evaluate submissions](#222-evaluate-submissions)
+    - [2.2.3. Visualize NAVSIM Data](#223-visualize-navsim-data)
 
 
-## 2. Setup Repository
+## 2. Setup Repository for Development
 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
