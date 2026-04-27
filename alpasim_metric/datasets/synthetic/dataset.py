@@ -37,7 +37,6 @@ class SyntheticDataset(Dataset):
         self._response_matrix: npt.NDArray | None = None
         self._metas_dict: dict[str, Any] | None = None
 
-    @beartype
     def load(self) -> None:
         """Generate the synthetic response matrix and ground truth."""
         rng = np.random.default_rng(self.seed)

@@ -87,7 +87,6 @@ class NavHardLeaderboard(Dataset):
         self._item_ids: list[str] | list[int] | None = None
         self._metas_dict: dict[str, Any] | None = None
 
-    @beartype
     def load(self) -> None:
         """Scan ``evals_dir`` and build the (S, T) response matrix."""
         submissions = load_submissions(
