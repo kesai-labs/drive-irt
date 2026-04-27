@@ -2,10 +2,10 @@
 
 - [Table of Content](#table-of-content)
 - [Setup Repository](#setup-repository)
-  - [Main Conda Environment](#main-conda-environment)
+  - [Conda Environment](#conda-environment)
   - [Setup NAVSIM](#setup-navsim)
+    - [Download data](#download-data)
     - [Evaluate submissions](#evaluate-submissions)
-      - [Download data](#download-data)
       - [Cache EPDMS metrics](#cache-epdms-metrics)
       - [Evaluate route-wise NavHard data](#evaluate-route-wise-navhard-data)
     - [Visualize NAVSIM Data](#visualize-navsim-data)
@@ -67,11 +67,9 @@ uv lock                                # Refresh the lock file
 
 ### Setup NAVSIM
 
-#### Evaluate submissions
+This step can be skipped if you do not need to work with NAVSIM data.
 
-This step can be skipped.
-
-##### Download data
+#### Download data
 
 ```bash
 mkdir -p 3rd_party/navsim_workspace/dataset/
@@ -94,6 +92,10 @@ mkdir -p 3rd_party/navsim_workspace/dataset/sensor_blobs/
 mv 3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
    3rd_party/navsim_workspace/dataset/sensor_blobs/test
 ```
+
+#### Evaluate submissions
+
+This step can be skipped, the evaluations are already stored in `outputs/navhard_evaluations`.
 
 ##### Cache EPDMS metrics
 
