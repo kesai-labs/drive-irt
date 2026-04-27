@@ -25,7 +25,9 @@ Three pluggable pieces:
 ### 2.1. Install
 
 ```bash
-uv pip install -e .            # from a clone
+git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
+cd alpasim-metric
+uv pip install -e .
 ```
 
 Or as a path source in another project's `pyproject.toml`:
@@ -50,15 +52,42 @@ result = AlpasimMetric(ranking_algorithm=algo, dataset=dataset).rank()
 result.save("outputs/run")
 ```
 
-`RankingResult.load(dir)` round-trips the CSVs back. `NavHardLeaderboard` needs the NAVSIM eval outputs from [Section 3.2](#32-setup-navsim); for a quick smoke test use `SyntheticDataset(n_subjects=20, n_items=100, seed=0)`.
+`RankingResult.save` / `.load` round-trip through CSVs. `NavHardLeaderboard` needs the NAVSIM eval outputs from [Section 3.2](#32-setup-navsim); for a quick smoke test use `SyntheticDataset(n_subjects=20, n_items=100, seed=0)`.
 
 ### 2.3. Custom Dataset
 
-Subclass `Dataset` and populate `_response_matrix` (float32, shape `(S, N)`), `_subject_ids`, `_item_ids`, `_metas_dict` inside `load()`. Properties should raise before `load()` runs. See [navhard_leaderboard/dataset.py](alpasim_metric/datasets/navhard_leaderboard/dataset.py) and [synthetic/dataset.py](alpasim_metric/datasets/synthetic/dataset.py) for the pattern; export it from [datasets/\_\_init\_\_.py](alpasim_metric/datasets/__init__.py).
+Subclass `Dataset` ([abstract_dataset.py](alpasim_metric/datasets/abstract_dataset.py)) and fill the four fields inside `load()`:
+
+```python
+class MyDataset(Dataset):
+    def load(self) -> None:
+        ...
+        self._response_matrix = matrix.astype(np.float32)  # (S, N), NaN = missing
+        self._subject_ids = subject_ids
+        self._item_ids = item_ids
+        self._metas_dict = {...}                           # free-form
+```
+
+The four `@property` accessors should raise before `load()` runs. See [synthetic/dataset.py](alpasim_metric/datasets/synthetic/dataset.py) (minimal) and [navhard_leaderboard/dataset.py](alpasim_metric/datasets/navhard_leaderboard/dataset.py) (full filtering pipeline).
 
 ### 2.4. Custom Ranking Algorithm
 
-Subclass `RankingAlgorithm` and implement `fit(response_matrix, subject_ids, item_ids) -> RankingResult` with subjects sorted best-first. Reference impls: [avg_epdms.py](alpasim_metric/ranking_algorithms/avg_epdms.py) (one-liner mean), [one_pl_irt.py](alpasim_metric/ranking_algorithms/one_pl_irt.py) and [beta3_irt.py](alpasim_metric/ranking_algorithms/beta3_irt.py) (Pyro IRT with posterior std).
+Subclass `RankingAlgorithm` ([abstract_ranking_algorithm.py](alpasim_metric/ranking_algorithms/abstract_ranking_algorithm.py)) and implement `fit`, returning subjects sorted best-first:
+
+```python
+class MyAlgo(RankingAlgorithm):
+    def fit(self, response_matrix, subject_ids, item_ids) -> RankingResult:
+        scores = np.nanmean(response_matrix, axis=1)
+        order = np.argsort(-scores)
+        return RankingResult(
+            subject_ids=[subject_ids[i] for i in order],
+            scores=scores[order],
+            item_ids=item_ids,
+            difficulties=np.zeros(len(item_ids), dtype=np.float32),
+        )
+```
+
+Reference impls: [avg_epdms.py](alpasim_metric/ranking_algorithms/avg_epdms.py) (mean baseline), [one_pl_irt.py](alpasim_metric/ranking_algorithms/one_pl_irt.py) and [beta3_irt.py](alpasim_metric/ranking_algorithms/beta3_irt.py) (Pyro IRT with posterior std).
 
 
 ## 3. Research Experiments
