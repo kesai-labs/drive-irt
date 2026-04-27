@@ -36,11 +36,7 @@ class NavHardLeaderboard(Dataset):
         threshold: float | None = None,
         automatic_threshold: bool = False,
     ) -> None:
-        """NavHard leaderboard evaluations on disk.
-
-        Paths are hardcoded in help.py. Each sub-directory under EVALS_DIR
-        is one submission and contains a *_per_scene.csv with per-scene
-        Alpasim scores.
+        """NavHard leaderboard evaluations.
 
         Args:
             deduplicate_submissions: Collapse same-team submissions with

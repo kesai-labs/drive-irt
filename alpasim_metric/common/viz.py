@@ -7,7 +7,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from beartype import beartype
 
-BEV_DIR = Path("report/outputs/gt_visualizations_bev")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BEV_DIR = REPO_ROOT / "outputs/gt_visualizations_bev"
 
 
 def _bev(ax: plt.Axes, token: str, bev_dir: Path) -> None:

@@ -23,24 +23,6 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 
 
 class OnePLIrt(RankingAlgorithm):
-    """Rank subjects using a 1PL IRT model (Rasch).
-
-    Continuous scores are binarized before fitting: pass = score >=
-    threshold. Discrimination is implicitly fixed at 1, so only ability
-    and difficulty are learned. The model places every item on a single
-    latent difficulty axis shared with the subjects' abilities.
-
-    Args:
-        threshold: Binarization cutoff for pass/fail responses.
-        epochs: Number of variational inference iterations.
-        lr: Initial learning rate for the Adam optimizer.
-        lr_decay: Exponential decay factor applied each epoch.
-        priors: py-irt prior name, e.g. "vague" or "hierarchical".
-        log_every: Log training progress every N epochs.
-        seed: Random seed for reproducibility.
-        device: Torch device string, e.g. "cpu" or "cuda".
-    """
-
     @beartype
     def __init__(
         self,
@@ -53,6 +35,23 @@ class OnePLIrt(RankingAlgorithm):
         seed: int,
         device: str,
     ) -> None:
+        """Rank subjects using a 1PL IRT model (Rasch).
+
+        Continuous scores are binarized before fitting: pass = score >=
+        threshold. Discrimination is implicitly fixed at 1, so only ability
+        and difficulty are learned. The model places every item on a single
+        latent difficulty axis shared with the subjects' abilities.
+
+        Args:
+            threshold: Binarization cutoff for pass/fail responses.
+            epochs: Number of variational inference iterations.
+            lr: Initial learning rate for the Adam optimizer.
+            lr_decay: Exponential decay factor applied each epoch.
+            priors: py-irt prior name, e.g. "vague" or "hierarchical".
+            log_every: Log training progress every N epochs.
+            seed: Random seed for reproducibility.
+            device: Torch device string, e.g. "cpu" or "cuda".
+        """
         self.threshold = threshold
         self.epochs = epochs
         self.lr = lr
