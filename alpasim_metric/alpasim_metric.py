@@ -44,11 +44,8 @@ class AlpasimMetric:
             Ranking result with subjects ordered best-first.
         """
         log.info(f"Ranking with {type(self.ranking_algorithm).__name__}")
-        # IDs are coerced to str so downstream consumers (plots, tables,
-        # serialization) can treat them uniformly regardless of whether
-        # the dataset uses string or integer identifiers.
         return self.ranking_algorithm.fit(
             self.dataset.response_matrix,
-            [str(s) for s in self.dataset.subject_ids],
-            [str(t) for t in self.dataset.item_ids],
+            self.dataset.subject_ids,
+            self.dataset.item_ids,
         )

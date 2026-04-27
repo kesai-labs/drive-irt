@@ -20,13 +20,13 @@ class Dataset(ABC):
 
     @property
     @abstractmethod
-    def subject_ids(self) -> list[str] | list[int]:
+    def subject_ids(self) -> list[str]:
         """Length-S list of subject identifiers."""
         ...
 
     @property
     @abstractmethod
-    def item_ids(self) -> list[str] | list[int]:
+    def item_ids(self) -> list[str]:
         """Length-N list of item identifiers."""
         ...
 

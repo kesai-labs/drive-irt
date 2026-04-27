@@ -1,9 +1,4 @@
-"""1PL Item Response Theory ranking using py-irt.
-
-Fits a one-parameter logistic IRT model (Rasch) via variational inference.
-Responses are binarized scores; subjects are ranked by estimated latent
-ability (theta).
-"""
+"""1PL Item Response Theory ranking using py-irt."""
 
 from __future__ import annotations
 

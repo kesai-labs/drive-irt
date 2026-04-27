@@ -85,8 +85,8 @@ class NavHardLeaderboard(Dataset):
         self.threshold = threshold
         self.automatic_threshold = automatic_threshold
         self._response_matrix: npt.NDArray | None = None
-        self._subject_ids: list[str] | list[int] | None = None
-        self._item_ids: list[str] | list[int] | None = None
+        self._subject_ids: list[str] | None = None
+        self._item_ids: list[str] | None = None
         self._metas_dict: dict[str, Any] | None = None
 
     def load(self) -> None:
@@ -143,8 +143,10 @@ class NavHardLeaderboard(Dataset):
         scores = {s.eval_dir: s.scores for s in submissions}
         df = pd.DataFrame(scores).T  # (subjects × items)
         self._response_matrix = df.to_numpy(dtype=np.float32)
-        self._subject_ids = df.index.tolist()
-        self._item_ids = df.columns.tolist()
+        # Cast to str so the contract (list[str]) holds even when pandas
+        # infers a numeric dtype for the scene_id column.
+        self._subject_ids = [str(x) for x in df.index]
+        self._item_ids = [str(x) for x in df.columns]
 
         # Optionally binarize: explicit threshold wins over automatic.
         # Auto-threshold maximizes the mean per-item Bernoulli entropy,
@@ -184,12 +186,12 @@ class NavHardLeaderboard(Dataset):
 
     @property
     @beartype
-    def subject_ids(self) -> list[str] | list[int]:
+    def subject_ids(self) -> list[str]:
         return self._subject_ids
 
     @property
     @beartype
-    def item_ids(self) -> list[str] | list[int]:
+    def item_ids(self) -> list[str]:
         return self._item_ids
 
     @property
