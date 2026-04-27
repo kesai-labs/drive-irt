@@ -33,6 +33,7 @@ def main(cfg: DictConfig) -> None:
 
     ranking_algorithm = instantiate(cfg.ranking_algorithms)
     dataset = instantiate(cfg.datasets)
+    dataset.load()
     output_dir = Path(HydraConfig.get().runtime.output_dir)
     metric = AlpasimMetric(
         ranking_algorithm=ranking_algorithm,
@@ -40,11 +41,10 @@ def main(cfg: DictConfig) -> None:
     )
     result = metric.rank()
 
-    has_score_unc = result.score_uncertainty is not None
     for rank, (sid, score) in enumerate(
         zip(result.subject_ids, result.scores), start=1
     ):
-        if has_score_unc:
+        if result.score_uncertainty is not None:
             unc = result.score_uncertainty[rank - 1]  # type: ignore[index]
             print(f"{rank:3d}. {sid}  ({score:.4f} ± {unc:.4f})")
         else:
