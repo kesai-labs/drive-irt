@@ -102,17 +102,13 @@ rm -r 3rd_party/navsim_workspace/dataset/test_navsim_logs
 
 This step can be skipped, the evaluations are already stored in `outputs/navhard_evaluations`.
 
-##### 2.2.2.1. Cache EPDMS metrics
-
-Run once before any evaluation. Caches map-based sub-metrics for each scene.
+Caches map-based sub-metrics for each scene.
 
 ```bash
 bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
 ```
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
-
-##### 2.2.2.2. Evaluate route-wise NavHard data
 
 Run NAVHARD evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
 
