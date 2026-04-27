@@ -202,7 +202,7 @@ scale: 1.0
 Look at [alpasim_metric/ranking_algorithms/avg_epdms.py](alpasim_metric/ranking_algorithms/avg_epdms.py) for a minimal real example, and [one_pl_irt.py](alpasim_metric/ranking_algorithms/one_pl_irt.py) / [beta3_irt.py](alpasim_metric/ranking_algorithms/beta3_irt.py) for the IRT variants that use Pyro.
 
 
-## 3. Experiments
+## 3. Research Experiments
 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
