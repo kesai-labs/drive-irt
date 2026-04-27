@@ -3,7 +3,7 @@ set -euo pipefail
 
 : "${ALPASIM_METRIC_PROJECT_ROOT:?Set ALPASIM_METRIC_PROJECT_ROOT first}"
 
-SUBMISSIONS="$ALPASIM_METRIC_PROJECT_ROOT/data/navhard/submissions"
+SUBMISSIONS="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navhard/submissions"
 OUTPUT_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/outputs/navhard_evaluations"
 
 MAX_JOBS=16

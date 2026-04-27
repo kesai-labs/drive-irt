@@ -1,15 +1,101 @@
 ## 1. Table of Content
 
 - [1. Table of Content](#1-table-of-content)
-- [2. Setup Repository for Development](#2-setup-repository-for-development)
-  - [2.1. Conda Environment](#21-conda-environment)
-  - [2.2. Setup NAVSIM](#22-setup-navsim)
-    - [2.2.1. Download data](#221-download-data)
-    - [2.2.2. Evaluate submissions](#222-evaluate-submissions)
-    - [2.2.3. Visualize NAVSIM Data](#223-visualize-navsim-data)
+- [2. Use as a Library](#2-use-as-a-library)
+  - [2.1. Install](#21-install)
+  - [2.2. Quickstart](#22-quickstart)
+  - [2.3. Custom Dataset](#23-custom-dataset)
+  - [2.4. Custom Ranking Algorithm](#24-custom-ranking-algorithm)
+- [3. Research Experiments](#3-research-experiments)
+  - [3.1. Conda Environment](#31-conda-environment)
+  - [3.2. Setup NAVSIM](#32-setup-navsim)
+    - [3.2.1. Download data](#321-download-data)
+    - [3.2.2. Evaluate submissions](#322-evaluate-submissions)
+    - [3.2.3. Visualize NAVSIM Data](#323-visualize-navsim-data)
 
 
-## 2. Setup Repository for Development
+## 2. Use as a Library
+
+### 2.1. Install
+
+```bash
+git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
+cd alpasim-metric
+uv pip install -e .
+```
+
+Or as a path source in another project's `pyproject.toml`:
+
+```toml
+[tool.uv.sources]
+alpasim_metric = { path = "<path_to_alpasim_metric>", editable = true }
+```
+
+### 2.2. Quickstart
+
+```python
+from alpasim_metric import AlpasimMetric
+from alpasim_metric.datasets import SyntheticDataset
+from alpasim_metric.ranking_algorithms import OnePLIrt
+
+dataset = SyntheticDataset(n_subjects=20, n_items=100, seed=0)
+dataset.load()
+
+algo = OnePLIrt(epochs=200, lr=0.1, priors="hierarchical", device="cuda")
+result = AlpasimMetric(ranking_algorithm=algo, dataset=dataset).rank()
+result.save("outputs/run")
+```
+
+### 2.3. Custom Dataset
+
+Subclass [Dataset](alpasim_metric/datasets/abstract_dataset.py) and fill the four fields inside `load()`:
+
+```python
+class MyDataset(Dataset):
+    def load(self) -> None:
+        ...
+
+    @property
+    def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
+        ...
+
+    @property
+    def subject_ids(self) -> list[str]:
+        ...
+
+    @property
+    def item_ids(self) -> list[str]:
+        ...
+
+    @property
+    def metas_dict(self) -> dict[str, Any]:
+        ...
+
+```
+
+Reference impls: [synthetic/dataset.py](alpasim_metric/datasets/synthetic/dataset.py) (minimal), [navhard_leaderboard/dataset.py](alpasim_metric/datasets/navhard_leaderboard/dataset.py) (full filtering pipeline).
+
+### 2.4. Custom Ranking Algorithm
+
+Subclass [RankingAlgorithm](alpasim_metric/ranking_algorithms/abstract_ranking_algorithm.py) and implement `fit`, returning subjects sorted best-first:
+
+```python
+class MyAlgo(RankingAlgorithm):
+    def fit(self, response_matrix, subject_ids, item_ids) -> RankingResult:
+        scores = np.nanmean(response_matrix, axis=1)
+        order = np.argsort(-scores)
+        return RankingResult(
+            subject_ids=[subject_ids[i] for i in order],
+            scores=scores[order],
+            item_ids=item_ids,
+            difficulties=np.zeros(len(item_ids), dtype=np.float32),
+        )
+```
+
+Reference impls: [avg_epdms.py](alpasim_metric/ranking_algorithms/avg_epdms.py) (mean baseline), [one_pl_irt.py](alpasim_metric/ranking_algorithms/one_pl_irt.py) and [beta3_irt.py](alpasim_metric/ranking_algorithms/beta3_irt.py) (Pyro IRT with posterior std).
+
+
+## 3. Research Experiments
 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
@@ -23,7 +109,7 @@ Source the hook in `~/.bashrc`:
 echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 ```
 
-### 2.1. Conda Environment
+### 3.1. Conda Environment
 
 Runtime and dev dependencies are declared entirely in `pyproject.toml`. We use Miniconda for Python + system tools, then `uv` for Python dependency management.
 
@@ -63,11 +149,11 @@ uv sync --active --extra dev           # Re-install from pyproject.toml + uv.loc
 uv lock                                # Refresh the lock file
 ```
 
-### 2.2. Setup NAVSIM
+### 3.2. Setup NAVSIM
 
 This step can be skipped if you do not need to work with NAVSIM data.
 
-#### 2.2.1. Download data
+#### 3.2.1. Download data
 
 Download NavSim's required splits
 
@@ -96,7 +182,7 @@ rm -r 3rd_party/navsim_workspace/dataset/test_sensor_blobs
 rm -r 3rd_party/navsim_workspace/dataset/test_navsim_logs
 ```
 
-#### 2.2.2. Evaluate submissions
+#### 3.2.2. Evaluate submissions
 
 > [!NOTE]
 > This step can be skipped if the submissions are up-to-date. The evaluations' results are already stored in `outputs/navhard_evaluations`.
@@ -109,7 +195,7 @@ bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_nav
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
 
-Run NAVHARD evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
+Run NAVHARD evaluations for all submissions. This evaluates every `.pkl` in `3rd_party/navhard/submissions/` and writes per-route EPDMS scores.
 
 ```bash
 bash scripts/submit_all_navhard_evaluations.sh
@@ -117,7 +203,7 @@ bash scripts/submit_all_navhard_evaluations.sh
 
 Outputs are saved to `outputs/navhard_evaluations/`.
 
-#### 2.2.3. Visualize NAVSIM Data
+#### 3.2.3. Visualize NAVSIM Data
 
 Plot the ground truths to `outputs/gt_visualizations_bev`
 

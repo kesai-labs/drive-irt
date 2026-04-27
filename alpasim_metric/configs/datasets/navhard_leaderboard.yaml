@@ -14,7 +14,7 @@ exclude_submission: [
 ]
 
 # Drop submissions whose submitted_at is None (orphan eval dirs with no
-# matching entry in data/navhard/submission_info). Set true for any study that
+# matching entry in 3rd_party/navhard/submission_info). Set true for any study that
 # needs a well-defined temporal order.
 exclude_no_timestamp: false
 
