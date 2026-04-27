@@ -1,17 +1,15 @@
-## Table of Content
+## 1. Table of Content
 
-- [Table of Content](#table-of-content)
-- [Setup Repository](#setup-repository)
-  - [Conda Environment](#conda-environment)
-  - [Setup NAVSIM](#setup-navsim)
-    - [Download data](#download-data)
-    - [Evaluate submissions](#evaluate-submissions)
-      - [Cache EPDMS metrics](#cache-epdms-metrics)
-      - [Evaluate route-wise NavHard data](#evaluate-route-wise-navhard-data)
-    - [Visualize NAVSIM Data](#visualize-navsim-data)
+- [1. Table of Content](#1-table-of-content)
+- [2. Setup Repository for Development](#2-setup-repository-for-development)
+  - [2.1. Conda Environment](#21-conda-environment)
+  - [2.2. Setup NAVSIM](#22-setup-navsim)
+    - [2.2.1. Download data](#221-download-data)
+    - [2.2.2. Evaluate submissions](#222-evaluate-submissions)
+    - [2.2.3. Visualize NAVSIM Data](#223-visualize-navsim-data)
 
 
-## Setup Repository
+## 2. Setup Repository for Development
 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
@@ -25,7 +23,7 @@ Source the hook in `~/.bashrc`:
 echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 ```
 
-### Conda Environment
+### 2.1. Conda Environment
 
 Runtime and dev dependencies are declared entirely in `pyproject.toml`. We use Miniconda for Python + system tools, then `uv` for Python dependency management.
 
@@ -65,11 +63,11 @@ uv sync --active --extra dev           # Re-install from pyproject.toml + uv.loc
 uv lock                                # Refresh the lock file
 ```
 
-### Setup NAVSIM
+### 2.2. Setup NAVSIM
 
 This step can be skipped if you do not need to work with NAVSIM data.
 
-#### Download data
+#### 2.2.1. Download data
 
 Download NavSim's required splits
 
@@ -98,21 +96,18 @@ rm -r 3rd_party/navsim_workspace/dataset/test_sensor_blobs
 rm -r 3rd_party/navsim_workspace/dataset/test_navsim_logs
 ```
 
-#### Evaluate submissions
+#### 2.2.2. Evaluate submissions
 
-This step can be skipped, the evaluations are already stored in `outputs/navhard_evaluations`.
+> [!NOTE]
+> This step can be skipped if the submissions are up-to-date. The evaluations' results are already stored in `outputs/navhard_evaluations`.
 
-##### Cache EPDMS metrics
-
-Run once before any evaluation. Caches map-based sub-metrics for each scene.
+Caches map-based sub-metrics for each scene.
 
 ```bash
 bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
 ```
 
 Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
-
-##### Evaluate route-wise NavHard data
 
 Run NAVHARD evaluations for all submissions. This evaluates every `.pkl` in `data/navhard/submissions/` and writes per-route EPDMS scores.
 
@@ -122,12 +117,12 @@ bash scripts/submit_all_navhard_evaluations.sh
 
 Outputs are saved to `outputs/navhard_evaluations/`.
 
-#### Visualize NAVSIM Data
+#### 2.2.3. Visualize NAVSIM Data
 
 Plot the ground truths to `outputs/gt_visualizations_bev`
 
 ```bash
-python3 scripts/visualize_scenes.py
+python3 scripts/visualize_gt.py
 ```
 
 And save submisions plots to `outputs/submission_visualizations`

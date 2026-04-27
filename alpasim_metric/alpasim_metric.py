@@ -1,6 +1,4 @@
-"""
-alpasim_metric.py — Rank submissions using a configurable dataset + ranking algorithm.
-"""
+"""Rank submissions using a configurable dataset and ranking algorithm."""
 
 from __future__ import annotations
 
@@ -38,20 +36,16 @@ class AlpasimMetric:
         self.dataset = dataset
 
     def rank(self) -> RankingResult:
-        """Lazy-load the dataset (if needed) and run the ranking algorithm.
+        """Run the ranking algorithm on the dataset's response matrix.
+
+        The caller is responsible for calling dataset.load() beforehand.
 
         Returns:
             Ranking result with subjects ordered best-first.
         """
-        if self.dataset.response_matrix is None:
-            self.dataset.load()
-        assert self.dataset.response_matrix is not None
-        assert self.dataset.subject_ids is not None
-        assert self.dataset.item_ids is not None
-
         log.info(f"Ranking with {type(self.ranking_algorithm).__name__}")
         return self.ranking_algorithm.fit(
             self.dataset.response_matrix,
-            [str(s) for s in self.dataset.subject_ids],
-            [str(t) for t in self.dataset.item_ids],
+            self.dataset.subject_ids,
+            self.dataset.item_ids,
         )

@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import jaxtyping as jt
 import numpy as np
+import numpy.typing as npt
 from beartype import beartype
 
 from alpasim_metric.datasets.abstract_dataset import Dataset
@@ -28,8 +32,10 @@ class SyntheticDataset(Dataset):
         self.n_subjects = n_subjects
         self.n_items = n_items
         self.seed = seed
-        self.subject_ids = [f"subject_{i}" for i in range(n_subjects)]
-        self.item_ids = [f"item_{i}" for i in range(n_items)]
+        self._subject_ids: list[str] = [f"subject_{i}" for i in range(n_subjects)]
+        self._item_ids: list[str] = [f"item_{i}" for i in range(n_items)]
+        self._response_matrix: npt.NDArray | None = None
+        self._metas_dict: dict[str, Any] | None = None
 
     def load(self) -> None:
         """Generate the synthetic response matrix and ground truth."""
@@ -41,5 +47,31 @@ class SyntheticDataset(Dataset):
         eps = 1e-6
         t = np.clip(theta[:, None], eps, 1.0 - eps)  # (S, 1)
         b = np.clip(beta[None, :], eps, 1.0 - eps)  # (1, N)
-        self.response_matrix = rng.beta(t / b, (1.0 - t) / (1.0 - b)).astype(np.float32)
-        self.metas_dict = {"ground_truth": {"theta": theta, "beta": beta}}
+        self._response_matrix = rng.beta(t / b, (1.0 - t) / (1.0 - b)).astype(
+            np.float32
+        )
+        self._metas_dict = {"ground_truth": {"theta": theta, "beta": beta}}
+
+    @property
+    @jt.jaxtyped(typechecker=beartype)
+    def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
+        if self._response_matrix is None:
+            raise ValueError("Call load() before accessing.")
+        return self._response_matrix
+
+    @property
+    @beartype
+    def subject_ids(self) -> list[str]:
+        return self._subject_ids
+
+    @property
+    @beartype
+    def item_ids(self) -> list[str]:
+        return self._item_ids
+
+    @property
+    @beartype
+    def metas_dict(self) -> dict[str, Any]:
+        if self._metas_dict is None:
+            raise ValueError("Call load() before accessing.")
+        return self._metas_dict
