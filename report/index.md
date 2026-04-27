@@ -19,13 +19,6 @@ Research report accompanying the [alpasim-metric](https://github.com/ln2697/alpa
 Literature digests on efficient evaluation, ranking, theory, etc.
 :::
 
-:::{grid-item-card} 🧪 Experiments
-:link: experiments/index
-:link-type: doc
-
-Experiment logs, results, and methodology notes.
-:::
-
 ::::
 
 ## Contents
@@ -34,5 +27,4 @@ Experiment logs, results, and methodology notes.
 :maxdepth: 2
 
 preliminary/index
-experiments/index
 ```
