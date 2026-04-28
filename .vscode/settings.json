@@ -1,5 +1,5 @@
 {
-  "explorer.enableDragAndDrop": true,
+  "explorer.enableDragAndDrop": false,
   "files.exclude": {
     ".idea": false,
     "**/.svn": true,
