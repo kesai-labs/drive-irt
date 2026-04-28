@@ -12,6 +12,7 @@
     - [3.2.1. Download data](#321-download-data)
     - [3.2.2. Evaluate submissions](#322-evaluate-submissions)
     - [3.2.3. Visualize NAVSIM Data](#323-visualize-navsim-data)
+  - [3.3. Marimo Notebooks](#33-marimo-notebooks)
 - [4. Build the Report](#4-build-the-report)
 
 This repo serves two audiences. **Library users** plug their own dataset and ranking algorithm into [alpasim_metric](alpasim_metric) and only need [section 2](#2-use-as-a-library). **Developers** reproducing or extending the research in [report/](report/) follow section 3, which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
@@ -48,6 +49,8 @@ algo = OnePLIrt(epochs=200, lr=0.1, priors="hierarchical", device="cuda")
 result = AlpasimMetric(ranking_algorithm=algo, dataset=dataset).rank()
 result.save("outputs/run")
 ```
+
+See the hyperparameters in [configs](alpasim_metric/configs).
 
 ### 2.3. Custom Dataset
 
@@ -225,10 +228,29 @@ And save submisions plots to `outputs/submission_visualizations`
 python3 scripts/visualize_submissions.py
 ```
 
+### 3.3. Marimo Notebooks
+
+Experiments under [experiments/](experiments/) are [marimo](https://marimo.io) notebooks (pure Python, reactive). Open one with:
+
+```bash
+marimo edit experiments/01_1pl_prototype/01_1pl_prototype.py
+```
+
+Inside VSCode, the official [marimo extension](https://marketplace.visualstudio.com/items?itemName=marimo-team.vscode-marimo) opens these `.py` files in a Jupyter-style cell editor, which avoids the browser round-trip.
+
+Each experiment ships its sweep commands as bash scripts alongside the notebook (e.g. `01_1pl_prototype_seed_sweep.sh`). Run the script, then paste the resulting `outputs/multirun/<timestamp>` path into the corresponding `MULTIRUN_DIR` cell. Every downstream cell re-runs automatically.
+
+Marimo specifics worth knowing:
+
+- Each variable must be defined in exactly one cell. Reassigning across cells errors.
+- Cell order on disk does not matter; the dep graph is inferred from each cell's function signature.
+- Replace `ipywidgets` with [`mo.ui`](https://docs.marimo.io/api/inputs/) widgets, then read `widget.value` from a downstream cell to react to changes.
+- `marimo run notebook.py` serves a read-only dashboard.
+
 
 ## 4. Build the Report
 
-The [report/](report/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model derivations, and the empirical findings from the NAVHARD experiments. It is the place to read *why* the library is shaped the way it is, not how to use it.
+The [report/](report/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model formulation.
 
 The Sphinx sources live in [report/](report/). Install dependencies:
 
