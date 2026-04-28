@@ -27,7 +27,7 @@ optional-dependencies.dev = [
   "pre-commit==4.5.1",
   "pytest==9.0.3",
 ]
-optional-dependencies.report = [
+optional-dependencies.docs = [
   "furo>=2024.5",
   "myst-parser>=3.0",
   "sphinx>=7.3",

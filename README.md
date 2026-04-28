@@ -13,9 +13,9 @@
     - [3.2.2. Evaluate submissions](#322-evaluate-submissions)
     - [3.2.3. Visualize NAVSIM Data](#323-visualize-navsim-data)
   - [3.3. Marimo Notebooks](#33-marimo-notebooks)
-- [4. Build the Report](#4-build-the-report)
+- [4. Build the Docs](#4-build-the-docs)
 
-This repo serves two audiences. **Library users** plug their own dataset and ranking algorithm into [alpasim_metric](alpasim_metric) and only need [section 2](#2-use-as-a-library). **Developers** reproducing or extending the research in [report/](report/) follow section 3, which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
+This repo serves two audiences. **Library users** plug their own dataset and ranking algorithm into [alpasim_metric](alpasim_metric) and only need [section 2](#2-use-as-a-library). **Developers** reproducing or extending the research in [docs/](docs/) follow section 3, which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
 
 
 ## 2. Use as a Library
@@ -144,8 +144,8 @@ echo 'unset VIRTUAL_ENV'                > $CONDA_PREFIX/etc/conda/deactivate.d/u
 # Reactivate so the export takes effect
 conda activate alpasim_metric
 
-# Install Python dependencies (runtime + dev + report)
-uv sync --active --extra dev --extra report
+# Install Python dependencies (runtime + dev + docs)
+uv sync --active --extra dev --extra docs
 
 # Optional: activate git hooks
 pre-commit install
@@ -230,15 +230,15 @@ python3 scripts/visualize_submissions.py
 
 ### 3.3. Marimo Notebooks
 
-Experiments under [experiments/](experiments/) are [marimo](https://marimo.io) notebooks (pure Python, reactive). Open one with:
+Experiments under [experiments/](experiments/) are [marimo](https://marimo.io) notebooks (pure Python, reactive). Inside VSCode, the official [marimo extension](https://marketplace.visualstudio.com/items?itemName=marimo-team.vscode-marimo) opens these `.py` files in a Jupyter-style editor.
+
+Alternatively, open one with:
 
 ```bash
 marimo edit experiments/01_1pl_prototype/01_1pl_prototype.py
 ```
 
-Inside VSCode, the official [marimo extension](https://marketplace.visualstudio.com/items?itemName=marimo-team.vscode-marimo) opens these `.py` files in a Jupyter-style cell editor, which avoids the browser round-trip.
-
-Each experiment ships its sweep commands as bash scripts alongside the notebook (e.g. `01_1pl_prototype_seed_sweep.sh`). Run the script, then paste the resulting `outputs/multirun/<timestamp>` path into the corresponding `MULTIRUN_DIR` cell. Every downstream cell re-runs automatically.
+Each experiment ships its commands as bash scripts alongside the notebook. Run the script, then paste the resulting path into the corresponding cell. Every downstream cell re-runs automatically.
 
 Marimo specifics worth knowing:
 
@@ -248,30 +248,30 @@ Marimo specifics worth knowing:
 - `marimo run notebook.py` serves a read-only dashboard.
 
 
-## 4. Build the Report
+## 4. Build the Docs
 
-The [report/](report/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model formulation.
+The [docs/](docs/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model formulation.
 
-The Sphinx sources live in [report/](report/). Install dependencies:
+The Sphinx sources live in [docs/](docs/). Install dependencies:
 
 ```bash
-uv sync --active --extra dev --extra report
+uv sync --active --extra dev --extra docs
 ```
 
-Build the HTML output to `report/_build/html`:
+Build the HTML output to `docs/_build/html`:
 
 ```bash
-make -C report html
+make -C docs html
 ```
 
 Or serve it locally at http://localhost:8000:
 
 ```bash
-make -C report serve
+make -C docs serve
 ```
 
 Clean intermediate build artefacts:
 
 ```bash
-make -C report clean
+make -C docs clean
 ```

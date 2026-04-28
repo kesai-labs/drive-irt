@@ -1,4 +1,4 @@
-"""Sphinx configuration for the Alpasim Metric research report."""
+"""Sphinx configuration for the Alpasim Metric documentation."""
 
 project = "Alpasim Metric"
 author = "Long Nguyen"
@@ -44,7 +44,7 @@ html_show_sourcelink = False
 html_theme_options = {
     "source_repository": "https://github.com/ln2697/alpasim-metric",
     "source_branch": "main",
-    "source_directory": "report/",
+    "source_directory": "docs/",
     "sidebar_hide_name": False,
     "navigation_with_keys": True,
     "top_of_page_buttons": ["view", "edit"],

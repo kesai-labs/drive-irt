@@ -4,6 +4,23 @@ A first end-to-end pass at 1PL-IRT (Rasch) ranking on NavHard, asking the basic 
 
 Each sub-experiment is a self-contained directory (marimo notebook plus the bash scripts that produce its inputs). Run them in the order below. Each script sets a unique Hydra `experiment_name` so outputs land in `outputs/experiments/01_1pl_prototype/<sub_experiment>/<sweep>/`.
 
+## device_benchmark
+
+Wall-time sweep over `device` $\times$ `epochs` on the synthetic dataset (`n_subjects=20`, `n_items=100`), to settle whether the 1PL fit is worth pushing to GPU at this problem size.
+
+| device | epochs | walltime (s) |
+|--------|-------:|-------------:|
+| cpu    |    200 |         7.06 |
+| cpu    |   1000 |        13.46 |
+| cpu    |   5000 |        42.42 |
+| cpu    |  20000 |       152.92 |
+| cuda   |    200 |        10.01 |
+| cuda   |   1000 |        22.45 |
+| cuda   |   5000 |        87.37 |
+| cuda   |  20000 |       324.12 |
+
+**Finding:** on this machine CPU is roughly 2x faster than CUDA across the full epoch range, and the gap widens with epochs rather than closing. The model is tiny (20 $\times$ 100), so per-step kernel-launch overhead dominates GPU compute, and the deterministic-algorithm settings forced by `set_seed` further penalise CUDA. Default to `device=cpu` for 1PL fits at this scale; revisit only if the response matrix grows by a couple of orders of magnitude.
+
 ## hp_search
 
 Sweeps `epochs`, `lr`, `lr_decay`, and prior choice (`vague` vs `hierarchical`) and picks the lowest-loss config. The winner gets baked into `alpasim_metric/configs/ranking_algorithms/1pl_irt.yaml` and used by every later sub-experiment.

@@ -384,9 +384,9 @@ def _(Path, dataset, display, pd, rank_auto, sortable_html):
             "rank_delta_std": "{:.2f}",
         }
     ).background_gradient(subset=["rank_delta"], cmap="RdYlGn", vmin=-vmax, vmax=vmax)
-    _REPORT_DIR = Path("report/experiments/02_auto_1pl_prototype")
-    _REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    (_REPORT_DIR / "rank_delta_table.html").write_text(sortable_html(styled))
+    _DOCS_DIR = Path("docs/experiments/02_auto_1pl_prototype")
+    _DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    (_DOCS_DIR / "rank_delta_table.html").write_text(sortable_html(styled))
     with pd.option_context("display.max_rows", None):
         display(styled)
     return (sub_by_eval_dir,)
@@ -1434,8 +1434,8 @@ def _(mo):
 
 @app.cell
 def _(Path, build_table, steps):
-    _REPORT_DIR = Path("report/experiments/02_auto_1pl_prototype")
-    _REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    _DOCS_DIR = Path("docs/experiments/02_auto_1pl_prototype")
+    _DOCS_DIR.mkdir(parents=True, exist_ok=True)
     tables_html = {step: build_table(step).to_html() for step in steps}
     ROW_PX = 28
     HEADER_PX = 48
@@ -1447,8 +1447,8 @@ def _(Path, build_table, steps):
         for (step, html) in tables_html.items()
     )
     slider_html = f'<style>\n.temporal-slider table {{\n  margin: 0 auto;\n  font-variant-numeric: tabular-nums;\n}}\n</style>\n<div class="temporal-slider" style="max-width: 900px; margin: 1em auto;">\n  <div style="display: flex; gap: 0.75em; align-items: center; margin-bottom: 0.75em;">\n    <span style="font-family: monospace;">step</span>\n    <input type="range" id="ts-step" min="{steps[0]}" max="{steps[-1]}"\n           value="{steps[0]}" style="flex: 1;">\n    <span id="ts-step-label" style="font-family: monospace; min-width: 2.5em; text-align: right;">{steps[0]}</span>\n  </div>\n  {panels}\n</div>\n<script>\n(function() {{\n  const slider = document.getElementById("ts-step");\n  const label = document.getElementById("ts-step-label");\n  const panels = document.querySelectorAll(".temporal-slider .ts-panel");\n  function update() {{\n    panels.forEach(p => {{\n      p.style.display = p.dataset.step === slider.value ? "block" : "none";\n    }});\n    label.textContent = slider.value;\n  }}\n  slider.addEventListener("input", update);\n}})();\n</script>\n'
-    (_REPORT_DIR / "slider.html").write_text(slider_html)
-    print(f"wrote {len(steps)} tables + slider to {_REPORT_DIR / 'slider.html'}")
+    (_DOCS_DIR / "slider.html").write_text(slider_html)
+    print(f"wrote {len(steps)} tables + slider to {_DOCS_DIR / 'slider.html'}")
     print(f"panel min-height: {panel_min_height}px")
     return
 

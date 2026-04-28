@@ -790,8 +790,8 @@ def _(
         )
         .set_table_styles(TABLE_STYLES)
     )
-    REPORT_DIR = Path("report/experiments/01_1pl_prototype")
-    (REPORT_DIR / "rank_delta_table.html").write_text(styled.to_html())
+    DOCS_DIR = Path("docs/experiments/01_1pl_prototype")
+    (DOCS_DIR / "rank_delta_table.html").write_text(styled.to_html())
     print("saved rank_delta_table.html")
     with pd.option_context("display.max_rows", None):
         display(styled)
@@ -1535,8 +1535,8 @@ def _(mo):
 
 @app.cell
 def _(Path, build_table, steps):
-    REPORT_DIR_TEMPORAL = Path("report/experiments/01_1pl_prototype")
-    REPORT_DIR_TEMPORAL.mkdir(parents=True, exist_ok=True)
+    DOCS_DIR_TEMPORAL = Path("docs/experiments/01_1pl_prototype")
+    DOCS_DIR_TEMPORAL.mkdir(parents=True, exist_ok=True)
 
     tables_html = {step: build_table(step).to_html() for step in steps}
 
@@ -1582,9 +1582,9 @@ def _(Path, build_table, steps):
     </script>
     """
 
-    (REPORT_DIR_TEMPORAL / "slider.html").write_text(slider_html)
+    (DOCS_DIR_TEMPORAL / "slider.html").write_text(slider_html)
     print(
-        f"wrote {len(steps)} tables + slider to {REPORT_DIR_TEMPORAL / 'slider.html'}"
+        f"wrote {len(steps)} tables + slider to {DOCS_DIR_TEMPORAL / 'slider.html'}"
     )
     print(f"panel min-height: {panel_min_height}px")
     return
