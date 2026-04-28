@@ -73,17 +73,9 @@ def _(PROJECT_ROOT, pd, yaml):
 
 
 @app.cell
-def _(hp_df, pd):
-    with pd.option_context("display.max_rows", 30):
-        hp_df.head(30)
+def _(hp_df):
+    hp_df.head(30)
     return
-
-
-@app.cell
-def _():
-    import marimo as mo
-
-    return (mo,)
 
 
 if __name__ == "__main__":

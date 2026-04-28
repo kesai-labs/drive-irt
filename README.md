@@ -111,7 +111,7 @@ cd alpasim-metric
 git submodule update --init --recursive
 
 # Sync the navhard leaderboard's meta datas to this repository
-bash scripts/sync_navhard_metas.sh`
+bash scripts/sync_navhard_metas.sh
 ```
 
 Source the hook in `~/.bashrc`:
