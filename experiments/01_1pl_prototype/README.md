@@ -27,7 +27,7 @@ Wall-time sweep over `device` $\times$ `epochs` on the synthetic dataset (`n_sub
 | cuda   |   5000 |        87.37 |
 | cuda   |  20000 |       324.12 |
 
-**Finding:** on this machine CPU is roughly 2x faster than CUDA across the full epoch range, and the gap widens with epochs rather than closing. The model is tiny (20 $\times$ 100), so per-step kernel-launch overhead dominates GPU compute, and the deterministic-algorithm settings forced by `set_seed` further penalise CUDA. Default to `device=cpu` for 1PL fits at this scale; revisit only if the response matrix grows by a couple of orders of magnitude.
+**Finding:** on this machine CPU is roughly 2x faster than CUDA across the full epoch range, and the gap widens with epochs rather than closing. Similar finding when sweep over many seeds.
 
 ## 1.2. hp_search
 
