@@ -316,11 +316,14 @@ def _(mo):
 
 @app.cell
 def _(make_dataset):
-    on = make_dataset(deduplicate_submissions=True)
-    off = make_dataset(deduplicate_submissions=False)
-    print(f"deduplicate_submissions=True   {on.response_matrix.shape}")
-    print(f"deduplicate_submissions=False  {off.response_matrix.shape}")
-    print(f"duplicates removed             {len(off.subject_ids) - len(on.subject_ids)}")
+    dedup_on = make_dataset(deduplicate_submissions=True)
+    dedup_off = make_dataset(deduplicate_submissions=False)
+    print(f"deduplicate_submissions=True   {dedup_on.response_matrix.shape}")
+    print(f"deduplicate_submissions=False  {dedup_off.response_matrix.shape}")
+    print(
+        f"duplicates removed             "
+        f"{len(dedup_off.subject_ids) - len(dedup_on.subject_ids)}"
+    )
     return
 
 
@@ -361,17 +364,16 @@ def _(mo):
 
 @app.cell
 def _(make_dataset):
-    full = make_dataset(best_per_team=False)
-    best = make_dataset(best_per_team=True)
-    print(f"best_per_team=False  {full.response_matrix.shape}")
-    print(f"best_per_team=True   {best.response_matrix.shape}")
+    bp_off = make_dataset(best_per_team=False)
+    bp_on = make_dataset(best_per_team=True)
+    print(f"best_per_team=False  {bp_off.response_matrix.shape}")
+    print(f"best_per_team=True   {bp_on.response_matrix.shape}")
     print()
     print("kept (top 10 by mean score):")
-    _top = sorted(
-        best.metas_dict["submissions"],
-        key=lambda s: -s.scores.mean(),
+    bp_top = sorted(
+        bp_on.metas_dict["submissions"], key=lambda s: -s.scores.mean()
     )[:10]
-    for _s in _top:
+    for _s in bp_top:
         print(f"  {_s.scores.mean():.3f}  {_s.team_name}")
     return
 
@@ -388,10 +390,10 @@ def _(mo):
 
 @app.cell
 def _(make_dataset, pd):
-    _rows = []
+    nfbt_rows = []
     for _k in [10, 20, 30, 40, None]:
         _ds = make_dataset(exclude_no_timestamp=True, n_first_by_time=_k)
-        _rows.append(
+        nfbt_rows.append(
             {
                 "n_first_by_time": "all" if _k is None else _k,
                 "n_subjects": _ds.response_matrix.shape[0],
@@ -399,7 +401,7 @@ def _(make_dataset, pd):
                 "mean_score": float(_ds.response_matrix.mean()),
             }
         )
-    pd.DataFrame(_rows)
+    pd.DataFrame(nfbt_rows)
     return
 
 
@@ -415,24 +417,24 @@ def _(mo):
 
 @app.cell
 def _(make_dataset, pd):
-    rows = []
-    for tau in [None, 0.3, 0.5, 0.7, 0.9]:
-        ds = make_dataset(threshold=tau)
-        R_tau = ds.response_matrix
-        rows.append(
+    thr_rows = []
+    for _tau in [None, 0.3, 0.5, 0.7, 0.9]:
+        _ds = make_dataset(threshold=_tau)
+        _R = _ds.response_matrix
+        thr_rows.append(
             {
-                "threshold": "raw" if tau is None else f"{tau:.2f}",
-                "shape": str(R_tau.shape),
-                "mean_pass": float(R_tau.mean()),
-                "all_pass_items": int(((R_tau == 1).all(axis=0)).sum())
-                if tau is not None
+                "threshold": "raw" if _tau is None else f"{_tau:.2f}",
+                "shape": str(_R.shape),
+                "mean_pass": float(_R.mean()),
+                "all_pass_items": int((_R == 1).all(axis=0).sum())
+                if _tau is not None
                 else 0,
-                "all_fail_items": int(((R_tau == 0).all(axis=0)).sum())
-                if tau is not None
+                "all_fail_items": int((_R == 0).all(axis=0).sum())
+                if _tau is not None
                 else 0,
             }
         )
-    pd.DataFrame(rows)
+    pd.DataFrame(thr_rows)
     return
 
 
@@ -448,10 +450,10 @@ def _(mo):
 
 @app.cell
 def _(make_dataset):
-    auto = make_dataset(automatic_threshold=True)
-    chosen = auto.metas_dict["chosen_threshold"]
-    R_auto = auto.response_matrix
-    print(f"chosen threshold       {chosen:.4f}")
+    auto_dataset = make_dataset(automatic_threshold=True)
+    auto_threshold = auto_dataset.metas_dict["chosen_threshold"]
+    R_auto = auto_dataset.response_matrix
+    print(f"chosen threshold       {auto_threshold:.4f}")
     print(f"shape                  {R_auto.shape}")
     print(f"global pass rate       {R_auto.mean():.4f}")
     print(f"all-pass items         {(R_auto == 1).all(axis=0).sum()}")
