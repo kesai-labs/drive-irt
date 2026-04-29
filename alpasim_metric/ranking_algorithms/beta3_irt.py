@@ -56,9 +56,11 @@ class Beta3Irt(RankingAlgorithm):
             draws; tight values (e.g. 1) regularize every step.
         average_iterate_tail_percentage: If set in (0, 1], take the
             iterate average of the surfaced guide params over the last
-            fraction of epochs instead of using the final iterate. Tail
-            averaging cancels SVI gradient noise. Typical values:
-            0.1-0.2. None preserves the last-iterate behavior.
+            fraction of epochs instead of snapshotting the lowest-ELBO
+            step. Tail averaging cancels SVI gradient noise; the
+            lowest-ELBO step is just the luckiest noise draw under
+            stochastic ELBO. Typical values: 0.1-0.2. None preserves
+            py-irt's best-loss snapshot.
     """
 
     @beartype
@@ -263,6 +265,7 @@ class Beta3Irt(RankingAlgorithm):
             tail_start = None
 
         best_loss = float("inf")
+        best_params: dict[str, torch.Tensor] = {}
         sum_params: dict[str, torch.Tensor] = {}
         tail_count = 0
         for epoch in range(self.epochs):
@@ -286,6 +289,12 @@ class Beta3Irt(RankingAlgorithm):
 
             if loss < best_loss:
                 best_loss = loss
+                if tail_start is None:
+                    # Match py-irt: the SVI step with lowest training loss
+                    # wins, not the last. Detach + clone so subsequent steps
+                    # do not mutate the snapshot in place.
+                    for name in surfaced:
+                        best_params[name] = pyro.param(name).detach().cpu().clone()
             if tail_start is not None and epoch >= tail_start:
                 for name in surfaced:
                     p = pyro.param(name).detach().cpu().clone()
@@ -307,7 +316,7 @@ class Beta3Irt(RankingAlgorithm):
         if tail_start is not None:
             final_params = {name: sum_params[name] / tail_count for name in surfaced}
         else:
-            final_params = {name: pyro.param(name).detach().cpu() for name in surfaced}
+            final_params = best_params
 
         # Point estimates: push the posterior means through sigmoid to
         # land back in the (0, 1) space the model uses.
