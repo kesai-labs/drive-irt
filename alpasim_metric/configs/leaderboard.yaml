@@ -1,0 +1,4 @@
+_target_: alpasim_metric.leaderboard.Leaderboard.from_directory
+directory: ???
+anchor_low: ???
+anchor_high: ???
