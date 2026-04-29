@@ -1,4 +1,4 @@
-"""1PL Item Response Theory ranking using py-irt.
+"""1PL Item Response Theory ranking via Pyro variational inference.
 
 Usage tips:
     - Tune the optimizer hyperparameters (epochs, lr, lr_decay) when fits look under- or over-trained; the defaults are not universal.
@@ -7,17 +7,17 @@ Usage tips:
 
 from __future__ import annotations
 
-from pathlib import Path
+import logging
+from collections.abc import Callable
 
 import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
-import pandas as pd
 import pyro
+import pyro.distributions as dist
+import torch
 from beartype import beartype
-from py_irt.config import IrtConfig
-from py_irt.dataset import Dataset
-from py_irt.training import IrtModelTrainer
+from pyro.infer import SVI, Trace_ELBO
 from scipy.special import expit
 
 from alpasim_metric.common.help import set_seed
@@ -25,6 +25,14 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,
     RankingResult,
 )
+
+log = logging.getLogger(__name__)
+
+_PRIORS = ("vague", "hierarchical")
+# Names of the four guide params we surface as point estimate + posterior std.
+# Same names as py-irt's 1PL guide so external code that reads them does not
+# need to change.
+_SURFACED = ("loc_ability", "scale_ability", "loc_diff", "scale_diff")
 
 
 class OnePLIrt(RankingAlgorithm):
@@ -51,12 +59,18 @@ class OnePLIrt(RankingAlgorithm):
             threshold: Binarization cutoff for pass/fail responses.
             epochs: Number of variational inference iterations.
             lr: Initial learning rate for the Adam optimizer.
-            lr_decay: Exponential decay factor applied each epoch.
-            priors: py-irt prior name, e.g. "vague" or "hierarchical".
+            lr_decay: Per-epoch exponential decay factor (gamma in
+                pyro.optim.ExponentialLR).
+            priors: Prior family. "vague" uses Normal(0, 1) on ability and
+                Normal(0, 1e3) on difficulty. "hierarchical" adds a
+                Normal-Gamma hyperprior over the population mean and scale
+                of each axis.
             log_every: Log training progress every N epochs.
             seed: Random seed for reproducibility.
             device: Torch device string, e.g. "cpu" or "cuda".
         """
+        if priors not in _PRIORS:
+            raise ValueError(f"priors must be one of {_PRIORS}, got {priors!r}")
         self.threshold = threshold
         self.epochs = epochs
         self.lr = lr
@@ -75,10 +89,9 @@ class OnePLIrt(RankingAlgorithm):
     ) -> RankingResult:
         """Fit a 1PL IRT model and rank subjects by latent ability.
 
-        Returns subjects in best-first order. The reported difficulties
-        are in the caller's item_ids order (not the order py-irt chose
-        internally), and uncertainty fields hold the variational guide's
-        posterior std on the same scale as the mean.
+        Returns subjects in best-first order. Difficulties are in the
+        caller's item_ids order, and uncertainty fields hold the
+        variational guide's posterior std on the same scale as the mean.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -88,54 +101,59 @@ class OnePLIrt(RankingAlgorithm):
             "response_matrix entries must lie in [0, 1] before binarization"
         )
 
+        # Reset Pyro state. Param names are reused across runs, so any
+        # stale tensors from a previous fit would otherwise leak in.
         set_seed(self.seed)
+        pyro.clear_param_store()
 
-        # py-irt expects 0/1 responses, so binarize at the configured cutoff.
-        binary = (response_matrix >= self.threshold).astype(float)
+        dev = torch.device(self.device)
+        S, N = response_matrix.shape
+        binary = (response_matrix >= self.threshold).astype(np.float32)
+        data = torch.tensor(binary, dtype=torch.float32, device=dev)
 
-        # py-irt consumes a wide DataFrame indexed by subject, columns by item.
-        wide_df = pd.DataFrame(binary, index=subject_ids, columns=item_ids)  # pyright: ignore[reportArgumentType]
-        dataset = Dataset.from_pandas(wide_df)
+        if self.priors == "vague":
+            model_fn, guide_fn = _build_vague(S, N, dev)
+        else:
+            model_fn, guide_fn = _build_hierarchical(S, N, dev)
 
-        config = IrtConfig(
-            model_type="1pl",
-            epochs=self.epochs,
-            lr=self.lr,
-            lr_decay=self.lr_decay,
-            priors=self.priors,
-            log_every=self.log_every,
+        # ExponentialLR matches py-irt's lr schedule: lr_t = lr * gamma**t.
+        scheduler = pyro.optim.ExponentialLR(
+            {
+                "optimizer": torch.optim.AdamW,
+                "optim_args": {"lr": self.lr},
+                "gamma": self.lr_decay,
+            }
         )
+        svi = SVI(model_fn, guide_fn, scheduler, loss=Trace_ELBO())
 
-        # data_path is required by the API but unused when dataset is supplied.
-        trainer = IrtModelTrainer(
-            data_path=Path("."),
-            config=config,
-            dataset=dataset,
-        )
-        trainer.train(device=self.device, epochs=self.epochs)
-        params = trainer.best_params
-        assert params is not None, "IRT training produced no parameters"
+        # Touch the guide once so every param is registered before we
+        # start snapshotting best-loss params below.
+        guide_fn(data)
+
+        best_train_loss = float("inf")
+        best_params: dict[str, torch.Tensor] = {}
+        for epoch in range(self.epochs):
+            loss = svi.step(data)
+            if loss < best_train_loss:
+                best_train_loss = loss
+                # Match py-irt: the SVI step with lowest training loss
+                # wins, not the last. Detach + clone so subsequent steps
+                # do not mutate the snapshot in place.
+                for name in _SURFACED:
+                    best_params[name] = pyro.param(name).detach().cpu().clone()
+            scheduler.step()
+            if (epoch + 1) % self.log_every == 0 or epoch == 0:
+                log.info(f"1PL IRT epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
+
+        abilities = best_params["loc_ability"].numpy()
+        diff = best_params["loc_diff"].numpy()
+        ability_std = best_params["scale_ability"].numpy()
+        diff_std = best_params["scale_diff"].numpy()
 
         # Sort subjects descending by latent ability.
-        abilities = np.array(params["ability"])
         order = np.argsort(-abilities)
 
-        # py-irt re-orders items internally, so build a lookup back to
-        # the caller's original item_ids order.
-        item_id_to_ix = {
-            params["item_ids"][i]: i for i in range(len(params["item_ids"]))
-        }
-        diff = np.array([params["diff"][item_id_to_ix[t]] for t in item_ids])
-
-        # Posterior std from the pyro guide. Ability and diff live in a
-        # Normal space, so scale_* is the uncertainty on the same scale
-        # as the corresponding mean.
-        ability_std = pyro.param("scale_ability").detach().cpu().numpy()
-        diff_std_raw = pyro.param("scale_diff").detach().cpu().numpy()
-        # Reorder diff_std to match caller-provided item_ids, same as diff.
-        diff_std = np.array([diff_std_raw[item_id_to_ix[t]] for t in item_ids])
-
-        # Negative log-likelihood under the fitted model:
+        # Negative log-likelihood under the fitted means:
         # P(correct) = sigmoid(ability - diff). 1e-12 keeps log(0) finite.
         prob = expit(abilities[:, None] - diff[None, :])
         log_lik = np.where(binary, np.log(prob + 1e-12), np.log(1 - prob + 1e-12))
@@ -149,3 +167,147 @@ class OnePLIrt(RankingAlgorithm):
             score_uncertainty=ability_std[order].astype(np.float32),
             difficulty_uncertainty=diff_std.astype(np.float32),
         )
+
+
+def _build_vague(
+    S: int, N: int, dev: torch.device
+) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
+    """Vague-prior 1PL: Normal(0, 1) ability, Normal(0, 1e3) difficulty.
+
+    Mirrors py_irt.models.one_param_logistic.OneParamLog.{model,guide}_vague,
+    but operates on the dense [S, N] response grid via to_event(2) instead
+    of py-irt's long-format index tensors. Likelihood is identical.
+    """
+
+    def model(data: torch.Tensor) -> None:
+        ability = pyro.sample(
+            "theta",
+            dist.Normal(torch.zeros(S, device=dev), torch.ones(S, device=dev)).to_event(
+                1
+            ),
+        )
+        diff = pyro.sample(
+            "b",
+            dist.Normal(
+                torch.zeros(N, device=dev),
+                torch.full((N,), 1.0e3, device=dev),
+            ).to_event(1),
+        )
+        # ability[s] - diff[n] across the full grid via broadcasting.
+        logits = ability.unsqueeze(-1) - diff.unsqueeze(-2)
+        pyro.sample("obs", dist.Bernoulli(logits=logits).to_event(2), obs=data)
+
+    def guide(data: torch.Tensor) -> None:
+        loc_ability = pyro.param("loc_ability", torch.zeros(S, device=dev))
+        scale_ability = pyro.param(
+            "scale_ability",
+            torch.ones(S, device=dev),
+            constraint=dist.constraints.positive,
+        )
+        loc_diff = pyro.param("loc_diff", torch.zeros(N, device=dev))
+        # Initial diff scale = 1e3 matches py-irt; relevant under the
+        # equally-vague Normal(0, 1e3) prior on b.
+        scale_diff = pyro.param(
+            "scale_diff",
+            torch.full((N,), 1.0e3, device=dev),
+            constraint=dist.constraints.positive,
+        )
+        pyro.sample("theta", dist.Normal(loc_ability, scale_ability).to_event(1))
+        pyro.sample("b", dist.Normal(loc_diff, scale_diff).to_event(1))
+
+    return model, guide
+
+
+def _build_hierarchical(
+    S: int, N: int, dev: torch.device
+) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
+    """Hierarchical 1PL: Normal-Gamma hyperprior on each latent axis.
+
+    Mirrors py-irt's parameterization: Normal(0, 1e6) hyperpriors on the
+    population means, Gamma(1, 1) on the precisions, and 1/u used as the
+    Normal std on theta and b (not 1/sqrt(u) as a precision parameterization
+    would imply). Kept this way for behavioral parity with py-irt.
+    """
+
+    def model(data: torch.Tensor) -> None:
+        mu_b = pyro.sample(
+            "mu_b",
+            dist.Normal(torch.tensor(0.0, device=dev), torch.tensor(1.0e6, device=dev)),
+        )
+        u_b = pyro.sample(
+            "u_b",
+            dist.Gamma(torch.tensor(1.0, device=dev), torch.tensor(1.0, device=dev)),
+        )
+        mu_theta = pyro.sample(
+            "mu_theta",
+            dist.Normal(torch.tensor(0.0, device=dev), torch.tensor(1.0e6, device=dev)),
+        )
+        u_theta = pyro.sample(
+            "u_theta",
+            dist.Gamma(torch.tensor(1.0, device=dev), torch.tensor(1.0, device=dev)),
+        )
+        ability = pyro.sample(
+            "theta",
+            dist.Normal(mu_theta, 1.0 / u_theta).expand([S]).to_event(1),
+        )
+        diff = pyro.sample(
+            "b",
+            dist.Normal(mu_b, 1.0 / u_b).expand([N]).to_event(1),
+        )
+        logits = ability.unsqueeze(-1) - diff.unsqueeze(-2)
+        pyro.sample("obs", dist.Bernoulli(logits=logits).to_event(2), obs=data)
+
+    def guide(data: torch.Tensor) -> None:
+        loc_mu_b = pyro.param("loc_mu_b", torch.tensor(0.0, device=dev))
+        scale_mu_b = pyro.param(
+            "scale_mu_b",
+            torch.tensor(1.0e2, device=dev),
+            constraint=dist.constraints.positive,
+        )
+        loc_mu_theta = pyro.param("loc_mu_theta", torch.tensor(0.0, device=dev))
+        scale_mu_theta = pyro.param(
+            "scale_mu_theta",
+            torch.tensor(1.0e2, device=dev),
+            constraint=dist.constraints.positive,
+        )
+        alpha_b = pyro.param(
+            "alpha_b",
+            torch.tensor(1.0, device=dev),
+            constraint=dist.constraints.positive,
+        )
+        beta_b = pyro.param(
+            "beta_b",
+            torch.tensor(1.0, device=dev),
+            constraint=dist.constraints.positive,
+        )
+        alpha_theta = pyro.param(
+            "alpha_theta",
+            torch.tensor(1.0, device=dev),
+            constraint=dist.constraints.positive,
+        )
+        beta_theta = pyro.param(
+            "beta_theta",
+            torch.tensor(1.0, device=dev),
+            constraint=dist.constraints.positive,
+        )
+        loc_ability = pyro.param("loc_ability", torch.zeros(S, device=dev))
+        scale_ability = pyro.param(
+            "scale_ability",
+            torch.ones(S, device=dev),
+            constraint=dist.constraints.positive,
+        )
+        loc_diff = pyro.param("loc_diff", torch.zeros(N, device=dev))
+        scale_diff = pyro.param(
+            "scale_diff",
+            torch.ones(N, device=dev),
+            constraint=dist.constraints.positive,
+        )
+
+        pyro.sample("mu_b", dist.Normal(loc_mu_b, scale_mu_b))
+        pyro.sample("u_b", dist.Gamma(alpha_b, beta_b))
+        pyro.sample("mu_theta", dist.Normal(loc_mu_theta, scale_mu_theta))
+        pyro.sample("u_theta", dist.Gamma(alpha_theta, beta_theta))
+        pyro.sample("theta", dist.Normal(loc_ability, scale_ability).to_event(1))
+        pyro.sample("b", dist.Normal(loc_diff, scale_diff).to_event(1))
+
+    return model, guide
