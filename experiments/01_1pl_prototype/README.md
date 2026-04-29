@@ -4,11 +4,13 @@
 - [1. 01\_1pl\_prototype](#1-01_1pl_prototype)
   - [1.1. device\_benchmark](#11-device_benchmark)
   - [1.2. hp\_search\_pyirt](#12-hp_search_pyirt)
-  - [1.2. hp\_search](#12-hp_search)
-  - [1.3. explore\_navhard](#13-explore_navhard)
-  - [1.4. seed\_stability](#14-seed_stability)
-  - [1.6. auto\_threshold](#16-auto_threshold)
-  - [1.7. best\_per\_team](#17-best_per_team)
+  - [1.3. hp\_search](#13-hp_search)
+  - [1.4. explore\_navhard](#14-explore_navhard)
+  - [1.5. seed\_stability](#15-seed_stability)
+  - [1.6. tail\_averaging\_seed\_stability](#16-tail_averaging_seed_stability)
+  - [1.7. rank\_stability](#17-rank_stability)
+  - [1.8. auto\_threshold](#18-auto_threshold)
+  - [1.9. best\_per\_team](#19-best_per_team)
 
 A first end-to-end pass at 1PL-IRT (Rasch) ranking on NavHard, asking the basic questions you should ask before trusting any latent-variable leaderboard: is the fit reasonable, are the estimates stable, do they actually disagree with the simple baseline, and how do those answers shift under different framings of the data.
 
@@ -126,13 +128,42 @@ Grid search over `epochs`, `num_particles`, `lr`, `lr_decay` with 20 seeds per c
 | 37  | 2000   | 4             | 0.1 | 0.975    | 20      | 5945.9510986  | 0.9944497719 | 0.9988508541 | 0.9981844243 | 0.9986948978  |
 | 41  | 500    | 4             | 0.1 | 0.975    | 20      | 5946.57932115 | 0.9944580255 | 0.9988375801 | 0.9981844243 | 0.9986946463  |
 
-## 1.6. auto_threshold
+## 1.6. tail_averaging_seed_stability
+
+Replaces py-irt's lowest-loss snapshot with an iterate average of the guide params over the last X% of epochs (`average_iterate_tail_percentage` in [one_pl_irt.py](../../alpasim_metric/ranking_algorithms/one_pl_irt.py)). Under stochastic ELBO, the lowest-loss step is the luckiest noise draw, not the best estimate of the variational mean.
+
+[tail_averaging_seed_sweep.sh](tail_averaging_seed_stability/tail_averaging_seed_sweep.sh) holds the 1.5 winner fixed and varies `average_iterate_tail_percentage` over {null, 0.025, 0.05, 0.1, 0.2}, 20 seeds per cell. The empty bottom row is `null` (the py-irt-style snapshot baseline).
+
+| average_iterate_tail_percentage | n_seeds | avg_loss      | min_pearson  | mean_pearson | min_spearman | mean_spearman | route_min_pearson | route_mean_pearson | route_min_spearman | route_mean_spearman |
+| ------------------------------- | ------- | ------------- | ------------ | ------------ | ------------ | ------------- | ----------------- | ------------------ | ------------------ | ------------------- |
+| 0.025                           | 20      | 5858.9021484  | 0.9999454087 | 0.9999610648 | 0.9982640548 | 0.9987771268  | 0.9999281369      | 0.9999755385       | 0.9869068689       | 0.9901870606        |
+| 0.05                            | 20      | 5858.9302246  | 0.9999445835 | 0.9999610931 | 0.9982640548 | 0.9987815693  | 0.9999276077      | 0.9999753587       | 0.9866750948       | 0.9901877592        |
+| 0.1                             | 20      | 5858.9656005  | 0.999946909  | 0.9999624898 | 0.9981844243 | 0.9987996748  | 0.9999279674      | 0.9999748573       | 0.9867024863       | 0.9901837281        |
+| 0.2                             | 20      | 5859.02622075 | 0.9999514278 | 0.9999659021 | 0.9982640548 | 0.998810823   | 0.9999279669      | 0.9999741146       | 0.9866097767       | 0.990203928         |
+|                                 | 20      | 5859.30595695 | 0.9997851718 | 0.9999046091 | 0.9983596114 | 0.9987659785  | 0.9998920362      | 0.9999601545       | 0.9865971344       | 0.9902040666        |
+
+**Findings:**
+
+- `min_pearson` rises from 0.99979 to ~0.99995, roughly 4x less worst-pair noise in (1 - corr). Middle-item jitter, fixed.
+- `min_spearman` is flat at ~0.9982 across all settings. Rank flips are structural, not SVI noise.
+- Tail width 0.025 vs 0.2 is indistinguishable. Default 0.1.
+
+## 1.7. rank_stability
+
+How many positions does each subject's leaderboard slot drift across seeds at the default config? 1.5 and 1.6 measured cross-seed correlation of the score and difficulty vectors; this one ranks within each seed and looks at the rank itself.
+
+[rank_sweep.sh](rank_stability/rank_sweep.sh) runs 30 seeds at the YAML defaults. The notebook ([rank_stability.py](rank_stability/rank_stability.py)) ranks subjects (1 = best) and routes (1 = hardest) within each seed, then per item reports:
+
+- `min`, `mean`, `max` rank across the 30 seeds, drawn as a vlines chart sorted by mean rank.
+- A histogram of the rank spread `max - min`. A spike at 0 = item never moved; a long right tail = a handful of items can swing many positions.
+
+## 1.8. auto_threshold
 
 `avg_epdms` is continuous; 1PL needs binary responses, so we threshold. Instead of picking a threshold by hand, the dataset can pick the one that maximises mean per-task Bernoulli entropy. Two questions:
 
 - What threshold gets chosen, and how does it drift as submissions accumulate.
 - Once we use it, does the auto-thresholded 1PL leaderboard differ from the baseline more, less, or in a different shape than the hand-thresholded one in `seed_stability`.
 
-## 1.7. best_per_team
+## 1.9. best_per_team
 
 Most teams submit multiple times. Treating each submission as an independent subject inflates the row count and lets a single team dominate the latent ability distribution. This sub-experiment keeps only each team's highest-scoring submission and reruns the seed and temporal analyses, isolating the team-level signal.

@@ -74,14 +74,20 @@ def _(PROJECT_ROOT, RankingResult, defaultdict, np, pd, yaml):
     print(f"loaded {n_jobs} jobs across {n_configs} configs from {MULTIRUN_DIR}")
     print(f"seeds per config: {seeds_per_cfg}")
 
-    # Canonical subject ordering, taken from the first job we see.
+    # Canonical subject and item ordering, taken from the first job we see.
+    # Subjects come back per-seed in best-first order so we reindex; items
+    # are returned in caller order and are already aligned across seeds, but
+    # we reindex anyway in case a future loader changes that.
     _first = next(iter(jobs_by_config.values()))[0][1]
-    subject_ids = sorted(RankingResult.load(_first).subject_ids)
-    print(f"S = {len(subject_ids)} subjects")
+    _r0 = RankingResult.load(_first)
+    subject_ids = sorted(_r0.subject_ids)
+    item_ids = list(_r0.item_ids)
+    print(f"S = {len(subject_ids)} subjects, N = {len(item_ids)} items")
 
     rows = []
     for _key, _jobs in jobs_by_config.items():
         _scores_cols = []
+        _diffs_cols = []
         _losses = []
         for _seed, _d, _loss in sorted(_jobs):
             _r = RankingResult.load(_d)
@@ -90,12 +96,20 @@ def _(PROJECT_ROOT, RankingResult, defaultdict, np, pd, yaml):
                     subject_ids
                 )
             )
+            _diffs_cols.append(
+                pd.Series(
+                    _r.difficulties, index=_r.item_ids, name=_seed
+                ).reindex(item_ids)
+            )
             _losses.append(_loss)
         _scores = pd.concat(_scores_cols, axis=1)
+        _diffs = pd.concat(_diffs_cols, axis=1)
         _k = _scores.shape[1]
         _mask = ~np.eye(_k, dtype=bool)
         _pearson = _scores.corr(method="pearson").values[_mask]
         _spearman = _scores.corr(method="spearman").values[_mask]
+        _diff_pearson = _diffs.corr(method="pearson").values[_mask]
+        _diff_spearman = _diffs.corr(method="spearman").values[_mask]
         rows.append(
             {
                 **dict(zip(HP_KEYS, _key)),
@@ -105,6 +119,10 @@ def _(PROJECT_ROOT, RankingResult, defaultdict, np, pd, yaml):
                 "mean_pearson": float(_pearson.mean()),
                 "min_spearman": float(_spearman.min()),
                 "mean_spearman": float(_spearman.mean()),
+                "route_min_pearson": float(_diff_pearson.min()),
+                "route_mean_pearson": float(_diff_pearson.mean()),
+                "route_min_spearman": float(_diff_spearman.min()),
+                "route_mean_spearman": float(_diff_spearman.mean()),
             }
         )
 

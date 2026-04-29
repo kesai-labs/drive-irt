@@ -45,6 +45,7 @@ class OnePLIrt(RankingAlgorithm):
         num_particles: int,
         vectorize_particles: bool,
         clip_norm: float,
+        average_iterate_tail_percentage: float | None,
     ) -> None:
         """Rank subjects using a 1PL IRT model (Rasch).
 
@@ -73,9 +74,23 @@ class OnePLIrt(RankingAlgorithm):
                 Loose values (e.g. 10) only kick in on rare exploding-gradient
                 draws under the hierarchical Gamma guide; tight values
                 (e.g. 1) regularize every step.
+            average_iterate_tail_percentage: If set in (0, 1], take the
+                iterate average of the surfaced guide params over the last
+                fraction of epochs instead of snapshotting the lowest-ELBO
+                step. Tail averaging cancels SVI gradient noise; the
+                lowest-ELBO step is just the luckiest noise draw under
+                stochastic ELBO. Typical values: 0.1-0.2. None preserves
+                py-irt's best-loss snapshot.
         """
         if priors not in _PRIORS:
             raise ValueError(f"priors must be one of {_PRIORS}, got {priors!r}")
+        if average_iterate_tail_percentage is not None and not (
+            0.0 < average_iterate_tail_percentage <= 1.0
+        ):
+            raise ValueError(
+                "average_iterate_tail_percentage must be in (0, 1] or None, "
+                f"got {average_iterate_tail_percentage!r}"
+            )
         self.threshold = threshold
         self.epochs = epochs
         self.lr = lr
@@ -87,6 +102,7 @@ class OnePLIrt(RankingAlgorithm):
         self.num_particles = num_particles
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
+        self.average_iterate_tail_percentage = average_iterate_tail_percentage
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -140,14 +156,33 @@ class OnePLIrt(RankingAlgorithm):
         svi = SVI(model_fn, guide_fn, optim, loss=elbo)
 
         # Touch the guide once so every param is registered before we
-        # start snapshotting best-loss params below.
+        # start snapshotting params below.
         guide_fn(data)
+
+        # tail_start = first epoch index whose params join the iterate
+        # average. ceil so a tiny fraction still includes >=1 step.
+        if self.average_iterate_tail_percentage is not None:
+            tail_len = int(np.ceil(self.epochs * self.average_iterate_tail_percentage))
+            tail_start: int | None = self.epochs - tail_len
+        else:
+            tail_start = None
 
         best_train_loss = float("inf")
         best_params: dict[str, torch.Tensor] = {}
+        sum_params: dict[str, torch.Tensor] = {}
+        tail_count = 0
         for epoch in range(self.epochs):
             loss = svi.step(data)
-            if loss < best_train_loss:
+            if tail_start is not None:
+                if epoch >= tail_start:
+                    for name in _SURFACED:
+                        p = pyro.param(name).detach().cpu().clone()
+                        if name in sum_params:
+                            sum_params[name].add_(p)
+                        else:
+                            sum_params[name] = p
+                    tail_count += 1
+            elif loss < best_train_loss:
                 best_train_loss = loss
                 # Match py-irt: the SVI step with lowest training loss
                 # wins, not the last. Detach + clone so subsequent steps
@@ -157,10 +192,15 @@ class OnePLIrt(RankingAlgorithm):
             if (epoch + 1) % self.log_every == 0 or epoch == 0:
                 log.info(f"1PL IRT epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
 
-        abilities = best_params["loc_ability"].numpy()
-        diff = best_params["loc_diff"].numpy()
-        ability_std = best_params["scale_ability"].numpy()
-        diff_std = best_params["scale_diff"].numpy()
+        if tail_start is not None:
+            final_params = {name: sum_params[name] / tail_count for name in _SURFACED}
+        else:
+            final_params = best_params
+
+        abilities = final_params["loc_ability"].numpy()
+        diff = final_params["loc_diff"].numpy()
+        ability_std = final_params["scale_ability"].numpy()
+        diff_std = final_params["scale_diff"].numpy()
 
         # Sort subjects descending by latent ability.
         order = np.argsort(-abilities)
