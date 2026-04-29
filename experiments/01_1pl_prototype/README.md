@@ -35,43 +35,6 @@ Wall-time sweep over `device` $\times$ `epochs` on the synthetic dataset (`n_sub
 
 **Finding:** on this machine CPU is roughly 2x faster than CUDA across the full epoch range, and the gap widens with epochs rather than closing. Similar finding when sweep over many seeds.
 
-## 1.2. hp_search_pyirt
-
-Sweeps `epochs`, `lr`, `lr_decay`, and prior choice (`vague` vs `hierarchical`) and picks the lowest-loss config. The winner gets baked into `alpasim_metric/configs/ranking_algorithms/1pl_irt_pyrt.yaml` and used by every later sub-experiment. This will also be used as reference for our own implementations.
-
-| job | epochs | lr    | lr_decay | priors       | loss        |
-| --- | ------ | ----- | -------- | ------------ | ----------- |
-| 91  | 5000   | 0.1   | 0.999    | hierarchical | 5835.551368 |
-| 73  | 2000   | 0.1   | 0.999    | hierarchical | 5837.766821 |
-| 55  | 1000   | 0.1   | 0.999    | hierarchical | 5846.983953 |
-| 37  | 500    | 0.1   | 0.999    | hierarchical | 5860.766099 |
-| 93  | 5000   | 0.1   | 0.995    | hierarchical | 5865.440735 |
-| 57  | 1000   | 0.1   | 0.995    | hierarchical | 5882.943666 |
-| 75  | 2000   | 0.1   | 0.995    | hierarchical | 5882.943666 |
-| 39  | 500    | 0.1   | 0.995    | hierarchical | 5882.943666 |
-| 19  | 200    | 0.1   | 0.999    | hierarchical | 5892.769709 |
-| 21  | 200    | 0.1   | 0.995    | hierarchical | 5923.088258 |
-| 1   | 100    | 0.1   | 0.999    | hierarchical | 5984.999067 |
-| 3   | 100    | 0.1   | 0.995    | hierarchical | 6031.989284 |
-| 97  | 5000   | 0.01  | 0.999    | hierarchical | 6164.048938 |
-| 95  | 5000   | 0.1   | 0.975    | hierarchical | 6373.920011 |
-| 77  | 2000   | 0.1   | 0.975    | hierarchical | 6373.920011 |
-| 59  | 1000   | 0.1   | 0.975    | hierarchical | 6374.172065 |
-| 41  | 500    | 0.1   | 0.975    | hierarchical | 6374.172065 |
-| 23  | 200    | 0.1   | 0.975    | hierarchical | 6388.928348 |
-| 79  | 2000   | 0.01  | 0.999    | hierarchical | 6397.787135 |
-| 5   | 100    | 0.1   | 0.975    | hierarchical | 6558.060162 |
-| 61  | 1000   | 0.01  | 0.999    | hierarchical | 6853.710586 |
-| 90  | 5000   | 0.1   | 0.999    | vague        | 7310.792878 |
-| 43  | 500    | 0.01  | 0.999    | hierarchical | 7511.643633 |
-| 24  | 200    | 0.01  | 0.999    | vague        | 8240.709393 |
-| 26  | 200    | 0.01  | 0.995    | vague        | 8286.635792 |
-| 72  | 2000   | 0.1   | 0.999    | vague        | 8344.682583 |
-| 102 | 5000   | 0.001 | 0.999    | vague        | 8378.283905 |
-| 6   | 100    | 0.01  | 0.999    | vague        | 8448.0093   |
-| 84  | 2000   | 0.001 | 0.999    | vague        | 8629.599367 |
-| 44  | 500    | 0.01  | 0.995    | vague        | 8715.324931 |
-
 ## 1.3. hp_search
 
 Our own implementation of 1PL.
