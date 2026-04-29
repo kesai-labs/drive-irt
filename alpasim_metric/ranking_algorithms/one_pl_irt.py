@@ -1,9 +1,4 @@
-"""1PL Item Response Theory ranking via Pyro variational inference.
-
-Usage tips:
-    - Tune the optimizer hyperparameters (epochs, lr, lr_decay) when fits look under- or over-trained; the defaults are not universal.
-    - Sweep threshold values too: the binarization cutoff materially changes which items are informative and the resulting ranking.
-"""
+"""1PL Item Response Theory ranking via Pyro variational inference."""
 
 from __future__ import annotations
 

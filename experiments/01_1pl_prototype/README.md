@@ -71,11 +71,9 @@ Sweeps `epochs`, `lr`, `lr_decay`, and prior choice (`vague` vs `hierarchical`) 
 
 The data is complete.
 
-## 1.4. threshold_search
+## 1.4. seed_stability
 
-Search for a better threshold than the default `0.7`.
-
-## 1.5. seed_stability
+Grid search over `epochs`
 
 Holding the chosen config fixed, the 1PL fit still has one knob left: the seed. This sub-experiment asks how much that knob matters.
 
