@@ -30,6 +30,7 @@ class NavHardLeaderboard(Dataset):
         exclude_submission: list[str] | None = None,
         exclude_no_timestamp: bool = False,
         team_names_conversion: dict[str, str] | None = None,
+        exclude_team: list[str] | None = None,
         n_first_by_time: int | None = None,
         number_submissions: bool = True,
         best_per_team: bool = False,
@@ -48,6 +49,11 @@ class NavHardLeaderboard(Dataset):
                 order.
             team_names_conversion: {old_name: new_name} overrides applied
                 to team_name after loading.
+            exclude_team: List of canonical team names to drop. Names are
+                matched against team_name AFTER team_names_conversion, so
+                pass the post-conversion form (e.g. "DrivoR", not
+                "**DrivoR**"). Useful for reproducing a snapshot of the
+                leaderboard as it was before specific teams submitted.
             n_first_by_time: Keep only the first N submissions in
                 submitted_at order (applied after dedup and exclusion).
                 None keeps all.
@@ -75,6 +81,7 @@ class NavHardLeaderboard(Dataset):
         self.exclude_submission = set(exclude_submission or [])
         self.exclude_no_timestamp = exclude_no_timestamp
         self.team_names_conversion = team_names_conversion or {}
+        self.exclude_team = set(exclude_team or [])
         self.n_first_by_time = n_first_by_time
         self.number_submissions = number_submissions
         self.best_per_team = best_per_team
@@ -105,6 +112,13 @@ class NavHardLeaderboard(Dataset):
         for s in submissions:
             if s.team_name in self.team_names_conversion:
                 s.team_name = self.team_names_conversion[s.team_name]
+
+        # Drop whole teams by canonical (post-conversion) name. Used to
+        # snapshot the leaderboard as it was before specific teams joined.
+        if self.exclude_team:
+            submissions = [
+                s for s in submissions if s.team_name not in self.exclude_team
+            ]
 
         # Keep the first N submissions in chronological order.
         # Submissions without timestamps are allowed unless explicitly

@@ -22,13 +22,18 @@ exclude_submission: [
 # needs a well-defined temporal order.
 exclude_no_timestamp: false
 
-# Rename raw team names ({old: new}) — raw names can contain markdown / HTML
-# wrappers or inconsistent casing from the leaderboard export.
+# Rename raw team names ({old: new}) since raw names can contain markdown
+# / HTML wrappers or inconsistent casing from the leaderboard export.
 team_names_conversion: {
   "**DrivoR**": "DrivoR",
   "davar": "Davar",
   "anbc": "ANBC",
 }
+
+# Drop whole teams by canonical (post-conversion) name. Useful to compare
+# against an earlier snapshot of the leaderboard, before specific teams
+# submitted. null keeps all teams.
+exclude_team: null
 
 # Keep only the first N submissions sorted by submitted_at. null keeps all.
 # Used to sweep temporal snapshots of the leaderboard via Hydra multirun.

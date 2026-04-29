@@ -9,8 +9,10 @@
   - [1.5. seed\_stability](#15-seed_stability)
   - [1.6. tail\_averaging\_seed\_stability](#16-tail_averaging_seed_stability)
   - [1.7. rank\_stability](#17-rank_stability)
-  - [1.8. auto\_threshold](#18-auto_threshold)
-  - [1.9. best\_per\_team](#19-best_per_team)
+  - [1.8. rank\_stability\_old\_leaderboard](#18-rank_stability_old_leaderboard)
+  - [1.9. rank\_change](#19-rank_change)
+  - [1.10. best\_per\_team](#110-best_per_team)
+  - [1.11. auto\_threshold](#111-auto_threshold)
 
 A first end-to-end pass at 1PL-IRT (Rasch) ranking on NavHard, asking the basic questions you should ask before trusting any latent-variable leaderboard: is the fit reasonable, are the estimates stable, do they actually disagree with the simple baseline, and how do those answers shift under different framings of the data.
 
@@ -157,13 +159,113 @@ How many positions does each subject's leaderboard slot drift across seeds at th
 - `min`, `mean`, `max` rank across the 30 seeds, drawn as a vlines chart sorted by mean rank.
 - A histogram of the rank spread `max - min`. A spike at 0 = item never moved; a long right tail = a handful of items can swing many positions.
 
-## 1.8. auto_threshold
+|                       | min | mean          | max | spread |
+| --------------------- | --- | ------------- | --- | ------ |
+| HistVLA-4             | 1   | 1             | 1   | 0      |
+| Coda-14               | 2   | 2             | 2   | 0      |
+| DriveFuture-12        | 3   | 3             | 3   | 0      |
+| WMAA-5                | 4   | 4.3           | 5   | 1      |
+| Coda-13               | 4   | 4.7           | 5   | 1      |
+| Coda-11               | 6   | 6             | 6   | 0      |
+| WMAA-2                | 7   | 7             | 7   | 0      |
+| Davar-10              | 8   | 8             | 8   | 0      |
+| HistVLA-1             | 9   | 9.3666666667  | 10  | 1      |
+| Coda-12               | 9   | 9.6333333333  | 10  | 1      |
+| HistVLA-2             | 11  | 11            | 11  | 0      |
+| WMAA-1                | 12  | 12            | 12  | 0      |
+| Davar-9               | 13  | 13            | 13  | 0      |
+| DrivoR-5              | 14  | 14.4666666667 | 15  | 1      |
+| Davar-11              | 14  | 14.5333333333 | 15  | 1      |
+| GuideFlow-1           | 16  | 16.8          | 18  | 2      |
+| HistVLA-3             | 16  | 17.1          | 18  | 2      |
+| Coda-10               | 16  | 17.1          | 18  | 2      |
+| DrivoR-2              | 19  | 19            | 19  | 0      |
+| IRL-VLA-1             | 20  | 20            | 20  | 0      |
+| Davar-8               | 21  | 21.3666666667 | 22  | 1      |
+| Davar-7               | 21  | 21.6333333333 | 22  | 1      |
+| DrivoR-1              | 23  | 23.4333333333 | 24  | 1      |
+| DrivoR-7              | 23  | 23.5666666667 | 24  | 1      |
+| Turing-1              | 25  | 25.4666666667 | 26  | 1      |
+| PFTW-2                | 25  | 25.5333333333 | 26  | 1      |
+| RAP-2                 | 27  | 27            | 27  | 0      |
+| Turing-4              | 28  | 29.4333333333 | 31  | 3      |
+| Coda-15               | 28  | 29.4333333333 | 31  | 3      |
+| PFTW-1                | 28  | 29.5          | 31  | 3      |
+| Davar-6               | 28  | 29.6333333333 | 31  | 3      |
+| Westwell-2            | 32  | 33.2666666667 | 35  | 3      |
+| SimScale-2            | 32  | 33.5333333333 | 35  | 3      |
+| Westwell-1            | 32  | 33.5666666667 | 35  | 3      |
+| Coda-8                | 32  | 33.6333333333 | 35  | 3      |
+| Coda-9                | 36  | 36            | 36  | 0      |
+| Coda-6                | 37  | 37.8666666667 | 39  | 2      |
+| RAP-1                 | 37  | 38            | 39  | 2      |
+| Westwell-3            | 37  | 38.1333333333 | 39  | 2      |
+| DriveFuture-2         | 40  | 40.4333333333 | 41  | 1      |
+| Turing-3              | 40  | 40.5666666667 | 41  | 1      |
+| Davar-1               | 42  | 43.4333333333 | 45  | 3      |
+| Turing-5              | 42  | 43.4666666667 | 45  | 3      |
+| SimScale-3            | 42  | 43.5333333333 | 45  | 3      |
+| SimScale-1            | 42  | 43.5666666667 | 45  | 3      |
+| Coda-7                | 46  | 47.7333333333 | 50  | 4      |
+| DrivoR-8              | 46  | 47.9333333333 | 50  | 4      |
+| Turing-6              | 46  | 47.9333333333 | 50  | 4      |
+| WMAA-6                | 46  | 48.0666666667 | 50  | 4      |
+| ZTRS-1                | 46  | 48.3333333333 | 50  | 4      |
+| LTFv6-1               | 51  | 51            | 51  | 0      |
+| DriveFuture-7         | 52  | 52.3333333333 | 53  | 1      |
+| DriveFuture-4         | 52  | 52.6666666667 | 53  | 1      |
+| DriveFuture-3         | 54  | 55.3          | 57  | 3      |
+| Coda-1                | 54  | 55.4666666667 | 57  | 3      |
+| DriveFuture-11        | 54  | 55.5666666667 | 57  | 3      |
+| WMAA-7                | 54  | 55.6666666667 | 57  | 3      |
+| DrivoR-6              | 58  | 58.4333333333 | 59  | 1      |
+| Turing-2              | 58  | 58.5666666667 | 59  | 1      |
+| P-1                   | 60  | 62.3          | 65  | 5      |
+| Coda-5                | 60  | 62.4          | 65  | 5      |
+| DriveFuture-8         | 60  | 62.4333333333 | 65  | 5      |
+| Coda-2                | 60  | 62.5333333333 | 65  | 5      |
+| Coda-3                | 60  | 62.6333333333 | 65  | 5      |
+| WMAA-4                | 60  | 62.7          | 65  | 5      |
+| DrivoR-3              | 66  | 67.5333333333 | 70  | 4      |
+| Davar-5               | 66  | 67.7666666667 | 70  | 4      |
+| WMAA-3                | 66  | 68.0333333333 | 70  | 4      |
+| DriveFuture-10        | 66  | 68.2666666667 | 70  | 4      |
+| DrivoR-4              | 66  | 68.4          | 70  | 4      |
+| test-3                | 71  | 72            | 73  | 2      |
+| Baseline: NavFormer-1 | 71  | 72            | 73  | 2      |
+| Coda-4                | 71  | 72            | 73  | 2      |
+| DriveFuture-6         | 74  | 74.4666666667 | 75  | 1      |
+| Davar-2               | 74  | 74.5333333333 | 75  | 1      |
+| DriveFuture-9         | 76  | 76.7666666667 | 78  | 2      |
+| Davar-3               | 76  | 77.0666666667 | 78  | 2      |
+| Davar-4               | 76  | 77.1666666667 | 78  | 2      |
+| test-4                | 79  | 79.5          | 80  | 1      |
+| test-1                | 79  | 79.5          | 80  | 1      |
+| DriveFuture-1         | 81  | 81            | 81  | 0      |
+| ANBC-2                | 82  | 82            | 82  | 0      |
+| Baseline: LTF-1       | 83  | 83            | 83  | 0      |
+| ANBC-3                | 84  | 84            | 84  | 0      |
+| ANBC-1                | 85  | 85            | 85  | 0      |
+| test-2                | 86  | 87.3666666667 | 89  | 3      |
+| DriveFuture-5         | 86  | 87.4          | 89  | 3      |
+| Baseline: MLP-1       | 86  | 87.6          | 89  | 3      |
+| static_planner-1      | 86  | 87.6333333333 | 89  | 3      |
+| IRL-VLA-2             | 90  | 90            | 90  | 0      |
+| Baseline: CV-1        | 91  | 91            | 91  | 0      |
 
-`avg_epdms` is continuous; 1PL needs binary responses, so we threshold. Instead of picking a threshold by hand, the dataset can pick the one that maximises mean per-task Bernoulli entropy. Two questions:
 
-- What threshold gets chosen, and how does it drift as submissions accumulate.
-- Once we use it, does the auto-thresholded 1PL leaderboard differ from the baseline more, less, or in a different shape than the hand-thresholded one in `seed_stability`.
+## 1.8. rank_stability_old_leaderboard
 
-## 1.9. best_per_team
+Same sweep as 1.7, but on the leaderboard snapshot before `DriveFuture`, `WMAA` and `Coda` joined. Exclusion is handled at the dataset level via the new `exclude_team` field on `NavHardLeaderboard`, so subject_ids and item_ids stay canonical and comparable to 1.7.
+
+[rank_sweep.sh](rank_stability_old_leaderboard/rank_sweep.sh) overrides `datasets.exclude_team=[DriveFuture,WMAA,Coda]` and runs 30 seeds at the default `1pl_irt.yaml`. The notebook ([rank_stability_old_leaderboard.py](rank_stability_old_leaderboard/rank_stability_old_leaderboard.py)) reproduces 1.7's plots; placing the two side by side shows how each remaining subject's min / mean / max rank shifted once the new teams' submissions entered the fit.
+
+## 1.9. rank_change
+
+How does the 1PL leaderboard differ from the simple `avg_epdms` baseline that ranks subjects by their mean per-route score? Per seed we compute `rank_delta = baseline_rank - 1pl_rank`, then average and std across the 30 seeds. Positive `rank_delta`: the 1PL fit promoted this subject relative to the simple average. Negative: it demoted them. `rank_delta_std` is the seed-to-seed wobble of the shift.
+
+[rank_sweep.sh](rank_change/rank_sweep.sh) runs 30 seeds at the default config and excludes `DriveFuture`, `WMAA`, `Coda` so the leaderboard matches the 1.8 snapshot. The notebook ([rank_change.py](rank_change/rank_change.py)) emits a single `RdYlGn`-coloured table sorted ascending by `rank_delta`: subjects 1PL demoted most against `avg_epdms` at the top, subjects 1PL promoted most at the bottom.
+
+## 1.10. best_per_team
 
 Most teams submit multiple times. Treating each submission as an independent subject inflates the row count and lets a single team dominate the latent ability distribution. This sub-experiment keeps only each team's highest-scoring submission and reruns the seed and temporal analyses, isolating the team-level signal.

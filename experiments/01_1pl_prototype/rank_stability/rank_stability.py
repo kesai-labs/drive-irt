@@ -80,6 +80,12 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, pd, yaml):
     dataset.load()
     subject_ids = list(dataset.subject_ids)
     item_ids = list(dataset.item_ids)
+    # subject_ids are eval_dir hashes; the friendly team name (post
+    # team_names_conversion + per-team submission numbering, e.g.
+    # "HistVLA-4") lives on metas_dict["submissions"][i].team_name.
+    subject_id_to_name = {
+        s.eval_dir: s.team_name for s in dataset.metas_dict["submissions"]
+    }
 
     _score_cols = []
     _diff_cols = []
@@ -113,11 +119,11 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, pd, yaml):
     subject_ranks = scores.rank(axis=0, method="min", ascending=False)
     route_ranks = diffs.rank(axis=0, method="min", ascending=False)
     n_seeds = scores.shape[1]
-    return n_seeds, route_ranks, subject_ranks
+    return n_seeds, route_ranks, subject_id_to_name, subject_ranks
 
 
 @app.cell
-def _(pd, route_ranks, subject_ranks):
+def _(pd, route_ranks, subject_id_to_name, subject_ranks):
     def _summarize(r):
         return pd.DataFrame(
             {
@@ -128,7 +134,13 @@ def _(pd, route_ranks, subject_ranks):
             }
         )
 
-    subject_summary = _summarize(subject_ranks).sort_values("mean")
+    # Rename subject index from eval_dir hashes to friendly team names
+    # (e.g. "HistVLA-4") so the table and downstream plots are readable.
+    subject_summary = (
+        _summarize(subject_ranks)
+        .rename(index=lambda eid: subject_id_to_name.get(eid, eid))
+        .sort_values("mean")
+    )
     route_summary = _summarize(route_ranks).sort_values("mean")
     return route_summary, subject_summary
 
