@@ -113,6 +113,19 @@ The data is complete.
 
 Grid search over `epochs`, `num_particles`, `lr`, `lr_decay` with 20 seeds per cell ([seed_sweep.sh](seed_stability/seed_sweep.sh)). For each config the notebook ([seed_stability.py](seed_stability/seed_stability.py)) computes pairwise cross-seed correlations of subject scores and reports `avg_loss`, `{min,mean}_pearson`, `{min,mean}_spearman`. Pearson is invariant to the 1PL shift indeterminacy and tracks point-estimate noise; Spearman picks up rank flips that matter for the leaderboard.
 
+|     | epochs | num_particles | lr  | lr_decay | n_seeds | avg_loss      | min_pearson  | mean_pearson | min_spearman | mean_spearman |
+| --- | ------ | ------------- | --- | -------- | ------- | ------------- | ------------ | ------------ | ------------ | ------------- |
+| 6   | 1000   | 8             | 0.1 | 0.995    | 20      | 5859.30595695 | 0.9997851718 | 0.9999046091 | 0.9983596114 | 0.9987659785  |
+| 32  | 2000   | 8             | 0.1 | 0.975    | 20      | 5936.15190425 | 0.9973025912 | 0.9994731384 | 0.9983118331 | 0.9987810664  |
+| 33  | 1000   | 8             | 0.1 | 0.975    | 20      | 5936.1825683  | 0.9972792925 | 0.9994706751 | 0.9983118331 | 0.9987816531  |
+| 34  | 500    | 8             | 0.1 | 0.975    | 20      | 5936.3616211  | 0.9972792925 | 0.9994683383 | 0.9983118331 | 0.9987819884  |
+| 16  | 1000   | 8             | 0.1 | 0.99     | 20      | 5876.094165   | 0.9999213784 | 0.999962372  | 0.9982799809 | 0.9987838325  |
+| 15  | 2000   | 8             | 0.1 | 0.99     | 20      | 5875.94704585 | 0.9999344616 | 0.9999680603 | 0.9982640548 | 0.9987853413  |
+| 4   | 2000   | 8             | 0.1 | 0.995    | 20      | 5858.82968735 | 0.9998975961 | 0.9999753619 | 0.9982481287 | 0.9987915646  |
+| 39  | 1000   | 4             | 0.1 | 0.975    | 20      | 5946.1275634  | 0.9944497755 | 0.9988523942 | 0.9981844243 | 0.9986949816  |
+| 37  | 2000   | 4             | 0.1 | 0.975    | 20      | 5945.9510986  | 0.9944497719 | 0.9988508541 | 0.9981844243 | 0.9986948978  |
+| 41  | 500    | 4             | 0.1 | 0.975    | 20      | 5946.57932115 | 0.9944580255 | 0.9988375801 | 0.9981844243 | 0.9986946463  |
+
 ## 1.6. auto_threshold
 
 `avg_epdms` is continuous; 1PL needs binary responses, so we threshold. Instead of picking a threshold by hand, the dataset can pick the one that maximises mean per-task Bernoulli entropy. Two questions:
