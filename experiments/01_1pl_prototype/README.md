@@ -69,7 +69,7 @@ Sweeps `epochs`, `lr`, `lr_decay`, and prior choice (`vague` vs `hierarchical`) 
 
 ## 1.3. explore_navhard
 
-
+The data is complete.
 
 ## 1.4. threshold_search
 
