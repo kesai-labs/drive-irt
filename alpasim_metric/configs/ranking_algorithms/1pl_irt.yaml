@@ -9,3 +9,4 @@ seed: 42
 device: cpu
 num_particles: 1
 vectorize_particles: true
+clip_norm: 10.0

@@ -44,6 +44,7 @@ class OnePLIrt(RankingAlgorithm):
         device: str,
         num_particles: int,
         vectorize_particles: bool,
+        clip_norm: float,
     ) -> None:
         """Rank subjects using a 1PL IRT model (Rasch).
 
@@ -68,6 +69,10 @@ class OnePLIrt(RankingAlgorithm):
             vectorize_particles: Vectorize the num_particles samples into a
                 batch dimension instead of a Python loop. Faster when
                 num_particles > 1; ignored when num_particles == 1.
+            clip_norm: Per-step gradient-norm clip applied by ClippedAdam.
+                Loose values (e.g. 10) only kick in on rare exploding-gradient
+                draws under the hierarchical Gamma guide; tight values
+                (e.g. 1) regularize every step.
         """
         if priors not in _PRIORS:
             raise ValueError(f"priors must be one of {_PRIORS}, got {priors!r}")
@@ -81,6 +86,7 @@ class OnePLIrt(RankingAlgorithm):
         self.device = device
         self.num_particles = num_particles
         self.vectorize_particles = vectorize_particles
+        self.clip_norm = clip_norm
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -118,19 +124,20 @@ class OnePLIrt(RankingAlgorithm):
         else:
             model_fn, guide_fn = _build_hierarchical(S, N, dev)
 
-        # ExponentialLR matches py-irt's lr schedule: lr_t = lr * gamma**t.
-        scheduler = pyro.optim.ExponentialLR(
-            {
-                "optimizer": torch.optim.AdamW,
-                "optim_args": {"lr": self.lr},
-                "gamma": self.lr_decay,
-            }
+        # ClippedAdam: plain Adam (matches py-irt) plus gradient-norm clipping
+        # before each update. Without clipping, the hierarchical Gamma guide
+        # occasionally NaN-ed under wide hyperpriors when an unlucky ELBO
+        # sample produced a huge score on alpha_*/beta_*. lrd handles the
+        # per-step lr decay (lr_t = lr * lrd**t) internally, replacing the
+        # ExponentialLR wrapper, so no scheduler.step() is needed below.
+        optim = pyro.optim.ClippedAdam(
+            {"lr": self.lr, "lrd": self.lr_decay, "clip_norm": self.clip_norm}
         )
         elbo = Trace_ELBO(
             num_particles=self.num_particles,
             vectorize_particles=self.vectorize_particles,
         )
-        svi = SVI(model_fn, guide_fn, scheduler, loss=elbo)
+        svi = SVI(model_fn, guide_fn, optim, loss=elbo)
 
         # Touch the guide once so every param is registered before we
         # start snapshotting best-loss params below.
@@ -147,7 +154,6 @@ class OnePLIrt(RankingAlgorithm):
                 # do not mutate the snapshot in place.
                 for name in _SURFACED:
                     best_params[name] = pyro.param(name).detach().cpu().clone()
-            scheduler.step()
             if (epoch + 1) % self.log_every == 0 or epoch == 0:
                 log.info(f"1PL IRT epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
 
