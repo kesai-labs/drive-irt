@@ -252,13 +252,22 @@ def _build_hierarchical(
             "u_theta",
             dist.Gamma(torch.tensor(1.0, device=dev), torch.tensor(1.0, device=dev)),
         )
+        # Unsqueeze so the broadcast preserves any leading particle dim that
+        # vectorize_particles=True introduces; .expand([S]) alone collapses
+        # the [K] batch into [S] and errors when K != S.
+        mu_theta_b = mu_theta.unsqueeze(-1)
+        sigma_theta_b = (1.0 / u_theta).unsqueeze(-1)
         ability = pyro.sample(
             "theta",
-            dist.Normal(mu_theta, 1.0 / u_theta).expand([S]).to_event(1),
+            dist.Normal(mu_theta_b, sigma_theta_b)
+            .expand(mu_theta.shape + (S,))
+            .to_event(1),
         )
+        mu_b_b = mu_b.unsqueeze(-1)
+        sigma_b_b = (1.0 / u_b).unsqueeze(-1)
         diff = pyro.sample(
             "b",
-            dist.Normal(mu_b, 1.0 / u_b).expand([N]).to_event(1),
+            dist.Normal(mu_b_b, sigma_b_b).expand(mu_b.shape + (N,)).to_event(1),
         )
         logits = ability.unsqueeze(-1) - diff.unsqueeze(-2)
         pyro.sample("obs", dist.Bernoulli(logits=logits).to_event(2), obs=data)
