@@ -3,11 +3,12 @@
 
 - [1. 01\_1pl\_prototype](#1-01_1pl_prototype)
   - [1.1. device\_benchmark](#11-device_benchmark)
+  - [1.2. hp\_search\_pyirt](#12-hp_search_pyirt)
   - [1.2. hp\_search](#12-hp_search)
-  - [1.3. threshold\_search](#13-threshold_search)
+  - [1.3. explore\_navhard](#13-explore_navhard)
   - [1.4. seed\_stability](#14-seed_stability)
-  - [1.5. auto\_threshold](#15-auto_threshold)
-  - [1.6. best\_per\_team](#16-best_per_team)
+  - [1.6. auto\_threshold](#16-auto_threshold)
+  - [1.7. best\_per\_team](#17-best_per_team)
 
 A first end-to-end pass at 1PL-IRT (Rasch) ranking on NavHard, asking the basic questions you should ask before trusting any latent-variable leaderboard: is the fit reasonable, are the estimates stable, do they actually disagree with the simple baseline, and how do those answers shift under different framings of the data.
 
@@ -30,48 +31,85 @@ Wall-time sweep over `device` $\times$ `epochs` on the synthetic dataset (`n_sub
 
 **Finding:** on this machine CPU is roughly 2x faster than CUDA across the full epoch range, and the gap widens with epochs rather than closing. Similar finding when sweep over many seeds.
 
-## 1.2. hp_search
+## 1.2. hp_search_pyirt
 
-Sweeps `epochs`, `lr`, `lr_decay`, and prior choice (`vague` vs `hierarchical`) and picks the lowest-loss config. The winner gets baked into `alpasim_metric/configs/ranking_algorithms/1pl_irt.yaml` and used by every later sub-experiment.
+Sweeps `epochs`, `lr`, `lr_decay`, and prior choice (`vague` vs `hierarchical`) and picks the lowest-loss config. The winner gets baked into `alpasim_metric/configs/ranking_algorithms/1pl_irt_pyrt.yaml` and used by every later sub-experiment. This will also be used as reference for our own implementations.
 
 | job | epochs | lr    | lr_decay | priors       | loss        |
 | --- | ------ | ----- | -------- | ------------ | ----------- |
-| 91  | 5000   | 0.1   | 0.999    | hierarchical | 1545.531551 |
-| 73  | 2000   | 0.1   | 0.999    | hierarchical | 1550.052911 |
-| 55  | 1000   | 0.1   | 0.999    | hierarchical | 1573.356915 |
-| 37  | 500    | 0.1   | 0.999    | hierarchical | 1573.356915 |
-| 75  | 2000   | 0.1   | 0.995    | hierarchical | 1594.862926 |
-| 93  | 5000   | 0.1   | 0.995    | hierarchical | 1594.862926 |
-| 39  | 500    | 0.1   | 0.995    | hierarchical | 1618.31115  |
-| 57  | 1000   | 0.1   | 0.995    | hierarchical | 1618.31115  |
-| 19  | 200    | 0.1   | 0.999    | hierarchical | 1673.595647 |
-| 21  | 200    | 0.1   | 0.995    | hierarchical | 1740.043315 |
-| 1   | 100    | 0.1   | 0.999    | hierarchical | 1827.567085 |
-| 90  | 5000   | 0.1   | 0.999    | vague        | 1866.090834 |
-| 3   | 100    | 0.1   | 0.995    | hierarchical | 1892.147176 |
-| 95  | 5000   | 0.1   | 0.975    | hierarchical | 2105.279651 |
-| 77  | 2000   | 0.1   | 0.975    | hierarchical | 2105.279651 |
-| 23  | 200    | 0.1   | 0.975    | hierarchical | 2121.926147 |
-| 59  | 1000   | 0.1   | 0.975    | hierarchical | 2121.926147 |
-| 41  | 500    | 0.1   | 0.975    | hierarchical | 2121.926147 |
-| 72  | 2000   | 0.1   | 0.999    | vague        | 2160.560243 |
-| 5   | 100    | 0.1   | 0.975    | hierarchical | 2161.028307 |
-| 97  | 5000   | 0.01  | 0.999    | hierarchical | 2183.231992 |
-| 26  | 200    | 0.01  | 0.995    | vague        | 2262.010303 |
-| 79  | 2000   | 0.01  | 0.999    | hierarchical | 2276.907747 |
-| 102 | 5000   | 0.001 | 0.999    | vague        | 2290.596116 |
-| 6   | 100    | 0.01  | 0.999    | vague        | 2316.755334 |
-| 84  | 2000   | 0.001 | 0.999    | vague        | 2345.73719  |
-| 44  | 500    | 0.01  | 0.995    | vague        | 2360.884524 |
-| 24  | 200    | 0.01  | 0.999    | vague        | 2389.125642 |
-| 8   | 100    | 0.01  | 0.995    | vague        | 2410.256018 |
-| 61  | 1000   | 0.01  | 0.999    | hierarchical | 2414.193642 |
+| 91  | 5000   | 0.1   | 0.999    | hierarchical | 5835.551368 |
+| 73  | 2000   | 0.1   | 0.999    | hierarchical | 5837.766821 |
+| 55  | 1000   | 0.1   | 0.999    | hierarchical | 5846.983953 |
+| 37  | 500    | 0.1   | 0.999    | hierarchical | 5860.766099 |
+| 93  | 5000   | 0.1   | 0.995    | hierarchical | 5865.440735 |
+| 57  | 1000   | 0.1   | 0.995    | hierarchical | 5882.943666 |
+| 75  | 2000   | 0.1   | 0.995    | hierarchical | 5882.943666 |
+| 39  | 500    | 0.1   | 0.995    | hierarchical | 5882.943666 |
+| 19  | 200    | 0.1   | 0.999    | hierarchical | 5892.769709 |
+| 21  | 200    | 0.1   | 0.995    | hierarchical | 5923.088258 |
+| 1   | 100    | 0.1   | 0.999    | hierarchical | 5984.999067 |
+| 3   | 100    | 0.1   | 0.995    | hierarchical | 6031.989284 |
+| 97  | 5000   | 0.01  | 0.999    | hierarchical | 6164.048938 |
+| 95  | 5000   | 0.1   | 0.975    | hierarchical | 6373.920011 |
+| 77  | 2000   | 0.1   | 0.975    | hierarchical | 6373.920011 |
+| 59  | 1000   | 0.1   | 0.975    | hierarchical | 6374.172065 |
+| 41  | 500    | 0.1   | 0.975    | hierarchical | 6374.172065 |
+| 23  | 200    | 0.1   | 0.975    | hierarchical | 6388.928348 |
+| 79  | 2000   | 0.01  | 0.999    | hierarchical | 6397.787135 |
+| 5   | 100    | 0.1   | 0.975    | hierarchical | 6558.060162 |
+| 61  | 1000   | 0.01  | 0.999    | hierarchical | 6853.710586 |
+| 90  | 5000   | 0.1   | 0.999    | vague        | 7310.792878 |
+| 43  | 500    | 0.01  | 0.999    | hierarchical | 7511.643633 |
+| 24  | 200    | 0.01  | 0.999    | vague        | 8240.709393 |
+| 26  | 200    | 0.01  | 0.995    | vague        | 8286.635792 |
+| 72  | 2000   | 0.1   | 0.999    | vague        | 8344.682583 |
+| 102 | 5000   | 0.001 | 0.999    | vague        | 8378.283905 |
+| 6   | 100    | 0.01  | 0.999    | vague        | 8448.0093   |
+| 84  | 2000   | 0.001 | 0.999    | vague        | 8629.599367 |
+| 44  | 500    | 0.01  | 0.995    | vague        | 8715.324931 |
 
-## 1.3. explore_navhard
+## 1.3. hp_search
+
+Our own implementation of 1PL.
+
+| job | epochs | lr   | lr_decay | priors       | loss        |
+| --- | ------ | ---- | -------- | ------------ | ----------- |
+| 92  | 5000   | 0.1  | 0.995    | vague        | 5840.291992 |
+| 74  | 2000   | 0.1  | 0.995    | vague        | 5840.296875 |
+| 56  | 1000   | 0.1  | 0.995    | vague        | 5840.392578 |
+| 38  | 500    | 0.1  | 0.995    | vague        | 5843.233887 |
+| 72  | 2000   | 0.1  | 0.999    | vague        | 5843.631348 |
+| 90  | 5000   | 0.1  | 0.999    | vague        | 5843.631348 |
+| 36  | 500    | 0.1  | 0.999    | vague        | 5846.697266 |
+| 54  | 1000   | 0.1  | 0.999    | vague        | 5847.96582  |
+| 18  | 200    | 0.1  | 0.999    | vague        | 5850.882324 |
+| 20  | 200    | 0.1  | 0.995    | vague        | 5867.352051 |
+| 3   | 100    | 0.1  | 0.995    | hierarchical | 5891.78418  |
+| 1   | 100    | 0.1  | 0.999    | hierarchical | 5904.705566 |
+| 97  | 5000   | 0.01 | 0.999    | hierarchical | 5927.637207 |
+| 79  | 2000   | 0.01 | 0.999    | hierarchical | 5927.637207 |
+| 61  | 1000   | 0.01 | 0.999    | hierarchical | 5928.958496 |
+| 39  | 500    | 0.1  | 0.995    | hierarchical | 5940.63623  |
+| 21  | 200    | 0.1  | 0.995    | hierarchical | 5940.63623  |
+| 96  | 5000   | 0.01 | 0.999    | vague        | 5944.603027 |
+| 55  | 1000   | 0.1  | 0.999    | hierarchical | 5955.414551 |
+| 57  | 1000   | 0.1  | 0.995    | hierarchical | 5964.79541  |
+| 93  | 5000   | 0.1  | 0.995    | hierarchical | 5964.79541  |
+| 75  | 2000   | 0.1  | 0.995    | hierarchical | 5964.79541  |
+| 77  | 2000   | 0.1  | 0.975    | hierarchical | 5965.177246 |
+| 95  | 5000   | 0.1  | 0.975    | hierarchical | 5965.177246 |
+| 59  | 1000   | 0.1  | 0.975    | hierarchical | 5965.177246 |
+| 41  | 500    | 0.1  | 0.975    | hierarchical | 5965.177734 |
+| 19  | 200    | 0.1  | 0.999    | hierarchical | 5967.0625   |
+| 37  | 500    | 0.1  | 0.999    | hierarchical | 5967.0625   |
+| 23  | 200    | 0.1  | 0.975    | hierarchical | 5969.707031 |
+| 91  | 5000   | 0.1  | 0.999    | hierarchical | 5970.550781 |
+
+## 1.4. explore_navhard
 
 The data is complete.
 
-## 1.4. seed_stability
+## 1.5. seed_stability
 
 Grid search over `epochs`, `num_particles`, `lr`, `lr_decay` with 20 seeds per cell ([seed_sweep.sh](seed_stability/seed_sweep.sh)). For each config the notebook ([seed_stability.py](seed_stability/seed_stability.py)) computes pairwise cross-seed correlations of subject scores and reports `avg_loss`, `{min,mean}_pearson`, `{min,mean}_spearman`. Pearson is invariant to the 1PL shift indeterminacy and tracks point-estimate noise; Spearman picks up rank flips that matter for the leaderboard.
 

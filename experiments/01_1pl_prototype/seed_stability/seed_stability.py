@@ -112,57 +112,65 @@ def _(PROJECT_ROOT, RankingResult, defaultdict, np, pd, yaml):
     return HP_KEYS, results
 
 
-@app.cell
-def _(results):
-    _fmt = {
-        "lr": "{:.3g}".format,
-        "lr_decay": "{:.4f}".format,
-        "avg_loss": "{:.4f}".format,
-        "min_pearson": "{:.4f}".format,
-        "mean_pearson": "{:.4f}".format,
-        "min_spearman": "{:.4f}".format,
-        "mean_spearman": "{:.4f}".format,
-    }
-    print("Sorted by avg_loss (best fit first):")
-    print(results.to_string(index=False, formatters=_fmt))
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md("""
+    ### Sorted by avg_loss (best fit first)
+    """)
     return
 
 
 @app.cell
 def _(results):
-    print("Top 10 by mean_pearson:")
-    print(
-        results.sort_values("mean_pearson", ascending=False)
-        .head(10)
-        .to_string(index=False)
-    )
-    print()
-    print("Top 10 by min_spearman:")
-    print(
-        results.sort_values("min_spearman", ascending=False)
-        .head(10)
-        .to_string(index=False)
-    )
+    results
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md("""
+    ### Top 10 by mean_pearson
+    """)
     return
 
 
 @app.cell
-def _(HP_KEYS, results):
-    best_loss = results.iloc[results["avg_loss"].idxmin()]
-    best_pearson = results.iloc[results["mean_pearson"].idxmax()]
-    best_spearman = results.iloc[results["min_spearman"].idxmax()]
+def _(results):
+    results.sort_values("mean_pearson", ascending=False).head(10)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md("""
+    ### Top 10 by min_spearman
+    """)
+    return
+
+
+@app.cell
+def _(results):
+    results.sort_values("min_spearman", ascending=False).head(10)
+    return
+
+
+@app.cell
+def _(HP_KEYS, mo, results):
+    _best_loss = results.iloc[results["avg_loss"].idxmin()]
+    _best_pearson = results.iloc[results["mean_pearson"].idxmax()]
+    _best_spearman = results.iloc[results["min_spearman"].idxmax()]
 
     def _label(row):
         return ", ".join(f"{k}={row[k]}" for k in HP_KEYS)
 
-    print(f"min avg_loss:     {_label(best_loss)}  loss={best_loss['avg_loss']:.4f}")
-    print(
-        f"max mean_pearson: {_label(best_pearson)}  "
-        f"mean={best_pearson['mean_pearson']:.4f}  min={best_pearson['min_pearson']:.4f}"
-    )
-    print(
-        f"max min_spearman: {_label(best_spearman)}  "
-        f"min={best_spearman['min_spearman']:.4f}  mean={best_spearman['mean_spearman']:.4f}"
+    mo.md(
+        f"""
+        ### Best per criterion
+
+        - **min avg_loss:** {_label(_best_loss)}, loss={_best_loss['avg_loss']:.4f}
+        - **max mean_pearson:** {_label(_best_pearson)}, mean={_best_pearson['mean_pearson']:.4f}, min={_best_pearson['min_pearson']:.4f}
+        - **max min_spearman:** {_label(_best_spearman)}, min={_best_spearman['min_spearman']:.4f}, mean={_best_spearman['mean_spearman']:.4f}
+        """
     )
     return
 

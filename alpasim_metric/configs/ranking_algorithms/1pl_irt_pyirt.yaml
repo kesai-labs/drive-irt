@@ -1,0 +1,9 @@
+_target_: alpasim_metric.ranking_algorithms.OnePLIrtPyirt
+threshold: 0.7
+epochs: 500
+lr: 0.1
+lr_decay: 0.999
+priors: hierarchical
+log_every: 100
+seed: 42
+device: cpu
