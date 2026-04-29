@@ -42,6 +42,8 @@ class OnePLIrt(RankingAlgorithm):
         log_every: int,
         seed: int,
         device: str,
+        num_particles: int,
+        vectorize_particles: bool,
     ) -> None:
         """Rank subjects using a 1PL IRT model (Rasch).
 
@@ -63,6 +65,11 @@ class OnePLIrt(RankingAlgorithm):
             log_every: Log training progress every N epochs.
             seed: Random seed for reproducibility.
             device: Torch device string, e.g. "cpu" or "cuda".
+            num_particles: MC samples per ELBO gradient. Higher reduces
+                gradient noise (and seed-to-seed scatter) at linear cost.
+            vectorize_particles: Vectorize the num_particles samples into a
+                batch dimension instead of a Python loop. Faster when
+                num_particles > 1; ignored when num_particles == 1.
         """
         if priors not in _PRIORS:
             raise ValueError(f"priors must be one of {_PRIORS}, got {priors!r}")
@@ -74,6 +81,8 @@ class OnePLIrt(RankingAlgorithm):
         self.log_every = log_every
         self.seed = seed
         self.device = device
+        self.num_particles = num_particles
+        self.vectorize_particles = vectorize_particles
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -119,7 +128,11 @@ class OnePLIrt(RankingAlgorithm):
                 "gamma": self.lr_decay,
             }
         )
-        svi = SVI(model_fn, guide_fn, scheduler, loss=Trace_ELBO())
+        elbo = Trace_ELBO(
+            num_particles=self.num_particles,
+            vectorize_particles=self.vectorize_particles,
+        )
+        svi = SVI(model_fn, guide_fn, scheduler, loss=elbo)
 
         # Touch the guide once so every param is registered before we
         # start snapshotting best-loss params below.

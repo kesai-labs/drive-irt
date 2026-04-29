@@ -2,8 +2,10 @@ _target_: alpasim_metric.ranking_algorithms.OnePLIrt
 threshold: 0.7
 epochs: 500
 lr: 0.1
-lr_decay: 0.999
+lr_decay: 0.99
 priors: hierarchical
 log_every: 100
 seed: 42
 device: cpu
+num_particles: 1
+vectorize_particles: true

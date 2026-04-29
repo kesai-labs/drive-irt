@@ -73,12 +73,7 @@ The data is complete.
 
 ## 1.4. seed_stability
 
-Grid search over `epochs`
-
-Holding the chosen config fixed, the 1PL fit still has one knob left: the seed. This sub-experiment asks how much that knob matters.
-
-- **Across seeds:** rank spread, pairwise Pearson/Spearman of skill and difficulty, posterior std vs observed cross-seed instability, person-fit and item-fit residuals, Yen's $Q_3$ for local independence.
-- **Across time:** `1PL` vs `avg_epdms` leaderboards as submissions arrive chronologically, $k = 5..47$. Where does the latent model disagree with the mean baseline, and is that disagreement stable as more data lands.
+Grid search over `epochs`, `num_particles`, `lr`, `lr_decay` with 20 seeds per cell ([seed_sweep.sh](seed_stability/seed_sweep.sh)). For each config the notebook ([seed_stability.py](seed_stability/seed_stability.py)) computes pairwise cross-seed correlations of subject scores and reports `avg_loss`, `{min,mean}_pearson`, `{min,mean}_spearman`. Pearson is invariant to the 1PL shift indeterminacy and tracks point-estimate noise; Spearman picks up rank flips that matter for the leaderboard.
 
 ## 1.6. auto_threshold
 
