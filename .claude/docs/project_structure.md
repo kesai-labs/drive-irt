@@ -38,7 +38,7 @@ alpasim-metric/
 ├── notebooks/                        # Analysis Jupyter notebooks
 │   └── 01_1pl_ranking_reliability_navhard.ipynb
 │
-├── report/                           # Jupyter Book research report
+├── docs/                             # Jupyter Book documentation
 │   ├── index.md
 │   ├── conf.py
 │   ├── Makefile
@@ -142,7 +142,7 @@ alpasim-metric/
 │
 ├── .github/
 │   └── workflows/
-│       └── docs.yml                  # Builds and publishes report/ (Jupyter Book)
+│       └── docs.yml                  # Builds and publishes docs/ (Jupyter Book)
 │
 ├── README.md                         # Setup instructions
 ├── pyproject.toml                    # Package build + dependency spec

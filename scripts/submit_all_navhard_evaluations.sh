@@ -6,7 +6,7 @@ set -euo pipefail
 SUBMISSIONS="$ALPASIM_METRIC_PROJECT_ROOT/3rd_party/navhard/submissions"
 OUTPUT_ROOT="$ALPASIM_METRIC_PROJECT_ROOT/outputs/navhard_evaluations"
 
-MAX_JOBS=16
+MAX_JOBS=100
 
 run_eval() {
     local pkl="$1"

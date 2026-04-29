@@ -8,7 +8,6 @@ Reference documents in [docs/](docs/):
 - [navsim.md](docs/navsim.md): NAVSIMv2 discussion. Read this only when working directly with NAVSIM data, most of the case, just use the data loader and its default configuration.
 - [project_structure.md](docs/project_structure.md): Repository layout.
 - [python_rules.md](docs/python_rules.md): Read this when you are asked to write Python or Jupyter Notebook.
-- [jupyter_notebook_rules.md](docs/jupyter_notebook_rules.md): Read this when you are asked to write code in Jupyter Notebook.
 - [plotting.md](docs/plotting.md): Read this when you are asked to create or edit plots (matplotlib / seaborn).
 - [writing_style.md](docs/writing_style.md): Read this when writing reports.
 

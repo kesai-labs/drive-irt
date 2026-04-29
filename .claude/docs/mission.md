@@ -10,7 +10,7 @@ the worse the rendering quality will be.
 
 # Why do we need another metric than average Driving Score?
 
-See [report/preliminary/01_motivation.md](../../report/preliminary/01_motivation.md).
+See [docs/preliminary/01_motivation.md](../../docs/preliminary/01_motivation.md).
 
 # Methodology
 

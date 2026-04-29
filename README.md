@@ -12,9 +12,10 @@
     - [3.2.1. Download data](#321-download-data)
     - [3.2.2. Evaluate submissions](#322-evaluate-submissions)
     - [3.2.3. Visualize NAVSIM Data](#323-visualize-navsim-data)
-- [4. Build the Report](#4-build-the-report)
+  - [3.3. Marimo Notebooks](#33-marimo-notebooks)
+- [4. Build the Docs](#4-build-the-docs)
 
-This repo serves two audiences. **Library users** plug their own dataset and ranking algorithm into [alpasim_metric](alpasim_metric) and only need [section 2](#2-use-as-a-library). **Developers** reproducing or extending the research in [report/](report/) follow section 3, which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
+This repo serves two audiences. **Library users** plug their own dataset and ranking algorithm into [alpasim_metric](alpasim_metric) and only need [section 2](#2-use-as-a-library). **Developers** reproducing or extending the research in [docs/](docs/) follow section 3, which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
 
 
 ## 2. Use as a Library
@@ -48,6 +49,8 @@ algo = OnePLIrt(epochs=200, lr=0.1, priors="hierarchical", device="cuda")
 result = AlpasimMetric(ranking_algorithm=algo, dataset=dataset).rank()
 result.save("outputs/run")
 ```
+
+See the hyperparameters in [configs](alpasim_metric/configs).
 
 ### 2.3. Custom Dataset
 
@@ -108,7 +111,7 @@ cd alpasim-metric
 git submodule update --init --recursive
 
 # Sync the navhard leaderboard's meta datas to this repository
-bash scripts/sync_navhard_metas.sh`
+bash scripts/sync_navhard_metas.sh
 ```
 
 Source the hook in `~/.bashrc`:
@@ -141,8 +144,8 @@ echo 'unset VIRTUAL_ENV'                > $CONDA_PREFIX/etc/conda/deactivate.d/u
 # Reactivate so the export takes effect
 conda activate alpasim_metric
 
-# Install Python dependencies (runtime + dev + report)
-uv sync --active --extra dev --extra report
+# Install Python dependencies (runtime + dev + docs)
+uv sync --active --extra dev --extra docs
 
 # Optional: activate git hooks
 pre-commit install
@@ -225,31 +228,50 @@ And save submisions plots to `outputs/submission_visualizations`
 python3 scripts/visualize_submissions.py
 ```
 
+### 3.3. Marimo Notebooks
 
-## 4. Build the Report
+Experiments under [experiments/](experiments/) are [marimo](https://marimo.io) notebooks (pure Python, reactive). Inside VSCode, the official [marimo extension](https://marketplace.visualstudio.com/items?itemName=marimo-team.vscode-marimo) opens these `.py` files in a Jupyter-style editor.
 
-The [report/](report/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model derivations, and the empirical findings from the NAVHARD experiments. It is the place to read *why* the library is shaped the way it is, not how to use it.
-
-The Sphinx sources live in [report/](report/). Install dependencies:
+Alternatively, open one with:
 
 ```bash
-uv sync --active --extra dev --extra report
+marimo edit experiments/01_1pl_prototype/01_1pl_prototype.py
 ```
 
-Build the HTML output to `report/_build/html`:
+Each experiment ships its commands as bash scripts alongside the notebook. Run the script, then paste the resulting path into the corresponding cell. Every downstream cell re-runs automatically.
+
+Marimo specifics worth knowing:
+
+- Each variable must be defined in exactly one cell. Reassigning across cells errors.
+- Cell order on disk does not matter; the dep graph is inferred from each cell's function signature.
+- Replace `ipywidgets` with [`mo.ui`](https://docs.marimo.io/api/inputs/) widgets, then read `widget.value` from a downstream cell to react to changes.
+- `marimo run notebook.py` serves a read-only dashboard.
+
+
+## 4. Build the Docs
+
+The [docs/](docs/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model formulation.
+
+The Sphinx sources live in [docs/](docs/). Install dependencies:
 
 ```bash
-make -C report html
+uv sync --active --extra dev --extra docs
+```
+
+Build the HTML output to `docs/_build/html`:
+
+```bash
+make -C docs html
 ```
 
 Or serve it locally at http://localhost:8000:
 
 ```bash
-make -C report serve
+make -C docs serve
 ```
 
 Clean intermediate build artefacts:
 
 ```bash
-make -C report clean
+make -C docs clean
 ```

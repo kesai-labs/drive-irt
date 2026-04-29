@@ -828,6 +828,58 @@
                 "history_comfort_stage_two": 95.46904303270932,
                 "two_frame_extended_comfort_stage_two": 64.66660108401749
             }
+        },
+        {
+            "datetime": "2026-04-27 19:33:52",
+            "submission_id": "70fed85b5830212733fa607317503a60e989adf5__4eaef7bd-4bc4-4b38-8440-f4e5674b5ecb",
+            "submission_comment": "yufenghong/DF-38",
+            "submission_repo": "yufenghong/DF-38",
+            "space_id": "AGC2025/comp-70fed85b5830212733fa607317503a60e989adf5__4eaef7bd-4bc4-4b38-8440-f4e5674b5ecb",
+            "submitted_by": "6912ffc00610df3fe9c87039",
+            "status": 3,
+            "selected": false,
+            "public_score": {
+                "extended_pdm_score_combined": 34.6200398579079,
+                "no_at_fault_collisions_stage_one": 97.77777777777777,
+                "drivable_area_compliance_stage_one": 87.33333333333333,
+                "driving_direction_compliance_stage_one": 98.77777777777777,
+                "traffic_light_compliance_stage_one": 99.55555555555556,
+                "ego_progress_stage_one": 83.06000908424902,
+                "time_to_collision_within_bound_stage_one": 96.66666666666667,
+                "lane_keeping_stage_one": 94.44444444444444,
+                "history_comfort_stage_one": 97.55555555555556,
+                "two_frame_extended_comfort_stage_one": 77.33333333333333,
+                "no_at_fault_collisions_stage_two": 82.76375452525745,
+                "drivable_area_compliance_stage_two": 76.99728492725254,
+                "driving_direction_compliance_stage_two": 86.77565629274505,
+                "traffic_light_compliance_stage_two": 98.45493630800674,
+                "ego_progress_stage_two": 84.32161898633052,
+                "time_to_collision_within_bound_stage_two": 79.76638885998653,
+                "lane_keeping_stage_two": 45.75618547874579,
+                "history_comfort_stage_two": 96.96761692802578,
+                "two_frame_extended_comfort_stage_two": 74.8785265911344
+            },
+            "private_score": {
+                "extended_pdm_score_combined": 34.6200398579079,
+                "no_at_fault_collisions_stage_one": 97.77777777777777,
+                "drivable_area_compliance_stage_one": 87.33333333333333,
+                "driving_direction_compliance_stage_one": 98.77777777777777,
+                "traffic_light_compliance_stage_one": 99.55555555555556,
+                "ego_progress_stage_one": 83.06000908424902,
+                "time_to_collision_within_bound_stage_one": 96.66666666666667,
+                "lane_keeping_stage_one": 94.44444444444444,
+                "history_comfort_stage_one": 97.55555555555556,
+                "two_frame_extended_comfort_stage_one": 77.33333333333333,
+                "no_at_fault_collisions_stage_two": 82.76375452525745,
+                "drivable_area_compliance_stage_two": 76.99728492725254,
+                "driving_direction_compliance_stage_two": 86.77565629274505,
+                "traffic_light_compliance_stage_two": 98.45493630800674,
+                "ego_progress_stage_two": 84.32161898633052,
+                "time_to_collision_within_bound_stage_two": 79.76638885998653,
+                "lane_keeping_stage_two": 45.75618547874579,
+                "history_comfort_stage_two": 96.96761692802578,
+                "two_frame_extended_comfort_stage_two": 74.8785265911344
+            }
         }
     ]
 }
