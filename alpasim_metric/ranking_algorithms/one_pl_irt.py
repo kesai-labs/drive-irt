@@ -48,9 +48,7 @@ class OnePLIrt(RankingAlgorithm):
         """Rank subjects using a 1PL IRT model (Rasch).
 
         Continuous scores are binarized before fitting: pass = score >=
-        threshold. Discrimination is implicitly fixed at 1, so only ability
-        and difficulty are learned. The model places every item on a single
-        latent difficulty axis shared with the subjects' abilities.
+        threshold.
 
         Args:
             threshold: Binarization cutoff for pass/fail responses.

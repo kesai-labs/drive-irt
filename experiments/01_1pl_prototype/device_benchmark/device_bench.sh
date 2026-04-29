@@ -17,8 +17,9 @@ for device in cpu cuda; do
                 ranking_algorithms=1pl_irt \
                 ranking_algorithms.device=${device} \
                 ranking_algorithms.epochs=${epochs} \
-                ranking_algorithms.log_every=${epochs}
+                ranking_algorithms.log_every=${epochs} \
+            || echo "${device},${epochs},FAILED" >> "$RESULTS"
+		sync "$RESULTS"
+		column -t -s, "$RESULTS"
     done
 done
-
-column -t -s, "$RESULTS"
