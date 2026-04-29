@@ -311,12 +311,32 @@ class Beta3Irt(RankingAlgorithm):
             # (e.g. logging) works without surprises.
             _set_requires_grad((*_LOCAL_SURFACED, *_GLOBAL_SURFACED), True)
 
-        self.best_loss = best_loss
+        self.min_train_loss = best_loss
 
         if tail_start is not None:
             final_params = {name: sum_params[name] / tail_count for name in surfaced}
+
+            # When tail averaging is enabled, the returned parameters are not
+            # the parameters from the minimum-loss training step. Evaluate the
+            # loss at the averaged parameters so self.best_loss matches the
+            # returned fit, while still preserving the optimization minimum
+            # separately in self.min_train_loss.
+            original_params = {
+                name: pyro.param(name).detach().clone() for name in surfaced
+            }
+            with torch.no_grad():
+                for name in surfaced:
+                    current = pyro.param(name)
+                    current.copy_(final_params[name].to(current))
+            try:
+                self.best_loss = svi.evaluate_loss(data)
+            finally:
+                with torch.no_grad():
+                    for name in surfaced:
+                        pyro.param(name).copy_(original_params[name])
         else:
             final_params = best_params
+            self.best_loss = best_loss
 
         # Point estimates: push the posterior means through sigmoid to
         # land back in the (0, 1) space the model uses.
