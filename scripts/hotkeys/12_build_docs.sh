@@ -1,6 +1,6 @@
 #!/bin/bash
 
-cd report
+cd docs
 
 make html
 

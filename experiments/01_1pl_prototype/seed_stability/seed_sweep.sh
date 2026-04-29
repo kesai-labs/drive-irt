@@ -12,8 +12,8 @@ python -m alpasim_metric --multirun \
     hydra/launcher=joblib \
     hydra.launcher.n_jobs=96 \
     ranking_algorithms=1pl_irt \
-    ranking_algorithms.epochs=500,1000,2000,5000 \
+    ranking_algorithms.epochs=500,1000,2000 \
     ranking_algorithms.num_particles=1,2,4,8 \
-    ranking_algorithms.lr=0.01,0.1 \
+    ranking_algorithms.lr=0.1 \
     ranking_algorithms.lr_decay=0.99,0.995,0.975,0.999 \
     ranking_algorithms.seed="range(0,20)"

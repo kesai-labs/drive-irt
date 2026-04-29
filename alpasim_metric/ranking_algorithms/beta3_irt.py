@@ -12,7 +12,6 @@ import pyro.distributions as dist
 import torch
 from beartype import beartype
 from pyro.infer import SVI, JitTrace_ELBO
-from pyro.optim import Adam
 
 from alpasim_metric.common.help import set_seed
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
@@ -24,6 +23,10 @@ log = logging.getLogger(__name__)
 
 _EPS = 1e-6
 _AB_MAX = 50.0
+# Surfaced guide params eligible for tail averaging. _LOCAL is always
+# present; _GLOBAL only when discrimination is learned.
+_LOCAL_SURFACED = ("theta_loc", "theta_scale", "delta_loc", "delta_scale")
+_GLOBAL_SURFACED = ("a_loc", "a_scale")
 
 
 class Beta3Irt(RankingAlgorithm):
@@ -43,6 +46,21 @@ class Beta3Irt(RankingAlgorithm):
         log_every: Log training progress every N epochs.
         seed: Random seed for reproducibility.
         device: Torch device string, e.g. "cpu" or "cuda".
+        num_particles: MC samples per ELBO gradient. Higher reduces
+            gradient noise (and seed-to-seed scatter) at linear cost.
+        vectorize_particles: Vectorize the num_particles samples into a
+            batch dimension instead of a Python loop. Faster when
+            num_particles > 1; ignored when num_particles == 1.
+        clip_norm: Per-step gradient-norm clip applied by ClippedAdam.
+            Loose values (e.g. 10) only kick in on rare exploding-gradient
+            draws; tight values (e.g. 1) regularize every step.
+        average_iterate_tail_percentage: If set in (0, 1], take the
+            iterate average of the surfaced guide params over the last
+            fraction of epochs instead of snapshotting the lowest-ELBO
+            step. Tail averaging cancels SVI gradient noise; the
+            lowest-ELBO step is just the luckiest noise draw under
+            stochastic ELBO. Typical values: 0.1-0.2. None preserves
+            py-irt's best-loss snapshot.
     """
 
     @beartype
@@ -57,7 +75,18 @@ class Beta3Irt(RankingAlgorithm):
         log_every: int,
         seed: int,
         device: str,
+        num_particles: int,
+        vectorize_particles: bool,
+        clip_norm: float,
+        average_iterate_tail_percentage: float | None,
     ) -> None:
+        if average_iterate_tail_percentage is not None and not (
+            0.0 < average_iterate_tail_percentage <= 1.0
+        ):
+            raise ValueError(
+                "average_iterate_tail_percentage must be in (0, 1] or None, "
+                f"got {average_iterate_tail_percentage!r}"
+            )
         self.a_prior_mean = a_prior_mean
         self.a_prior_std = a_prior_std
         self.fixed_a = fixed_a
@@ -67,6 +96,10 @@ class Beta3Irt(RankingAlgorithm):
         self.log_every = log_every
         self.seed = seed
         self.device = device
+        self.num_particles = num_particles
+        self.vectorize_particles = vectorize_particles
+        self.clip_norm = clip_norm
+        self.average_iterate_tail_percentage = average_iterate_tail_percentage
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -195,14 +228,22 @@ class Beta3Irt(RankingAlgorithm):
                 )
                 pyro.sample("a", dist.Normal(a_loc, a_scale).to_event(1))
 
-        svi = SVI(model, guide, Adam({"lr": self.lr}), loss=JitTrace_ELBO())
+        # ClippedAdam: plain Adam (matches the original Beta3-IRT recipe)
+        # plus gradient-norm clipping before each update, guarding against
+        # the rare exploding-gradient draws that the powered Beta likelihood
+        # can produce.
+        optim = pyro.optim.ClippedAdam({"lr": self.lr, "clip_norm": self.clip_norm})
+        elbo = JitTrace_ELBO(
+            num_particles=self.num_particles,
+            vectorize_particles=self.vectorize_particles,
+        )
+        svi = SVI(model, guide, optim, loss=elbo)
 
         # Parameter groups for hierarchical updates (the Hierarchy_SVI
-        # idea from the original paper). _LOCAL holds per-subject and
-        # per-item params; _GLOBAL holds the shared discrimination
-        # params, updated less often than the locals.
-        _LOCAL = ("theta_loc", "theta_scale", "delta_loc", "delta_scale")
-        _GLOBAL = ("a_loc", "a_scale")
+        # idea from the original paper). _LOCAL_SURFACED holds per-subject
+        # and per-item params; _GLOBAL_SURFACED holds the shared
+        # discrimination params, updated less often than the locals.
+        surfaced = _LOCAL_SURFACED + (() if self.fixed_a else _GLOBAL_SURFACED)
 
         def _set_requires_grad(names: tuple[str, ...], value: bool) -> None:
             # Access the unconstrained leaf tensor so requires_grad_
@@ -211,25 +252,35 @@ class Beta3Irt(RankingAlgorithm):
             for n in names:
                 store._params[n].requires_grad_(value)
 
-        if not self.fixed_a:
-            # Touching guide() once registers every param in the store
-            # before we start flipping their requires_grad flags below.
-            guide(data)
+        # Touch the guide once so every param is registered before we
+        # start flipping requires_grad flags or snapshotting params.
+        guide(data)
+
+        # tail_start = first epoch index whose params join the iterate
+        # average. ceil so a tiny fraction still includes >=1 step.
+        if self.average_iterate_tail_percentage is not None:
+            tail_len = int(np.ceil(self.epochs * self.average_iterate_tail_percentage))
+            tail_start: int | None = self.epochs - tail_len
+        else:
+            tail_start = None
 
         best_loss = float("inf")
+        best_params: dict[str, torch.Tensor] = {}
+        sum_params: dict[str, torch.Tensor] = {}
+        tail_count = 0
         for epoch in range(self.epochs):
             if not self.fixed_a:
                 # Local phase: update ability and difficulty, freeze
                 # discrimination. Repeated local_iter times so the
                 # local posterior tracks the current global params.
-                _set_requires_grad(_GLOBAL, False)
-                _set_requires_grad(_LOCAL, True)
+                _set_requires_grad(_GLOBAL_SURFACED, False)
+                _set_requires_grad(_LOCAL_SURFACED, True)
                 for _ in range(self.local_iter):
                     svi.step(data)
 
                 # Global phase: one step on discrimination only.
-                _set_requires_grad(_LOCAL, False)
-                _set_requires_grad(_GLOBAL, True)
+                _set_requires_grad(_LOCAL_SURFACED, False)
+                _set_requires_grad(_GLOBAL_SURFACED, True)
                 loss = svi.step(data)
             else:
                 # When discrimination is fixed there is no hierarchy:
@@ -238,26 +289,65 @@ class Beta3Irt(RankingAlgorithm):
 
             if loss < best_loss:
                 best_loss = loss
+                if tail_start is None:
+                    # Match py-irt: the SVI step with lowest training loss
+                    # wins, not the last. Detach + clone so subsequent steps
+                    # do not mutate the snapshot in place.
+                    for name in surfaced:
+                        best_params[name] = pyro.param(name).detach().cpu().clone()
+            if tail_start is not None and epoch >= tail_start:
+                for name in surfaced:
+                    p = pyro.param(name).detach().cpu().clone()
+                    if name in sum_params:
+                        sum_params[name].add_(p)
+                    else:
+                        sum_params[name] = p
+                tail_count += 1
             if (epoch + 1) % self.log_every == 0 or epoch == 0:
                 log.info(f"Beta3-IRT epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
 
         if not self.fixed_a:
             # Restore grads on every param so downstream introspection
             # (e.g. logging) works without surprises.
-            _set_requires_grad((*_LOCAL, *_GLOBAL), True)
+            _set_requires_grad((*_LOCAL_SURFACED, *_GLOBAL_SURFACED), True)
 
-        self.best_loss = best_loss
+        self.min_train_loss = best_loss
+
+        if tail_start is not None:
+            final_params = {name: sum_params[name] / tail_count for name in surfaced}
+
+            # When tail averaging is enabled, the returned parameters are not
+            # the parameters from the minimum-loss training step. Evaluate the
+            # loss at the averaged parameters so self.best_loss matches the
+            # returned fit, while still preserving the optimization minimum
+            # separately in self.min_train_loss.
+            original_params = {
+                name: pyro.param(name).detach().clone() for name in surfaced
+            }
+            with torch.no_grad():
+                for name in surfaced:
+                    current = pyro.param(name)
+                    current.copy_(final_params[name].to(current))
+            try:
+                self.best_loss = svi.evaluate_loss(data)
+            finally:
+                with torch.no_grad():
+                    for name in surfaced:
+                        pyro.param(name).copy_(original_params[name])
+        else:
+            final_params = best_params
+            self.best_loss = best_loss
 
         # Point estimates: push the posterior means through sigmoid to
         # land back in the (0, 1) space the model uses.
-        abilities = torch.sigmoid(pyro.param("theta_loc")).detach().cpu().numpy()
-        difficulty = torch.sigmoid(pyro.param("delta_loc")).detach().cpu().numpy()
+        abilities = torch.sigmoid(final_params["theta_loc"]).numpy()
+        difficulty = torch.sigmoid(final_params["delta_loc"]).numpy()
 
         # Posterior std. theta and delta live in logit space (pre-sigmoid
         # Normal). Propagate to the (0, 1) display space via the delta
         # method: std(sigmoid(x)) ~= sigmoid(x) * (1 - sigmoid(x)) * std(x).
-        theta_scale = pyro.param("theta_scale").detach().cpu().numpy()
-        delta_scale = pyro.param("delta_scale").detach().cpu().numpy()
+        theta_scale = final_params["theta_scale"].numpy()
+        delta_scale = final_params["delta_scale"].numpy()
         ability_std = (abilities * (1.0 - abilities) * theta_scale).astype(np.float32)
         difficulty_std = (difficulty * (1.0 - difficulty) * delta_scale).astype(
             np.float32

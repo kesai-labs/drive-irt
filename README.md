@@ -50,7 +50,32 @@ result = AlpasimMetric(ranking_algorithm=algo, dataset=dataset).rank()
 result.save("outputs/run")
 ```
 
-See the hyperparameters in [configs](alpasim_metric/configs).
+Or load hyperparameters from [configs](alpasim_metric/configs) via Hydra and override only what you need:
+
+```python
+from hydra import compose, initialize_config_module
+from hydra.utils import instantiate
+
+from alpasim_metric import AlpasimMetric
+
+with initialize_config_module(config_module="alpasim_metric.configs", version_base="1.3"):
+    cfg = compose(
+        config_name="config",
+        overrides=[
+            "experiment_name=quickstart",
+            "datasets=synthetic",
+            "ranking_algorithms=1pl_irt",
+            "ranking_algorithms.device=cuda",
+        ],
+    )
+
+dataset = instantiate(cfg.datasets)
+dataset.load()
+algo = instantiate(cfg.ranking_algorithms)
+
+result = AlpasimMetric(ranking_algorithm=algo, dataset=dataset).rank()
+result.save("outputs/run")
+```
 
 ### 2.3. Custom Dataset
 

@@ -93,8 +93,10 @@ def set_seed(seed: int, deterministic: bool = True) -> None:
     """
     random.seed(seed)
     np.random.seed(seed)
+    # torch.manual_seed already seeds CUDA generators lazily on all devices;
+    # calling torch.cuda.manual_seed_all here would eagerly create a CUDA
+    # context on every visible GPU, even for CPU-only runs.
     torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
     pyro.set_rng_seed(seed)
 
     if deterministic:

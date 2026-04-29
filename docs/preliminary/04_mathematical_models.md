@@ -56,10 +56,10 @@ A prior tells the model what each latent should look like before it sees the dat
 
 Three families of priors show up in practice:
 
-| Family       | Idea                                              | Example                                                                                          | Where It's Used                                                            |
-| ------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Vague (flat) | Wide, hard-coded hyperparameters                  | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, 3)$                              | Default in `py-irt`                                                        |
-| Hierarchical | Hyperparameters themselves drawn from hyperpriors | $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$, with $\mu_\theta, \sigma_\theta$ learned | `py-irt`'s `hierarchical`; structured subject pools {cite}`Lalor2019EMNLP` |
+| Family       | Idea                                              | Example                                                                                                                                | Where It's Used                                                                          |
+| ------------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Vague (flat) | Wide, hard-coded hyperparameters                  | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, 10^3)$                                                                 | `py-irt`'s `vague`; our `priors: vague`                                                  |
+| Hierarchical | Hyperparameters themselves drawn from hyperpriors | $\theta_s \sim \mathcal{N}(\mu_\theta, 1/u_\theta)$, with $\mu_\theta \sim \mathcal{N}(0, 10^6)$ and $u_\theta \sim \mathrm{Gamma}(1, 1)$ | `py-irt`'s `hierarchical`; our `priors: hierarchical` (default), structured subject pools {cite}`Lalor2019EMNLP` |
 
 Vague prior factorises fully, both across the three groups and within each group: $p(\theta) = \prod_s p(\theta_s)$, $p(\beta) = \prod_n p(\beta_n)$, $p(\alpha) = \prod_n p(\alpha_n)$. Before seeing any data we treat every latent as independent: one subject's ability tells us nothing about another subject's, about any item's difficulty, or about any item's discrimination.
 
@@ -77,13 +77,15 @@ The guide is mean-field with independent Normal factors:
 
 $$q(\theta, \beta) = \prod_s \mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s}) \cdot \prod_n \mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n}).$$
 
-| Piece                 | 1PL                                                                                                                                                                                     |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vague priors          | $\theta_s \sim \mathcal{N}(0, 1)$<br>$\beta_n \sim \mathcal{N}(0, \sigma_\beta)$                                                                                                        |
-| Hierarchical priors   | $\theta_s \sim \mathcal{N}(\mu_\theta, \sigma_\theta)$<br>$\beta_n \sim \mathcal{N}(\mu_\beta, \sigma_\beta)$<br>$\mu_\theta, \sigma_\theta, \mu_\beta, \sigma_\beta$ learned from data |
-| Point estimates       | $\hat\theta_s = \mu_{\theta,s}$<br>$\hat\beta_n = \mu_{\beta,n}$                                                                                                                        |
-| Posterior uncertainty | $\theta_s$: $\sigma_{\theta,s}$<br>$\beta_n$: $\sigma_{\beta,n}$                                                                                                                        |
-| Use when              | $S$ in the tens: fewer parameters, more stable {cite}`Schroeders2025AMPPS`                                                                                                              |
+| Piece                 | 1PL                                                                                                                                                                                                                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vague priors          | $\theta_s \sim \mathcal{N}(0, 1)$<br>$\beta_n \sim \mathcal{N}(0, 10^3)$                                                                                                                                                                                                                       |
+| Hierarchical priors   | $\mu_\theta, \mu_\beta \sim \mathcal{N}(0, 10^6)$<br>$u_\theta, u_\beta \sim \mathrm{Gamma}(1, 1)$<br>$\theta_s \sim \mathcal{N}(\mu_\theta, 1/u_\theta)$<br>$\beta_n \sim \mathcal{N}(\mu_\beta, 1/u_\beta)$                                                                                   |
+| Point estimates       | $\hat\theta_s = \mu_{\theta,s}$<br>$\hat\beta_n = \mu_{\beta,n}$                                                                                                                                                                                                                               |
+| Posterior uncertainty | $\theta_s$: $\sigma_{\theta,s}$<br>$\beta_n$: $\sigma_{\beta,n}$                                                                                                                                                                                                                               |
+| Use when              | $S$ in the tens: fewer parameters, more stable {cite}`Schroeders2025AMPPS`                                                                                                                                                                                                                     |
+
+Two implementation choices are worth flagging. First, the vague difficulty prior $\mathcal{N}(0, 10^3)$ is much wider than the ability prior $\mathcal{N}(0, 1)$: ability carries the location/scale identifiability constraint on its own, and difficulty is left effectively flat. Second, under the hierarchical prior the $u$ variables enter as $\sigma = 1/u$ rather than the more conventional $\sigma = 1/\sqrt{u}$ precision parameterization. This is inherited from `py-irt` for behavioral parity rather than from a Bayesian first-principles derivation; it makes the Gamma(1, 1) hyperprior pull harder toward small spreads than a precision reading of the same code would suggest.
 
 ## $\beta^3$-IRT
 
@@ -122,14 +124,14 @@ This is the score the model predicts on average for subject $s$ on item $n$. It 
 
 ### Priors, estimates, and guide
 
-| Piece                 | $\beta^3$-IRT                                                                                                                                              |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Priors                | $\theta_s \sim \mathrm{Beta}(1, 1)$<br>$\beta_n \sim \mathrm{Beta}(\sum_s (1 - X_{s,n}), \sum_s X_{s,n})$<br>$\alpha_n \sim \mathcal{N}(1, \sigma_\alpha)$ |
-| Point estimates       | $\hat\theta_s = \sigma(\mu_{\theta,s})$<br>$\hat\beta_n = \sigma(\mu_{\beta,n})$<br>$\hat\alpha_n = \mu_{\alpha,n}$                                        |
-| Posterior uncertainty | $\mathrm{logit}(\theta_s)$: $\sigma_{\theta,s}$<br>$\mathrm{logit}(\beta_n)$: $\sigma_{\beta,n}$<br>$\alpha_n$: $\sigma_{\alpha,n}$                        |
-| Use when              | continuous responses in $[0, 1]$                                                                                                                           |
+| Piece                 | $\beta^3$-IRT                                                                                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Priors                | $\theta_s \sim \mathrm{Beta}(1, 1)$<br>$\beta_n \sim \mathrm{Beta}\bigl(S - \sum_s X_{s,n},\; \sum_s X_{s,n}\bigr)$<br>$\alpha_n \sim \mathcal{N}(1, 1)$, or fixed at 1 (default)        |
+| Point estimates       | $\hat\theta_s = \sigma(\mu_{\theta,s})$<br>$\hat\beta_n = \sigma(\mu_{\beta,n})$<br>$\hat\alpha_n = \mu_{\alpha,n}$ (only when learned)                                                  |
+| Posterior uncertainty | $\mathrm{logit}(\theta_s)$: $\sigma_{\theta,s}$<br>$\mathrm{logit}(\beta_n)$: $\sigma_{\beta,n}$<br>$\alpha_n$: $\sigma_{\alpha,n}$                                                      |
+| Use when              | continuous responses in $[0, 1]$                                                                                                                                                       |
 
-The $\theta_s \sim \mathrm{Beta}(1, 1)$ prior is just uniform on $(0, 1)$: no opinion about ability before seeing data. The $\beta_n$ prior is data-informed (empirical Bayes): the first shape parameter is the total points lost on item $n$, the second is the total points scored, so the prior sits near 1 for items everyone fails and near 0 for items everyone passes. The $\alpha_n$ prior centres discrimination at 1 and is a plain Normal rather than a LogNormal, which lets the posterior flip sign when an item behaves backwards.
+The $\theta_s \sim \mathrm{Beta}(1, 1)$ prior is just uniform on $(0, 1)$: no opinion about ability before seeing data. The $\beta_n$ prior is data-informed (empirical Bayes): the first shape is the total points lost on item $n$ ($S - \sum_s X_{s,n}$), the second is the total points scored ($\sum_s X_{s,n}$), which generalises the binary count-of-fails / count-of-passes form to continuous $X_{s,n} \in [0, 1]$. The prior therefore sits near 1 for items everyone fails and near 0 for items everyone passes. The $\alpha_n$ prior is Normal, not LogNormal, so the posterior is free to flip sign when an item behaves backwards. By default we set `fixed_a: True`, which pins $\alpha_n = 1$ for every item and skips the discrimination posterior altogether: this strips $\beta^3$-IRT down to a 2-parameter model on the Beta scale and avoids the global/local hierarchical SVI loop. Set `fixed_a: False` to learn $\alpha_n$ from data.
 
 :::{admonition} Implementation note: the SVI guide
 :class: note, dropdown

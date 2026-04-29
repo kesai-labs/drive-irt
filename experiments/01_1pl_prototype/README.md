@@ -3,11 +3,16 @@
 
 - [1. 01\_1pl\_prototype](#1-01_1pl_prototype)
   - [1.1. device\_benchmark](#11-device_benchmark)
-  - [1.2. hp\_search](#12-hp_search)
-  - [1.3. threshold\_search](#13-threshold_search)
-  - [1.4. seed\_stability](#14-seed_stability)
-  - [1.5. auto\_threshold](#15-auto_threshold)
-  - [1.6. best\_per\_team](#16-best_per_team)
+  - [1.2. hp\_search\_pyirt](#12-hp_search_pyirt)
+  - [1.3. hp\_search](#13-hp_search)
+  - [1.4. explore\_navhard](#14-explore_navhard)
+  - [1.5. seed\_stability](#15-seed_stability)
+  - [1.6. tail\_averaging\_seed\_stability](#16-tail_averaging_seed_stability)
+  - [1.7. rank\_stability](#17-rank_stability)
+  - [1.8. rank\_stability\_old\_leaderboard](#18-rank_stability_old_leaderboard)
+  - [1.9. rank\_change](#19-rank_change)
+  - [1.10. best\_per\_team](#110-best_per_team)
+  - [1.11. auto\_threshold](#111-auto_threshold)
 
 A first end-to-end pass at 1PL-IRT (Rasch) ranking on NavHard, asking the basic questions you should ask before trusting any latent-variable leaderboard: is the fit reasonable, are the estimates stable, do they actually disagree with the simple baseline, and how do those answers shift under different framings of the data.
 
@@ -30,58 +35,200 @@ Wall-time sweep over `device` $\times$ `epochs` on the synthetic dataset (`n_sub
 
 **Finding:** on this machine CPU is roughly 2x faster than CUDA across the full epoch range, and the gap widens with epochs rather than closing. Similar finding when sweep over many seeds.
 
-## 1.2. hp_search
+## 1.3. hp_search
 
-Sweeps `epochs`, `lr`, `lr_decay`, and prior choice (`vague` vs `hierarchical`) and picks the lowest-loss config. The winner gets baked into `alpasim_metric/configs/ranking_algorithms/1pl_irt.yaml` and used by every later sub-experiment.
+Our own implementation of 1PL.
 
-| job | epochs | lr    | lr_decay | priors       | loss        |
-| --- | ------ | ----- | -------- | ------------ | ----------- |
-| 91  | 5000   | 0.1   | 0.999    | hierarchical | 1545.531551 |
-| 73  | 2000   | 0.1   | 0.999    | hierarchical | 1550.052911 |
-| 55  | 1000   | 0.1   | 0.999    | hierarchical | 1573.356915 |
-| 37  | 500    | 0.1   | 0.999    | hierarchical | 1573.356915 |
-| 75  | 2000   | 0.1   | 0.995    | hierarchical | 1594.862926 |
-| 93  | 5000   | 0.1   | 0.995    | hierarchical | 1594.862926 |
-| 39  | 500    | 0.1   | 0.995    | hierarchical | 1618.31115  |
-| 57  | 1000   | 0.1   | 0.995    | hierarchical | 1618.31115  |
-| 19  | 200    | 0.1   | 0.999    | hierarchical | 1673.595647 |
-| 21  | 200    | 0.1   | 0.995    | hierarchical | 1740.043315 |
-| 1   | 100    | 0.1   | 0.999    | hierarchical | 1827.567085 |
-| 90  | 5000   | 0.1   | 0.999    | vague        | 1866.090834 |
-| 3   | 100    | 0.1   | 0.995    | hierarchical | 1892.147176 |
-| 95  | 5000   | 0.1   | 0.975    | hierarchical | 2105.279651 |
-| 77  | 2000   | 0.1   | 0.975    | hierarchical | 2105.279651 |
-| 23  | 200    | 0.1   | 0.975    | hierarchical | 2121.926147 |
-| 59  | 1000   | 0.1   | 0.975    | hierarchical | 2121.926147 |
-| 41  | 500    | 0.1   | 0.975    | hierarchical | 2121.926147 |
-| 72  | 2000   | 0.1   | 0.999    | vague        | 2160.560243 |
-| 5   | 100    | 0.1   | 0.975    | hierarchical | 2161.028307 |
-| 97  | 5000   | 0.01  | 0.999    | hierarchical | 2183.231992 |
-| 26  | 200    | 0.01  | 0.995    | vague        | 2262.010303 |
-| 79  | 2000   | 0.01  | 0.999    | hierarchical | 2276.907747 |
-| 102 | 5000   | 0.001 | 0.999    | vague        | 2290.596116 |
-| 6   | 100    | 0.01  | 0.999    | vague        | 2316.755334 |
-| 84  | 2000   | 0.001 | 0.999    | vague        | 2345.73719  |
-| 44  | 500    | 0.01  | 0.995    | vague        | 2360.884524 |
-| 24  | 200    | 0.01  | 0.999    | vague        | 2389.125642 |
-| 8   | 100    | 0.01  | 0.995    | vague        | 2410.256018 |
-| 61  | 1000   | 0.01  | 0.999    | hierarchical | 2414.193642 |
+| job | epochs | lr   | lr_decay | priors       | loss        |
+| --- | ------ | ---- | -------- | ------------ | ----------- |
+| 92  | 5000   | 0.1  | 0.995    | vague        | 5840.291992 |
+| 74  | 2000   | 0.1  | 0.995    | vague        | 5840.296875 |
+| 56  | 1000   | 0.1  | 0.995    | vague        | 5840.392578 |
+| 38  | 500    | 0.1  | 0.995    | vague        | 5843.233887 |
+| 72  | 2000   | 0.1  | 0.999    | vague        | 5843.631348 |
+| 90  | 5000   | 0.1  | 0.999    | vague        | 5843.631348 |
+| 36  | 500    | 0.1  | 0.999    | vague        | 5846.697266 |
+| 54  | 1000   | 0.1  | 0.999    | vague        | 5847.96582  |
+| 18  | 200    | 0.1  | 0.999    | vague        | 5850.882324 |
+| 20  | 200    | 0.1  | 0.995    | vague        | 5867.352051 |
+| 3   | 100    | 0.1  | 0.995    | hierarchical | 5891.78418  |
+| 1   | 100    | 0.1  | 0.999    | hierarchical | 5904.705566 |
+| 97  | 5000   | 0.01 | 0.999    | hierarchical | 5927.637207 |
+| 79  | 2000   | 0.01 | 0.999    | hierarchical | 5927.637207 |
+| 61  | 1000   | 0.01 | 0.999    | hierarchical | 5928.958496 |
+| 39  | 500    | 0.1  | 0.995    | hierarchical | 5940.63623  |
+| 21  | 200    | 0.1  | 0.995    | hierarchical | 5940.63623  |
+| 96  | 5000   | 0.01 | 0.999    | vague        | 5944.603027 |
+| 55  | 1000   | 0.1  | 0.999    | hierarchical | 5955.414551 |
+| 57  | 1000   | 0.1  | 0.995    | hierarchical | 5964.79541  |
+| 93  | 5000   | 0.1  | 0.995    | hierarchical | 5964.79541  |
+| 75  | 2000   | 0.1  | 0.995    | hierarchical | 5964.79541  |
+| 77  | 2000   | 0.1  | 0.975    | hierarchical | 5965.177246 |
+| 95  | 5000   | 0.1  | 0.975    | hierarchical | 5965.177246 |
+| 59  | 1000   | 0.1  | 0.975    | hierarchical | 5965.177246 |
+| 41  | 500    | 0.1  | 0.975    | hierarchical | 5965.177734 |
+| 19  | 200    | 0.1  | 0.999    | hierarchical | 5967.0625   |
+| 37  | 500    | 0.1  | 0.999    | hierarchical | 5967.0625   |
+| 23  | 200    | 0.1  | 0.975    | hierarchical | 5969.707031 |
+| 91  | 5000   | 0.1  | 0.999    | hierarchical | 5970.550781 |
 
-## 1.3. explore_navhard
+## 1.4. explore_navhard
 
 The data is complete.
 
-## 1.4. seed_stability
+## 1.5. seed_stability
 
 Grid search over `epochs`, `num_particles`, `lr`, `lr_decay` with 20 seeds per cell ([seed_sweep.sh](seed_stability/seed_sweep.sh)). For each config the notebook ([seed_stability.py](seed_stability/seed_stability.py)) computes pairwise cross-seed correlations of subject scores and reports `avg_loss`, `{min,mean}_pearson`, `{min,mean}_spearman`. Pearson is invariant to the 1PL shift indeterminacy and tracks point-estimate noise; Spearman picks up rank flips that matter for the leaderboard.
 
-## 1.6. auto_threshold
+|     | epochs | num_particles | lr  | lr_decay | n_seeds | avg_loss      | min_pearson  | mean_pearson | min_spearman | mean_spearman |
+| --- | ------ | ------------- | --- | -------- | ------- | ------------- | ------------ | ------------ | ------------ | ------------- |
+| 6   | 1000   | 8             | 0.1 | 0.995    | 20      | 5859.30595695 | 0.9997851718 | 0.9999046091 | 0.9983596114 | 0.9987659785  |
+| 32  | 2000   | 8             | 0.1 | 0.975    | 20      | 5936.15190425 | 0.9973025912 | 0.9994731384 | 0.9983118331 | 0.9987810664  |
+| 33  | 1000   | 8             | 0.1 | 0.975    | 20      | 5936.1825683  | 0.9972792925 | 0.9994706751 | 0.9983118331 | 0.9987816531  |
+| 34  | 500    | 8             | 0.1 | 0.975    | 20      | 5936.3616211  | 0.9972792925 | 0.9994683383 | 0.9983118331 | 0.9987819884  |
+| 16  | 1000   | 8             | 0.1 | 0.99     | 20      | 5876.094165   | 0.9999213784 | 0.999962372  | 0.9982799809 | 0.9987838325  |
+| 15  | 2000   | 8             | 0.1 | 0.99     | 20      | 5875.94704585 | 0.9999344616 | 0.9999680603 | 0.9982640548 | 0.9987853413  |
+| 4   | 2000   | 8             | 0.1 | 0.995    | 20      | 5858.82968735 | 0.9998975961 | 0.9999753619 | 0.9982481287 | 0.9987915646  |
+| 39  | 1000   | 4             | 0.1 | 0.975    | 20      | 5946.1275634  | 0.9944497755 | 0.9988523942 | 0.9981844243 | 0.9986949816  |
+| 37  | 2000   | 4             | 0.1 | 0.975    | 20      | 5945.9510986  | 0.9944497719 | 0.9988508541 | 0.9981844243 | 0.9986948978  |
+| 41  | 500    | 4             | 0.1 | 0.975    | 20      | 5946.57932115 | 0.9944580255 | 0.9988375801 | 0.9981844243 | 0.9986946463  |
 
-`avg_epdms` is continuous; 1PL needs binary responses, so we threshold. Instead of picking a threshold by hand, the dataset can pick the one that maximises mean per-task Bernoulli entropy. Two questions:
+## 1.6. tail_averaging_seed_stability
 
-- What threshold gets chosen, and how does it drift as submissions accumulate.
-- Once we use it, does the auto-thresholded 1PL leaderboard differ from the baseline more, less, or in a different shape than the hand-thresholded one in `seed_stability`.
+Replaces py-irt's lowest-loss snapshot with an iterate average of the guide params over the last X% of epochs (`average_iterate_tail_percentage` in [one_pl_irt.py](../../alpasim_metric/ranking_algorithms/one_pl_irt.py)). Under stochastic ELBO, the lowest-loss step is the luckiest noise draw, not the best estimate of the variational mean.
 
-## 1.7. best_per_team
+[tail_averaging_seed_sweep.sh](tail_averaging_seed_stability/tail_averaging_seed_sweep.sh) holds the 1.5 winner fixed and varies `average_iterate_tail_percentage` over {null, 0.025, 0.05, 0.1, 0.2}, 20 seeds per cell. The empty bottom row is `null` (the py-irt-style snapshot baseline).
+
+| average_iterate_tail_percentage | n_seeds | avg_loss      | min_pearson  | mean_pearson | min_spearman | mean_spearman | route_min_pearson | route_mean_pearson | route_min_spearman | route_mean_spearman |
+| ------------------------------- | ------- | ------------- | ------------ | ------------ | ------------ | ------------- | ----------------- | ------------------ | ------------------ | ------------------- |
+| 0.025                           | 20      | 5858.9021484  | 0.9999454087 | 0.9999610648 | 0.9982640548 | 0.9987771268  | 0.9999281369      | 0.9999755385       | 0.9869068689       | 0.9901870606        |
+| 0.05                            | 20      | 5858.9302246  | 0.9999445835 | 0.9999610931 | 0.9982640548 | 0.9987815693  | 0.9999276077      | 0.9999753587       | 0.9866750948       | 0.9901877592        |
+| 0.1                             | 20      | 5858.9656005  | 0.999946909  | 0.9999624898 | 0.9981844243 | 0.9987996748  | 0.9999279674      | 0.9999748573       | 0.9867024863       | 0.9901837281        |
+| 0.2                             | 20      | 5859.02622075 | 0.9999514278 | 0.9999659021 | 0.9982640548 | 0.998810823   | 0.9999279669      | 0.9999741146       | 0.9866097767       | 0.990203928         |
+|                                 | 20      | 5859.30595695 | 0.9997851718 | 0.9999046091 | 0.9983596114 | 0.9987659785  | 0.9998920362      | 0.9999601545       | 0.9865971344       | 0.9902040666        |
+
+**Findings:**
+
+- `min_pearson` rises from 0.99979 to ~0.99995, roughly 4x less worst-pair noise in (1 - corr). Middle-item jitter, fixed.
+- `min_spearman` is flat at ~0.9982 across all settings. Rank flips are structural, not SVI noise.
+- Tail width 0.025 vs 0.2 is indistinguishable. Default 0.1.
+
+## 1.7. rank_stability
+
+How many positions does each subject's leaderboard slot drift across seeds at the default config? 1.5 and 1.6 measured cross-seed correlation of the score and difficulty vectors; this one ranks within each seed and looks at the rank itself.
+
+[rank_sweep.sh](rank_stability/rank_sweep.sh) runs 30 seeds at the YAML defaults. The notebook ([rank_stability.py](rank_stability/rank_stability.py)) ranks subjects (1 = best) and routes (1 = hardest) within each seed, then per item reports:
+
+- `min`, `mean`, `max` rank across the 30 seeds, drawn as a vlines chart sorted by mean rank.
+- A histogram of the rank spread `max - min`. A spike at 0 = item never moved; a long right tail = a handful of items can swing many positions.
+
+|                       | min | mean          | max | spread |
+| --------------------- | --- | ------------- | --- | ------ |
+| HistVLA-4             | 1   | 1             | 1   | 0      |
+| Coda-14               | 2   | 2             | 2   | 0      |
+| DriveFuture-12        | 3   | 3             | 3   | 0      |
+| WMAA-5                | 4   | 4.3           | 5   | 1      |
+| Coda-13               | 4   | 4.7           | 5   | 1      |
+| Coda-11               | 6   | 6             | 6   | 0      |
+| WMAA-2                | 7   | 7             | 7   | 0      |
+| Davar-10              | 8   | 8             | 8   | 0      |
+| HistVLA-1             | 9   | 9.3666666667  | 10  | 1      |
+| Coda-12               | 9   | 9.6333333333  | 10  | 1      |
+| HistVLA-2             | 11  | 11            | 11  | 0      |
+| WMAA-1                | 12  | 12            | 12  | 0      |
+| Davar-9               | 13  | 13            | 13  | 0      |
+| DrivoR-5              | 14  | 14.4666666667 | 15  | 1      |
+| Davar-11              | 14  | 14.5333333333 | 15  | 1      |
+| GuideFlow-1           | 16  | 16.8          | 18  | 2      |
+| HistVLA-3             | 16  | 17.1          | 18  | 2      |
+| Coda-10               | 16  | 17.1          | 18  | 2      |
+| DrivoR-2              | 19  | 19            | 19  | 0      |
+| IRL-VLA-1             | 20  | 20            | 20  | 0      |
+| Davar-8               | 21  | 21.3666666667 | 22  | 1      |
+| Davar-7               | 21  | 21.6333333333 | 22  | 1      |
+| DrivoR-1              | 23  | 23.4333333333 | 24  | 1      |
+| DrivoR-7              | 23  | 23.5666666667 | 24  | 1      |
+| Turing-1              | 25  | 25.4666666667 | 26  | 1      |
+| PFTW-2                | 25  | 25.5333333333 | 26  | 1      |
+| RAP-2                 | 27  | 27            | 27  | 0      |
+| Turing-4              | 28  | 29.4333333333 | 31  | 3      |
+| Coda-15               | 28  | 29.4333333333 | 31  | 3      |
+| PFTW-1                | 28  | 29.5          | 31  | 3      |
+| Davar-6               | 28  | 29.6333333333 | 31  | 3      |
+| Westwell-2            | 32  | 33.2666666667 | 35  | 3      |
+| SimScale-2            | 32  | 33.5333333333 | 35  | 3      |
+| Westwell-1            | 32  | 33.5666666667 | 35  | 3      |
+| Coda-8                | 32  | 33.6333333333 | 35  | 3      |
+| Coda-9                | 36  | 36            | 36  | 0      |
+| Coda-6                | 37  | 37.8666666667 | 39  | 2      |
+| RAP-1                 | 37  | 38            | 39  | 2      |
+| Westwell-3            | 37  | 38.1333333333 | 39  | 2      |
+| DriveFuture-2         | 40  | 40.4333333333 | 41  | 1      |
+| Turing-3              | 40  | 40.5666666667 | 41  | 1      |
+| Davar-1               | 42  | 43.4333333333 | 45  | 3      |
+| Turing-5              | 42  | 43.4666666667 | 45  | 3      |
+| SimScale-3            | 42  | 43.5333333333 | 45  | 3      |
+| SimScale-1            | 42  | 43.5666666667 | 45  | 3      |
+| Coda-7                | 46  | 47.7333333333 | 50  | 4      |
+| DrivoR-8              | 46  | 47.9333333333 | 50  | 4      |
+| Turing-6              | 46  | 47.9333333333 | 50  | 4      |
+| WMAA-6                | 46  | 48.0666666667 | 50  | 4      |
+| ZTRS-1                | 46  | 48.3333333333 | 50  | 4      |
+| LTFv6-1               | 51  | 51            | 51  | 0      |
+| DriveFuture-7         | 52  | 52.3333333333 | 53  | 1      |
+| DriveFuture-4         | 52  | 52.6666666667 | 53  | 1      |
+| DriveFuture-3         | 54  | 55.3          | 57  | 3      |
+| Coda-1                | 54  | 55.4666666667 | 57  | 3      |
+| DriveFuture-11        | 54  | 55.5666666667 | 57  | 3      |
+| WMAA-7                | 54  | 55.6666666667 | 57  | 3      |
+| DrivoR-6              | 58  | 58.4333333333 | 59  | 1      |
+| Turing-2              | 58  | 58.5666666667 | 59  | 1      |
+| P-1                   | 60  | 62.3          | 65  | 5      |
+| Coda-5                | 60  | 62.4          | 65  | 5      |
+| DriveFuture-8         | 60  | 62.4333333333 | 65  | 5      |
+| Coda-2                | 60  | 62.5333333333 | 65  | 5      |
+| Coda-3                | 60  | 62.6333333333 | 65  | 5      |
+| WMAA-4                | 60  | 62.7          | 65  | 5      |
+| DrivoR-3              | 66  | 67.5333333333 | 70  | 4      |
+| Davar-5               | 66  | 67.7666666667 | 70  | 4      |
+| WMAA-3                | 66  | 68.0333333333 | 70  | 4      |
+| DriveFuture-10        | 66  | 68.2666666667 | 70  | 4      |
+| DrivoR-4              | 66  | 68.4          | 70  | 4      |
+| test-3                | 71  | 72            | 73  | 2      |
+| Baseline: NavFormer-1 | 71  | 72            | 73  | 2      |
+| Coda-4                | 71  | 72            | 73  | 2      |
+| DriveFuture-6         | 74  | 74.4666666667 | 75  | 1      |
+| Davar-2               | 74  | 74.5333333333 | 75  | 1      |
+| DriveFuture-9         | 76  | 76.7666666667 | 78  | 2      |
+| Davar-3               | 76  | 77.0666666667 | 78  | 2      |
+| Davar-4               | 76  | 77.1666666667 | 78  | 2      |
+| test-4                | 79  | 79.5          | 80  | 1      |
+| test-1                | 79  | 79.5          | 80  | 1      |
+| DriveFuture-1         | 81  | 81            | 81  | 0      |
+| ANBC-2                | 82  | 82            | 82  | 0      |
+| Baseline: LTF-1       | 83  | 83            | 83  | 0      |
+| ANBC-3                | 84  | 84            | 84  | 0      |
+| ANBC-1                | 85  | 85            | 85  | 0      |
+| test-2                | 86  | 87.3666666667 | 89  | 3      |
+| DriveFuture-5         | 86  | 87.4          | 89  | 3      |
+| Baseline: MLP-1       | 86  | 87.6          | 89  | 3      |
+| static_planner-1      | 86  | 87.6333333333 | 89  | 3      |
+| IRL-VLA-2             | 90  | 90            | 90  | 0      |
+| Baseline: CV-1        | 91  | 91            | 91  | 0      |
+
+
+## 1.8. rank_stability_old_leaderboard
+
+Same sweep as 1.7, but on the leaderboard snapshot before `DriveFuture`, `WMAA` and `Coda` joined. Exclusion is handled at the dataset level via the new `exclude_team` field on `NavHardLeaderboard`, so subject_ids and item_ids stay canonical and comparable to 1.7.
+
+[rank_sweep.sh](rank_stability_old_leaderboard/rank_sweep.sh) overrides `datasets.exclude_team=[DriveFuture,WMAA,Coda]` and runs 30 seeds at the default `1pl_irt.yaml`. The notebook ([rank_stability_old_leaderboard.py](rank_stability_old_leaderboard/rank_stability_old_leaderboard.py)) reproduces 1.7's plots; placing the two side by side shows how each remaining subject's min / mean / max rank shifted once the new teams' submissions entered the fit.
+
+## 1.9. rank_change
+
+How does the 1PL leaderboard differ from the simple `avg_epdms` baseline that ranks subjects by their mean per-route score? Per seed we compute `rank_delta = baseline_rank - 1pl_rank`, then average and std across the 30 seeds. Positive `rank_delta`: the 1PL fit promoted this subject relative to the simple average. Negative: it demoted them. `rank_delta_std` is the seed-to-seed wobble of the shift.
+
+[rank_sweep.sh](rank_change/rank_sweep.sh) runs 30 seeds at the default config and excludes `DriveFuture`, `WMAA`, `Coda` so the leaderboard matches the 1.8 snapshot. The notebook ([rank_change.py](rank_change/rank_change.py)) emits a single `RdYlGn`-coloured table sorted ascending by `rank_delta`: subjects 1PL demoted most against `avg_epdms` at the top, subjects 1PL promoted most at the bottom.
+
+## 1.10. best_per_team
 
 Most teams submit multiple times. Treating each submission as an independent subject inflates the row count and lets a single team dominate the latent ability distribution. This sub-experiment keeps only each team's highest-scoring submission and reruns the seed and temporal analyses, isolating the team-level signal.

@@ -26,7 +26,11 @@ def main(cfg: DictConfig) -> None:
     # Round-robin default CUDA device for multirun jobs so parallel workers
     # spread across all visible GPUs instead of all hitting cuda:0. py-irt only
     # accepts "cuda" (not "cuda:N"), so we route via torch's default device.
-    if torch.cuda.is_available():
+    # Gated on the algorithm asking for cuda: otherwise touching torch.cuda
+    # here would create a 400+ MiB context on every visible GPU for CPU-only
+    # runs (and joblib multirun would blow up GPU memory accordingly).
+    algo_device = str(OmegaConf.select(cfg, "ranking_algorithms.device", default=""))
+    if algo_device.startswith("cuda") and torch.cuda.is_available():
         n_gpus = torch.cuda.device_count()
         job_num = OmegaConf.select(HydraConfig.get(), "job.num", default=0)
         torch.cuda.set_device(job_num % n_gpus)
