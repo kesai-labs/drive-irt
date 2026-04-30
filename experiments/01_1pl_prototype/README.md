@@ -11,8 +11,8 @@
   - [1.7. rank\_stability](#17-rank_stability)
   - [1.8. rank\_stability\_old\_leaderboard](#18-rank_stability_old_leaderboard)
   - [1.9. rank\_change](#19-rank_change)
-  - [1.10. best\_per\_team](#110-best_per_team)
-  - [1.11. auto\_threshold](#111-auto_threshold)
+  - [1.10. leaderboard](#110-leaderboard)
+  - [1.11. leaderboard\_best\_per\_team](#111-leaderboard_best_per_team)
 
 A first end-to-end pass at 1PL-IRT (Rasch) ranking on NavHard, asking the basic questions you should ask before trusting any latent-variable leaderboard: is the fit reasonable, are the estimates stable, do they actually disagree with the simple baseline, and how do those answers shift under different framings of the data.
 
@@ -229,6 +229,38 @@ How does the 1PL leaderboard differ from the simple `avg_epdms` baseline that ra
 
 [rank_sweep.sh](rank_change/rank_sweep.sh) runs 30 seeds at the default config and excludes `DriveFuture`, `WMAA`, `Coda` so the leaderboard matches the 1.8 snapshot. The notebook ([rank_change.py](rank_change/rank_change.py)) emits a single `RdYlGn`-coloured table sorted ascending by `rank_delta`: subjects 1PL demoted most against `avg_epdms` at the top, subjects 1PL promoted most at the bottom.
 
-## 1.10. best_per_team
+## 1.10. leaderboard
+
+Aggregate 30 per-seed 1PL runs into a single chess-Elo leaderboard. Each seed is LSQ-aligned onto a reference seed; two anchor subjects in that reference seed pin the scale (`Baseline: CV-1` to 1000, `RAP-2` to 1600). The `score_std` column is configurable via [leaderboard.yaml](../../alpasim_metric/configs/leaderboard.yaml)'s `uncertainty` key:
+
+- `posterior`: mean posterior variance across seeds (what the IRT fit says about each subject given the data).
+- `seed`: between-seed variance (how much the SVI optimiser wandered between random seeds).
+- `total`: both combined via the law of total variance.
+
+The rank CI is always the 2.5 / 97.5 percentile of per-seed ranks. [seed_sweep.sh](leaderboard/seed_sweep.sh) runs 30 seeds at the default `1pl_irt.yaml`. The notebook ([leaderboard.py](leaderboard/leaderboard.py)) loads the yaml, resolves friendly anchor names to eval_dir hashes, and lets Hydra `instantiate` build the [Leaderboard](../../alpasim_metric/leaderboard/leaderboard.py).
+
+Headline at `uncertainty: seed`:
+
+| rank | team | score | score_std (seed) | rank_lo | rank_hi |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | HistVLA-4 | 1887.8 | 0.76 | 1 | 1 |
+| 2 | Coda-14 | 1874.6 | 0.87 | 2 | 2 |
+| 3 | DriveFuture-12 | 1868.5 | 1.20 | 3 | 3 |
+| 4 | WMAA-5 | 1849.1 | 0.79 | 4 | 5 |
+| 5 | Coda-13 | 1848.7 | 0.90 | 4 | 5 |
+| ... | | | | | |
+| 27 | RAP-2 | 1600.7 | 1.16 | 27 | 27 |
+| ... | | | | | |
+| 90 | IRL-VLA-2 | 1092.6 | 1.38 | 90 | 90 |
+| 91 | Baseline: CV-1 | 999.8 | 1.37 | 91 | 91 |
+
+**Findings:**
+
+- Anchors land where they were pinned: CV-1 at 999.8, RAP-2 at 1600.7 (slack from exact 1000 / 1600 because anchors are pinned only in seed 0 and the mean across LSQ-aligned seeds drifts by O(1) Elo).
+- Seed-to-seed wobble is tiny on the Elo scale (~0.8-1.4 std across the board). Switch the yaml to `uncertainty: posterior` or `total` to see the IRT fit's data-side uncertainty: rank-1 std jumps from 0.76 (seed-only) to 36.5 (posterior dominates), so posterior is two orders of magnitude larger and total ≈ posterior.
+- Rank CIs are mostly width-0 (a single integer rank); the visible rank ambiguity comes in tight clusters of 4-5 mutually-tied subjects (ranks 28-31, 32-35, 60-65, 66-70).
+- Item ranks have huge CIs at the hard end (top 50 items all within one std of each other in difficulty); the easy end is pinned, matching the boundary-effects prediction in [07_ranking_uncertainty_quantification.md](../../docs/preliminary/07_ranking_uncertainty_quantification.md).
+
+## 1.11. leaderboard_best_per_team
 
 Most teams submit multiple times. Treating each submission as an independent subject inflates the row count and lets a single team dominate the latent ability distribution. This sub-experiment keeps only each team's highest-scoring submission and reruns the seed and temporal analyses, isolating the team-level signal.

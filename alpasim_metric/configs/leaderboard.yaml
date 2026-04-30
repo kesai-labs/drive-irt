@@ -1,4 +1,9 @@
-_target_: alpasim_metric.leaderboard.Leaderboard.from_directory
+_target_: alpasim_metric.leaderboard.Leaderboard
 directory: ???
-anchor_low: ???
-anchor_high: ???
+anchor_low: "Baseline: CV-1"
+anchor_high: "RAP-2"
+elo_low: 1000.0
+elo_high: 1600.0
+rank_lo_quantile: 0.025
+rank_hi_quantile: 0.975
+uncertainty: seed
