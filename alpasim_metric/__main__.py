@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import hydra
@@ -43,7 +44,9 @@ def main(cfg: DictConfig) -> None:
         ranking_algorithm=ranking_algorithm,
         dataset=dataset,
     )
+    fit_start = time.perf_counter()
     result = metric.rank()
+    walltime_s = time.perf_counter() - fit_start
 
     for rank, (sid, score) in enumerate(
         zip(result.subject_ids, result.scores), start=1
@@ -55,6 +58,7 @@ def main(cfg: DictConfig) -> None:
             print(f"{rank:3d}. {sid}  ({score:.4f})")
 
     result.save(output_dir)
+    (output_dir / "walltime.txt").write_text(f"{walltime_s:.6f}\n")
 
     if hasattr(ranking_algorithm, "best_loss"):
         (output_dir / "loss.txt").write_text(f"{ranking_algorithm.best_loss:.6f}\n")

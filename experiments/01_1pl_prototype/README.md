@@ -12,7 +12,8 @@
   - [1.8. rank\_stability\_old\_leaderboard](#18-rank_stability_old_leaderboard)
   - [1.9. rank\_change](#19-rank_change)
   - [1.10. leaderboard](#110-leaderboard)
-  - [1.11. leaderboard\_best\_per\_team](#111-leaderboard_best_per_team)
+  - [1.11. mcmc\_hp](#111-mcmc_hp)
+  - [1.12. leaderboard\_best\_per\_team](#112-leaderboard_best_per_team)
 
 A first end-to-end pass at 1PL-IRT (Rasch) ranking on NavHard, asking the basic questions you should ask before trusting any latent-variable leaderboard: is the fit reasonable, are the estimates stable, do they actually disagree with the simple baseline, and how do those answers shift under different framings of the data.
 
@@ -241,18 +242,18 @@ The rank CI is always the 2.5 / 97.5 percentile of per-seed ranks. [seed_sweep.s
 
 Headline at `uncertainty: seed`:
 
-| rank | team | score | score_std (seed) | rank_lo | rank_hi |
-| ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | HistVLA-4 | 1887.8 | 0.76 | 1 | 1 |
-| 2 | Coda-14 | 1874.6 | 0.87 | 2 | 2 |
-| 3 | DriveFuture-12 | 1868.5 | 1.20 | 3 | 3 |
-| 4 | WMAA-5 | 1849.1 | 0.79 | 4 | 5 |
-| 5 | Coda-13 | 1848.7 | 0.90 | 4 | 5 |
-| ... | | | | | |
-| 27 | RAP-2 | 1600.7 | 1.16 | 27 | 27 |
-| ... | | | | | |
-| 90 | IRL-VLA-2 | 1092.6 | 1.38 | 90 | 90 |
-| 91 | Baseline: CV-1 | 999.8 | 1.37 | 91 | 91 |
+| rank | team           |  score | score_std (seed) | rank_lo | rank_hi |
+| ---: | -------------- | -----: | ---------------: | ------: | ------: |
+|    1 | HistVLA-4      | 1887.8 |             0.76 |       1 |       1 |
+|    2 | Coda-14        | 1874.6 |             0.87 |       2 |       2 |
+|    3 | DriveFuture-12 | 1868.5 |             1.20 |       3 |       3 |
+|    4 | WMAA-5         | 1849.1 |             0.79 |       4 |       5 |
+|    5 | Coda-13        | 1848.7 |             0.90 |       4 |       5 |
+|  ... |                |        |                  |         |         |
+|   27 | RAP-2          | 1600.7 |             1.16 |      27 |      27 |
+|  ... |                |        |                  |         |         |
+|   90 | IRL-VLA-2      | 1092.6 |             1.38 |      90 |      90 |
+|   91 | Baseline: CV-1 |  999.8 |             1.37 |      91 |      91 |
 
 **Findings:**
 
@@ -261,6 +262,40 @@ Headline at `uncertainty: seed`:
 - Rank CIs are mostly width-0 (a single integer rank); the visible rank ambiguity comes in tight clusters of 4-5 mutually-tied subjects (ranks 28-31, 32-35, 60-65, 66-70).
 - Item ranks have huge CIs at the hard end (top 50 items all within one std of each other in difficulty); the easy end is pinned, matching the boundary-effects prediction in [07_ranking_uncertainty_quantification.md](../../docs/preliminary/07_ranking_uncertainty_quantification.md).
 
-## 1.11. leaderboard_best_per_team
+## 1.11. mcmc_hp
 
-Most teams submit multiple times. Treating each submission as an independent subject inflates the row count and lets a single team dominate the latent ability distribution. This sub-experiment keeps only each team's highest-scoring submission and reruns the seed and temporal analyses, isolating the team-level signal.
+NUTS MCMC alternative to the SVI fit (`inference: mcmc` in [1pl_irt.yaml](../../alpasim_metric/configs/ranking_algorithms/1pl_irt.yaml)). Sweeps `num_samples` $\times$ `warmup_steps` on the NavHard leaderboard with `priors: vague` (matching py-irt's `fit_MCMC`, and avoiding the centered-hierarchical funnel that NUTS handles poorly).
+
+[mcmc_hp_sweep.sh](mcmc_hp/mcmc_hp_sweep.sh) is a Hydra multirun over `num_samples` $\in$ {500, 1000, 2000} $\times$ `warmup_steps` $\in$ {50, 100, 200, 500}. To keep walltime measurements free of joblib contention the launcher is pinned to `n_jobs=1` (sequential); bump it for faster turnaround when only loss matters. Walltime is captured by [`__main__.py`](../../alpasim_metric/__main__.py) around `metric.rank()` (with `torch.cuda.synchronize` when relevant) and written to `walltime.txt` next to `loss.txt`. The notebook ([mcmc_hp.py](mcmc_hp/mcmc_hp.py)) joins per-cell `loss.txt`, `walltime.txt`, and the resolved Hydra config, then pivots into `warmup_steps` $\times$ `num_samples` grids for loss and walltime.
+
+**Findings:** Slow and not worth it.
+
+## 1.12. leaderboard_best_per_team
+
+Most teams submit multiple times. Treating each submission as an independent subject inflates the row count and lets a single team dominate the latent ability distribution. This sub-experiment keeps only each team's highest-scoring submission and reruns the seed.
+
+| subject_id          | score           | score_std     | rank | rank_lo | rank_hi |
+| ------------------- | --------------- | ------------- | ---- | ------- | ------- |
+| HistVLA             | 1849.7796614372 | 32.1152159418 | 1    | 1       | 4       |
+| Coda                | 1838.7058745107 | 32.0564025312 | 2    | 1       | 4       |
+| DriveFuture         | 1833.2919670362 | 32.2730911042 | 3    | 1       | 4       |
+| WMAA                | 1816.2588853836 | 32.4780514592 | 4    | 1       | 4       |
+| Davar               | 1708.6720490651 | 34.2343624596 | 5    | 5       | 8       |
+| DrivoR              | 1708.4356361602 | 34.2418414582 | 6    | 5       | 8       |
+| GuideFlow           | 1689.3869840701 | 34.5895813979 | 7    | 5       | 9       |
+| IRL-VLA             | 1649.3792832056 | 35.6013498135 | 8    | 5       | 11      |
+| PFTW                | 1606.156663057  | 36.7657700607 | 9    | 7       | 14      |
+| RAP                 | 1599.0476834451 | 37.1685728756 | 10   | 7       | 14      |
+| Westwell            | 1575.9837483544 | 37.9341342521 | 11   | 8       | 15      |
+| SimScale            | 1544.2062708129 | 39.1438112403 | 12   | 9       | 17      |
+| ZTRS                | 1535.597185044  | 39.5187442918 | 13   | 9       | 17      |
+| Turing              | 1535.4189562889 | 39.3960102018 | 14   | 9       | 17      |
+| LTFv6               | 1526.7144052547 | 39.9058901621 | 15   | 10      | 18      |
+| P                   | 1491.4695258294 | 41.3302482689 | 16   | 11      | 19      |
+| Baseline: NavFormer | 1472.2227093282 | 42.2853130755 | 17   | 12      | 19      |
+| test                | 1441.5761938505 | 43.9104388948 | 18   | 14      | 20      |
+| ANBC                | 1384.9941524613 | 47.2156890483 | 19   | 17      | 20      |
+| Baseline: LTF       | 1346.5408118997 | 49.9064909201 | 20   | 18      | 21      |
+| static_planner      | 1166.498214874  | 66.8489780707 | 21   | 21      | 23      |
+| Baseline: MLP       | 1166.487113641  | 66.9848054031 | 22   | 21      | 23      |
+| Baseline: CV        | 1002.0540937609 | 88.9033262402 | 23   | 22      | 23      |

@@ -126,25 +126,24 @@ This is the score the model predicts on average for subject $s$ on item $n$. It 
 
 | Piece                 | $\beta^3$-IRT                                                                                                                                                                          |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Priors                | $\theta_s \sim \mathrm{Beta}(1, 1)$<br>$\beta_n \sim \mathrm{Beta}\bigl(S - \sum_s X_{s,n},\; \sum_s X_{s,n}\bigr)$<br>$\alpha_n \sim \mathcal{N}(1, 1)$, or fixed at 1 (default)        |
-| Point estimates       | $\hat\theta_s = \sigma(\mu_{\theta,s})$<br>$\hat\beta_n = \sigma(\mu_{\beta,n})$<br>$\hat\alpha_n = \mu_{\alpha,n}$ (only when learned)                                                  |
-| Posterior uncertainty | $\mathrm{logit}(\theta_s)$: $\sigma_{\theta,s}$<br>$\mathrm{logit}(\beta_n)$: $\sigma_{\beta,n}$<br>$\alpha_n$: $\sigma_{\alpha,n}$                                                      |
+| Priors                | $\theta_s \sim \mathrm{Beta}(1, 1)$<br>$\beta_n \sim \mathrm{Beta}\bigl(S - \sum_s X_{s,n},\; \sum_s X_{s,n}\bigr)$<br>$\alpha_n = 1$ (pinned)                                            |
+| Point estimates       | $\hat\theta_s = \sigma(\mu_{\theta,s})$<br>$\hat\beta_n = \sigma(\mu_{\beta,n})$                                                                                                         |
+| Posterior uncertainty | $\mathrm{logit}(\theta_s)$: $\sigma_{\theta,s}$<br>$\mathrm{logit}(\beta_n)$: $\sigma_{\beta,n}$                                                                                         |
 | Use when              | continuous responses in $[0, 1]$                                                                                                                                                       |
 
-The $\theta_s \sim \mathrm{Beta}(1, 1)$ prior is just uniform on $(0, 1)$: no opinion about ability before seeing data. The $\beta_n$ prior is data-informed (empirical Bayes): the first shape is the total points lost on item $n$ ($S - \sum_s X_{s,n}$), the second is the total points scored ($\sum_s X_{s,n}$), which generalises the binary count-of-fails / count-of-passes form to continuous $X_{s,n} \in [0, 1]$. The prior therefore sits near 1 for items everyone fails and near 0 for items everyone passes. The $\alpha_n$ prior is Normal, not LogNormal, so the posterior is free to flip sign when an item behaves backwards. By default we set `fixed_a: True`, which pins $\alpha_n = 1$ for every item and skips the discrimination posterior altogether: this strips $\beta^3$-IRT down to a 2-parameter model on the Beta scale and avoids the global/local hierarchical SVI loop. Set `fixed_a: False` to learn $\alpha_n$ from data.
+The $\theta_s \sim \mathrm{Beta}(1, 1)$ prior is just uniform on $(0, 1)$: no opinion about ability before seeing data. The $\beta_n$ prior is data-informed (empirical Bayes): the first shape is the total points lost on item $n$ ($S - \sum_s X_{s,n}$), the second is the total points scored ($\sum_s X_{s,n}$), which generalises the binary count-of-fails / count-of-passes form to continuous $X_{s,n} \in [0, 1]$. The prior therefore sits near 1 for items everyone fails and near 0 for items everyone passes. Our implementation pins $\alpha_n = 1$ for every item and drops the discrimination posterior altogether, stripping $\beta^3$-IRT down to a 2-parameter model on the Beta scale. Learning $\alpha_n$ is not supported.
 
 :::{admonition} Implementation note: the SVI guide
 :class: note, dropdown
 
-The guide uses logit-Normal for $\theta, \beta$ (respects $(0, 1)$, enables reparameterisation) and Normal for $\alpha$:
+The guide uses logit-Normal for $\theta, \beta$ (respects $(0, 1)$, enables reparameterisation):
 
 $$\begin{aligned}
 q(\theta_s) &= \sigma\!\left(\mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s})\right) \\
-q(\beta_n)  &= \sigma\!\left(\mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n})\right) \\
-q(\alpha_n) &= \mathcal{N}(\mu_{\alpha,n}, \sigma_{\alpha,n})
+q(\beta_n)  &= \sigma\!\left(\mathcal{N}(\mu_{\beta,n}, \sigma_{\beta,n})\right)
 \end{aligned}$$
 
-The logit-Normal for $\theta, \beta$ is a standard trick: sample from an unconstrained Normal, squash through a sigmoid, and land in $(0, 1)$. This keeps the guide differentiable for SVI while respecting the latent's support. Unused under MCMC.
+Sample from an unconstrained Normal, squash through a sigmoid, and land in $(0, 1)$. This keeps the guide differentiable for SVI while respecting the latent's support. Unused under MCMC.
 :::
 
 ## References

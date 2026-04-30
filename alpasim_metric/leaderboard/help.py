@@ -9,6 +9,7 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 from beartype import beartype
+from scipy.stats import norm
 
 
 @beartype
@@ -53,6 +54,63 @@ def find_seed_dirs(directory: Path) -> list[Path]:
 
 
 @beartype
+def rank_stats_monte_carlo(
+    mean_value: jt.Float[npt.NDArray, " N"],
+    std: jt.Float[npt.NDArray, " N"],
+    n_samples: int,
+    rank_lo_quantile: float,
+    rank_hi_quantile: float,
+    seed: int = 0,
+) -> tuple[jt.Float[npt.NDArray, " N"], jt.Float[npt.NDArray, " N"]]:
+    """Per-id rank band via MC sampling from N(mean, std**2).
+
+    For each MC draw, every id is ranked descending (1 = best). Returns
+    (rank_lo, rank_hi): the rank_lo_quantile / rank_hi_quantile of each
+    id's rank distribution across samples. rank_lo is the best position
+    the id plausibly holds; rank_hi is the worst.
+    """
+    rng = np.random.default_rng(seed)
+    n = len(mean_value)
+    samples = rng.normal(
+        loc=mean_value[:, None], scale=std[:, None], size=(n, n_samples)
+    )
+    ranks = np.argsort(np.argsort(-samples, axis=0), axis=0) + 1
+    rank_lo = np.quantile(ranks, rank_lo_quantile, axis=1)
+    rank_hi = np.quantile(ranks, rank_hi_quantile, axis=1)
+    return rank_lo, rank_hi
+
+
+@beartype
+def rank_stats_analytic(
+    mean_value: jt.Float[npt.NDArray, " N"],
+    std: jt.Float[npt.NDArray, " N"],
+    rank_lo_quantile: float,
+    rank_hi_quantile: float,
+) -> tuple[jt.Float[npt.NDArray, " N"], jt.Float[npt.NDArray, " N"]]:
+    """Gaussian-CDF rank band under independence.
+
+    Treats each id's score as N(mean, std**2). Pairwise win probability
+    P(theta_j > theta_i) = Phi((mu_j - mu_i) / sqrt(sigma_i^2 + sigma_j^2)).
+    Rank of i = 1 + sum_{j != i} Bernoulli(p_ij), so under independence
+    expected_rank_i = 1 + sum p_ij and var_i = sum p_ij * (1 - p_ij). The
+    rank lo/hi is read off a Gaussian with that mean and std.
+    """
+    diff = mean_value[None, :] - mean_value[:, None]
+    var_sum = std[:, None] ** 2 + std[None, :] ** 2
+    se = np.sqrt(var_sum)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        p = np.where(se > 0, norm.cdf(diff / se), (diff > 0).astype(float))
+    np.fill_diagonal(p, 0.0)
+    expected_rank = 1.0 + p.sum(axis=1)
+    rank_std = np.sqrt((p * (1.0 - p)).sum(axis=1))
+    z_lo = norm.ppf(rank_lo_quantile)
+    z_hi = norm.ppf(rank_hi_quantile)
+    rank_lo = expected_rank + z_lo * rank_std
+    rank_hi = expected_rank + z_hi * rank_std
+    return rank_lo, rank_hi
+
+
+@beartype
 def aggregate(
     frames: list[pd.DataFrame],
     id_col: str,
@@ -62,13 +120,17 @@ def aggregate(
     rank_lo_quantile: float,
     rank_hi_quantile: float,
     uncertainty: str,
+    rank_spread_method: str,
+    rank_spread_n_samples: int,
 ) -> pd.DataFrame:
     """Align each seed onto the anchor seed's scale and aggregate per id.
 
     Anchor seed uses anchor_affine; other seeds LSQ-fit value_col onto the
     anchor's scaled values. Output std depends on `uncertainty`: "posterior"
     = sqrt(mean posterior variance), "seed" = sqrt(between-seed variance),
-    "total" = sqrt(both). Output is sorted highest-first.
+    "total" = sqrt(both). Rank lo/hi/std/spread are derived from the
+    aggregated (mean, std) via the chosen `rank_spread_method`
+    ("monte_carlo" or "analytic"). Output is sorted highest-first.
     """
     a0, b0 = anchor_affine
     anchor = frames[0]
@@ -146,16 +208,26 @@ def aggregate(
             f"uncertainty={uncertainty!r} must be 'posterior', 'seed', or 'total'",
         )
 
-    rank_matrix = np.full_like(value_matrix, np.nan)
-    for j in range(value_matrix.shape[1]):
-        col = value_matrix[:, j]
-        present = ~np.isnan(col)
-        if present.sum() == 0:
-            continue
-        rank_matrix[present, j] = np.argsort(np.argsort(-col[present])) + 1
-
-    rank_lo = np.nanquantile(rank_matrix, rank_lo_quantile, axis=1)
-    rank_hi = np.nanquantile(rank_matrix, rank_hi_quantile, axis=1)
+    if rank_spread_method == "monte_carlo":
+        rank_lo, rank_hi = rank_stats_monte_carlo(
+            mean_value=mean_value,
+            std=std,
+            n_samples=rank_spread_n_samples,
+            rank_lo_quantile=rank_lo_quantile,
+            rank_hi_quantile=rank_hi_quantile,
+        )
+    elif rank_spread_method == "analytic":
+        rank_lo, rank_hi = rank_stats_analytic(
+            mean_value=mean_value,
+            std=std,
+            rank_lo_quantile=rank_lo_quantile,
+            rank_hi_quantile=rank_hi_quantile,
+        )
+    else:
+        raise ValueError(
+            f"rank_spread_method={rank_spread_method!r} must be "
+            f"'monte_carlo' or 'analytic'",
+        )
     point_rank = np.argsort(np.argsort(-mean_value)) + 1
 
     return (

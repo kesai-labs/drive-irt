@@ -1,4 +1,4 @@
-"""1PL Item Response Theory ranking via Pyro variational inference."""
+"""1PL Item Response Theory ranking via Pyro variational inference or NUTS MCMC."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import pyro.distributions as dist
 import torch
 from beartype import beartype
 from pyro.infer import SVI, Trace_ELBO
+from pyro.infer.mcmc import MCMC, NUTS
 from scipy.special import expit
 
 from alpasim_metric.common.help import set_seed
@@ -24,6 +25,7 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 log = logging.getLogger(__name__)
 
 _PRIORS = ("vague", "hierarchical")
+_INFERENCE = ("svi", "mcmc")
 # Names of the four guide params we surface as point estimate + posterior std.
 # Same names as py-irt's 1PL guide so external code that reads them does not
 # need to change.
@@ -46,6 +48,9 @@ class OnePLIrt(RankingAlgorithm):
         vectorize_particles: bool,
         clip_norm: float,
         average_iterate_tail_percentage: float | None,
+        inference: str,
+        num_samples: int,
+        warmup_steps: int,
     ) -> None:
         """Rank subjects using a 1PL IRT model (Rasch).
 
@@ -54,36 +59,50 @@ class OnePLIrt(RankingAlgorithm):
 
         Args:
             threshold: Binarization cutoff for pass/fail responses.
-            epochs: Number of variational inference iterations.
-            lr: Initial learning rate for the Adam optimizer.
+            epochs: Number of variational inference iterations. Ignored
+                when inference == "mcmc".
+            lr: Initial learning rate for the Adam optimizer. SVI only.
             lr_decay: Per-epoch exponential decay factor (gamma in
-                pyro.optim.ExponentialLR).
+                pyro.optim.ExponentialLR). SVI only.
             priors: Prior family. "vague" uses Normal(0, 1) on ability and
                 Normal(0, 1e3) on difficulty. "hierarchical" adds a
                 Normal-Gamma hyperprior over the population mean and scale
                 of each axis.
-            log_every: Log training progress every N epochs.
+            log_every: Log training progress every N epochs. SVI only;
+                MCMC progress is handled by Pyro's MCMC progress bar.
             seed: Random seed for reproducibility.
             device: Torch device string, e.g. "cpu" or "cuda".
             num_particles: MC samples per ELBO gradient. Higher reduces
                 gradient noise (and seed-to-seed scatter) at linear cost.
+                SVI only.
             vectorize_particles: Vectorize the num_particles samples into a
                 batch dimension instead of a Python loop. Faster when
                 num_particles > 1; ignored when num_particles == 1.
+                SVI only.
             clip_norm: Per-step gradient-norm clip applied by ClippedAdam.
                 Loose values (e.g. 10) only kick in on rare exploding-gradient
                 draws under the hierarchical Gamma guide; tight values
-                (e.g. 1) regularize every step.
+                (e.g. 1) regularize every step. SVI only.
             average_iterate_tail_percentage: If set in (0, 1], take the
                 iterate average of the surfaced guide params over the last
                 fraction of epochs instead of snapshotting the lowest-ELBO
                 step. Tail averaging cancels SVI gradient noise; the
                 lowest-ELBO step is just the luckiest noise draw under
                 stochastic ELBO. Typical values: 0.1-0.2. None preserves
-                py-irt's best-loss snapshot.
+                py-irt's best-loss snapshot. SVI only.
+            inference: "svi" runs Pyro variational inference (the original
+                py-irt path). "mcmc" runs NUTS on the same model and reports
+                posterior sample mean as the point estimate and posterior
+                sample std as the uncertainty.
+            num_samples: Post-warmup NUTS draws. MCMC only.
+            warmup_steps: NUTS warmup iterations. MCMC only.
         """
         if priors not in _PRIORS:
             raise ValueError(f"priors must be one of {_PRIORS}, got {priors!r}")
+        if inference not in _INFERENCE:
+            raise ValueError(
+                f"inference must be one of {_INFERENCE}, got {inference!r}"
+            )
         if average_iterate_tail_percentage is not None and not (
             0.0 < average_iterate_tail_percentage <= 1.0
         ):
@@ -103,6 +122,9 @@ class OnePLIrt(RankingAlgorithm):
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
+        self.inference = inference
+        self.num_samples = num_samples
+        self.warmup_steps = warmup_steps
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -114,8 +136,9 @@ class OnePLIrt(RankingAlgorithm):
         """Fit a 1PL IRT model and rank subjects by latent ability.
 
         Returns subjects in best-first order. Difficulties are in the
-        caller's item_ids order, and uncertainty fields hold the
-        variational guide's posterior std on the same scale as the mean.
+        caller's item_ids order. Uncertainty fields hold the variational
+        guide's posterior std under inference="svi", or the posterior
+        sample std across NUTS draws under inference="mcmc".
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -140,6 +163,38 @@ class OnePLIrt(RankingAlgorithm):
         else:
             model_fn, guide_fn = _build_hierarchical(S, N, dev)
 
+        if self.inference == "mcmc":
+            abilities, ability_std, diff, diff_std = self._fit_mcmc(model_fn, data)
+        else:
+            abilities, ability_std, diff, diff_std = self._fit_svi(
+                model_fn, guide_fn, data
+            )
+
+        # Sort subjects descending by latent ability.
+        order = np.argsort(-abilities)
+
+        # Negative log-likelihood under the fitted means:
+        # P(correct) = sigmoid(ability - diff). 1e-12 keeps log(0) finite.
+        prob = expit(abilities[:, None] - diff[None, :])
+        log_lik = np.where(binary, np.log(prob + 1e-12), np.log(1 - prob + 1e-12))
+        self.best_loss = -float(log_lik.sum())
+
+        return RankingResult(
+            subject_ids=[subject_ids[i] for i in order],
+            scores=abilities[order],
+            item_ids=list(item_ids),
+            difficulties=diff.astype(np.float32),
+            score_uncertainty=ability_std[order].astype(np.float32),
+            difficulty_uncertainty=diff_std.astype(np.float32),
+        )
+
+    def _fit_svi(
+        self,
+        model_fn: Callable[[torch.Tensor], None],
+        guide_fn: Callable[[torch.Tensor], None],
+        data: torch.Tensor,
+    ) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray]:
+        """Run Pyro SVI and return (ability, ability_std, diff, diff_std)."""
         # ClippedAdam: plain Adam (matches py-irt) plus gradient-norm clipping
         # before each update. Without clipping, the hierarchical Gamma guide
         # occasionally NaN-ed under wide hyperpriors when an unlucky ELBO
@@ -197,27 +252,72 @@ class OnePLIrt(RankingAlgorithm):
         else:
             final_params = best_params
 
-        abilities = final_params["loc_ability"].numpy()
-        diff = final_params["loc_diff"].numpy()
-        ability_std = final_params["scale_ability"].numpy()
-        diff_std = final_params["scale_diff"].numpy()
+        return (
+            final_params["loc_ability"].numpy(),
+            final_params["scale_ability"].numpy(),
+            final_params["loc_diff"].numpy(),
+            final_params["scale_diff"].numpy(),
+        )
 
-        # Sort subjects descending by latent ability.
-        order = np.argsort(-abilities)
+    def _fit_mcmc(
+        self,
+        model_fn: Callable[[torch.Tensor], None],
+        data: torch.Tensor,
+    ) -> tuple[npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray]:
+        """Run NUTS and return (ability, ability_std, diff, diff_std).
 
-        # Negative log-likelihood under the fitted means:
-        # P(correct) = sigmoid(ability - diff). 1e-12 keeps log(0) finite.
-        prob = expit(abilities[:, None] - diff[None, :])
-        log_lik = np.where(binary, np.log(prob + 1e-12), np.log(1 - prob + 1e-12))
-        self.best_loss = -float(log_lik.sum())
+        Mirrors py_irt.models.one_param_logistic.OneParamLog.fit_MCMC: NUTS
+        with adapt_step_size=True over the same model_fn used by SVI.
+        Posterior sample mean of theta/b becomes the point estimate;
+        posterior sample std becomes the uncertainty.
+        """
+        nuts_kernel = NUTS(model_fn, adapt_step_size=True)
+        mcmc = MCMC(
+            nuts_kernel,
+            num_samples=self.num_samples,
+            warmup_steps=self.warmup_steps,
+        )
+        mcmc.run(data)
+        _log_mcmc_diagnostics(mcmc)
+        samples = mcmc.get_samples()
+        theta = samples["theta"]
+        b = samples["b"]
+        return (
+            theta.mean(0).cpu().numpy(),
+            theta.std(0).cpu().numpy(),
+            b.mean(0).cpu().numpy(),
+            b.std(0).cpu().numpy(),
+        )
 
-        return RankingResult(
-            subject_ids=[subject_ids[i] for i in order],
-            scores=abilities[order],
-            item_ids=list(item_ids),
-            difficulties=diff.astype(np.float32),
-            score_uncertainty=ability_std[order].astype(np.float32),
-            difficulty_uncertainty=diff_std.astype(np.float32),
+
+def _log_mcmc_diagnostics(mcmc: MCMC) -> None:
+    """Log per-site n_eff and r_hat plus total divergences and acceptance.
+
+    With num_chains=1, r_hat is Pyro's split-r-hat (chain split in halves),
+    so it is still informative for within-chain mixing. Aggregates n_eff
+    across coordinates so the line stays scannable; expand per-coordinate
+    via mcmc.summary() if a parameter looks suspect.
+    """
+    diag = mcmc.diagnostics()
+
+    div = diag.get("divergences", {})
+    n_div = sum(len(v) for v in div.values()) if isinstance(div, dict) else 0
+    acc = diag.get("acceptance rate", {})
+    acc_vals = list(acc.values()) if isinstance(acc, dict) else []
+    acc_avg = sum(acc_vals) / len(acc_vals) if acc_vals else float("nan")
+    log.info(f"NUTS diagnostics: divergences={n_div}, acceptance={acc_avg:.3f}")
+
+    for site, stats in diag.items():
+        # Skip kernel-level entries ("divergences", "acceptance rate") that
+        # share the top-level dict with per-site n_eff/r_hat.
+        if not isinstance(stats, dict) or "n_eff" not in stats:
+            continue
+        n_eff = stats["n_eff"]
+        r_hat = stats["r_hat"]
+        log.info(
+            f"  {site}: n_eff min={float(n_eff.min()):.0f} "
+            f"mean={float(n_eff.mean()):.0f}, "
+            f"r_hat max={float(r_hat.max()):.3f}"
         )
 
 
