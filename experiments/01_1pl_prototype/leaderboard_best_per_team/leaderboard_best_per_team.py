@@ -110,7 +110,7 @@ def _(
         f"n_seeds={board.n_seeds}, subjects={len(board.subjects)}, "
         f"items={len(board.items)}, uncertainty={uncertainty_mode}"
     )
-    return anchor_high_name, anchor_low_name, board, uncertainty_mode
+    return board, uncertainty_mode
 
 
 @app.cell(hide_code=True)
@@ -173,15 +173,7 @@ def _(mo):
 
 
 @app.cell
-def _(
-    anchor_high_name,
-    anchor_low_name,
-    board,
-    np,
-    plt,
-    subjects,
-    uncertainty_mode,
-):
+def _(board, np, plt, subjects, uncertainty_mode):
     _df = subjects
     _names = list(_df.index)
     _n = len(_names)
@@ -221,10 +213,8 @@ def _(
     _ax.set_ylabel("Rank Position")
     _ax.set_title("NavHard Leaderboard")
     _ax.text(
-        0.98, 0.02,
-        f"n teams {_n}\nn seeds {board.n_seeds}\n"
-        f"anchors: {anchor_low_name} -> 1000, {anchor_high_name} -> 1600\n"
-        f"uncertainty: {uncertainty_mode}",
+        0.12, 0.80,
+        f"n teams {_n}\nn seeds {board.n_seeds}\n",
         transform=_ax.transAxes,
         ha="right", va="bottom",
         fontsize=8,
