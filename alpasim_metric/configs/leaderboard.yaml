@@ -1,7 +1,7 @@
 _target_: alpasim_metric.leaderboard.Leaderboard
 directory: ???
-anchor_low: "Baseline: CV-1"
-anchor_high: "RAP-2"
+anchor_low: ???
+anchor_high: ???
 elo_low: 1000.0
 elo_high: 1600.0
 rank_lo_quantile: 0.025

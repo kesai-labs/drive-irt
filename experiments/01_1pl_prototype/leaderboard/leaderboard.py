@@ -83,15 +83,16 @@ def _(
     instantiate,
     team_name_to_eval_dir,
 ):
-    # The yaml carries friendly team names for readability; resolve to the
-    # eval_dir hashes that Leaderboard expects, then let Hydra build the
+    # The yaml requires anchor_low / anchor_high as the raw subject_ids
+    # (eval_dir hashes for NavHard). Pick anchors by friendly team name
+    # here and resolve to eval_dirs before letting Hydra build the
     # Leaderboard via _target_.
+    anchor_low_name = "Baseline: CV-1"
+    anchor_high_name = "RAP-2"
     cfg = OmegaConf.load(
         PROJECT_ROOT / "alpasim_metric/configs/leaderboard.yaml"
     )
     cfg.directory = str(MULTIRUN_DIR)
-    anchor_low_name = cfg.anchor_low
-    anchor_high_name = cfg.anchor_high
     cfg.anchor_low = team_name_to_eval_dir[anchor_low_name]
     cfg.anchor_high = team_name_to_eval_dir[anchor_high_name]
     board = instantiate(cfg)
