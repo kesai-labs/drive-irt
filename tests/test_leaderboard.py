@@ -140,6 +140,8 @@ def test_anchors_pin_to_elo_endpoints_in_single_seed(tmp_path):
         rank_lo_quantile=0.025,
         rank_hi_quantile=0.975,
         uncertainty="posterior",
+        rank_spread_method="monte_carlo",
+        rank_spread_n_samples=200,
     )
     s = board.subjects.set_index("subject_id")
     assert s.loc["low", "score"] == pytest.approx(1000.0)
@@ -158,6 +160,8 @@ def test_two_affine_aligned_seeds_recover_same_elo(tmp_path):
         rank_lo_quantile=0.025,
         rank_hi_quantile=0.975,
         uncertainty="seed",
+        rank_spread_method="monte_carlo",
+        rank_spread_n_samples=200,
     )
     s = board.subjects.set_index("subject_id")
     assert s.loc["S0", "score"] == pytest.approx(1000.0)
@@ -177,6 +181,8 @@ def test_uncertainty_modes_select_the_right_variance(tmp_path):
         elo_high=1600.0,
         rank_lo_quantile=0.025,
         rank_hi_quantile=0.975,
+        rank_spread_method="monte_carlo",
+        rank_spread_n_samples=200,
     )
     board_post = Leaderboard(uncertainty="posterior", **common)
     board_seed = Leaderboard(uncertainty="seed", **common)
@@ -206,6 +212,8 @@ def test_uncertainty_enum_member_accepted(tmp_path):
         rank_lo_quantile=0.025,
         rank_hi_quantile=0.975,
         uncertainty=Uncertainty.SEED,
+        rank_spread_method="monte_carlo",
+        rank_spread_n_samples=200,
     )
     assert board.n_seeds == 2
 
@@ -222,6 +230,8 @@ def test_invalid_uncertainty_string_raises(tmp_path):
             rank_lo_quantile=0.025,
             rank_hi_quantile=0.975,
             uncertainty="bogus",
+            rank_spread_method="monte_carlo",
+            rank_spread_n_samples=200,
         )
 
 
@@ -241,6 +251,8 @@ def test_missing_anchor_raises_keyerror(tmp_path):
             rank_lo_quantile=0.025,
             rank_hi_quantile=0.975,
             uncertainty="seed",
+            rank_spread_method="monte_carlo",
+            rank_spread_n_samples=200,
         )
 
 
@@ -260,6 +272,8 @@ def test_identical_anchor_scores_raises(tmp_path):
             rank_lo_quantile=0.025,
             rank_hi_quantile=0.975,
             uncertainty="seed",
+            rank_spread_method="monte_carlo",
+            rank_spread_n_samples=200,
         )
 
 
@@ -280,6 +294,8 @@ def test_negative_slope_anchor_mapping_raises(tmp_path):
             rank_lo_quantile=0.025,
             rank_hi_quantile=0.975,
             uncertainty="seed",
+            rank_spread_method="monte_carlo",
+            rank_spread_n_samples=200,
         )
 
 
@@ -297,6 +313,8 @@ def test_too_few_common_ids_between_seeds_raises(tmp_path):
             rank_lo_quantile=0.025,
             rank_hi_quantile=0.975,
             uncertainty="seed",
+            rank_spread_method="monte_carlo",
+            rank_spread_n_samples=200,
         )
 
 
@@ -311,6 +329,8 @@ def test_empty_directory_raises_filenotfound(tmp_path):
             rank_lo_quantile=0.025,
             rank_hi_quantile=0.975,
             uncertainty="seed",
+            rank_spread_method="monte_carlo",
+            rank_spread_n_samples=200,
         )
 
 
@@ -325,6 +345,8 @@ def test_subjects_sorted_best_first_with_contiguous_ranks(tmp_path):
         rank_lo_quantile=0.025,
         rank_hi_quantile=0.975,
         uncertainty="seed",
+        rank_spread_method="monte_carlo",
+        rank_spread_n_samples=200,
     )
     # Best (highest score) first, ranks are contiguous 1..N.
     assert list(board.subjects["rank"]) == [1, 2, 3]

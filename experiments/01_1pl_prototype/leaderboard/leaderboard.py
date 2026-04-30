@@ -111,8 +111,11 @@ def _(mo):
 
     Subjects best-first. `score` is the Elo on the pinned scale;
     `score_std` is determined by the `uncertainty` setting in the yaml
-    (posterior, seed, or total); `rank_lo` / `rank_hi` are the 2.5% /
-    97.5% quantiles of per-seed ranks.
+    (posterior, seed, or total). `rank_lo` / `rank_hi` are the best and
+    worst plausible position for the subject, derived from `score_std`
+    via the `rank_spread_method` selected in the yaml (`monte_carlo`
+    samples `N(score, score_std**2)` and ranks within draws; `analytic`
+    uses the Gaussian-CDF pairwise win formula under independence).
     """)
     return
 
@@ -124,7 +127,7 @@ def _(board, eval_dir_to_team_name):
         lambda eid: eval_dir_to_team_name.get(eid, eid)
     )
     subjects = subjects.set_index("subject_id")
-    subjects
+    subjects[["score", "score_std", "rank", "rank_lo", "rank_hi"]]
     return (subjects,)
 
 
@@ -135,6 +138,9 @@ def _(mo):
 
     Items hardest-first. The anchor seed's difficulty scale is the
     reference (no chess pinning); other seeds are LSQ-aligned to it.
+    `rank_lo` / `rank_hi` are the hardest and easiest plausible position
+    for the route, derived from `difficulty_std` via the same
+    `rank_spread_method` as subjects.
     """)
     return
 
@@ -142,7 +148,7 @@ def _(mo):
 @app.cell
 def _(board):
     items = board.items.set_index("item_id")
-    items
+    items[["difficulty", "difficulty_std", "rank", "rank_lo", "rank_hi"]]
     return
 
 
@@ -153,8 +159,8 @@ def _(mo):
 
     Lollipop chart sorted by Elo (best at top). Marker is the mean Elo;
     horizontal bar spans `score_std` (whichever uncertainty mode the yaml
-    selected). The `rank_lo` / `rank_hi` numbers in the right margin show
-    the 95% rank CI from per-seed ranks.
+    selected). The right-margin `[rank_lo, rank_hi]` is the rank band
+    derived from `score_std` via the configured `rank_spread_method`.
     """)
     return
 

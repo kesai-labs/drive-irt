@@ -23,25 +23,19 @@ log = logging.getLogger(__name__)
 
 _EPS = 1e-6
 _AB_MAX = 50.0
-# Surfaced guide params eligible for tail averaging. _LOCAL is always
-# present; _GLOBAL only when discrimination is learned.
-_LOCAL_SURFACED = ("theta_loc", "theta_scale", "delta_loc", "delta_scale")
-_GLOBAL_SURFACED = ("a_loc", "a_scale")
+# Surfaced guide params eligible for tail averaging.
+_SURFACED = ("theta_loc", "theta_scale", "delta_loc", "delta_scale")
 
 
 class Beta3Irt(RankingAlgorithm):
     """Rank subjects using the Beta^3-IRT model.
 
     Continuous scores in (0, 1) are modelled directly, with no
-    binarization step.
+    binarization step. Per-item discrimination is pinned at 1, reducing
+    the model to a 2-parameter Beta likelihood on ability and difficulty.
 
     Args:
-        a_prior_mean: Prior mean for discrimination parameters.
-        a_prior_std: Prior standard deviation for discrimination parameters.
-        fixed_a: If True, fix discrimination at a_prior_mean (no learning).
         epochs: Number of SVI iterations.
-        local_iter: Local VI updates per global step. Only used when
-            fixed_a is False.
         lr: Learning rate for the Adam optimizer.
         log_every: Log training progress every N epochs.
         seed: Random seed for reproducibility.
@@ -66,11 +60,7 @@ class Beta3Irt(RankingAlgorithm):
     @beartype
     def __init__(
         self,
-        a_prior_mean: float,
-        a_prior_std: float,
-        fixed_a: bool,
         epochs: int,
-        local_iter: int,
         lr: float,
         log_every: int,
         seed: int,
@@ -87,11 +77,7 @@ class Beta3Irt(RankingAlgorithm):
                 "average_iterate_tail_percentage must be in (0, 1] or None, "
                 f"got {average_iterate_tail_percentage!r}"
             )
-        self.a_prior_mean = a_prior_mean
-        self.a_prior_std = a_prior_std
-        self.fixed_a = fixed_a
         self.epochs = epochs
-        self.local_iter = local_iter
         self.lr = lr
         self.log_every = log_every
         self.seed = seed
@@ -160,26 +146,14 @@ class Beta3Irt(RankingAlgorithm):
             # prior built above.
             delta = pyro.sample("delta", dist.Beta(delta_a, delta_b).to_event(1))
 
-            # a_n: discrimination. Either fixed for ablations or learned.
-            if self.fixed_a:
-                a = torch.full((N,), self.a_prior_mean, device=dev)
-            else:
-                a = pyro.sample(
-                    "a",
-                    dist.Normal(
-                        torch.full((N,), self.a_prior_mean, device=dev),
-                        torch.full((N,), self.a_prior_std, device=dev),
-                    ).to_event(1),
-                )
-
             # Broadcast theta over items and delta over subjects so
             # alpha and beta both get full [S, N] shape.
             t = theta.unsqueeze(-1).clamp(_EPS, 1 - _EPS)  # [S, 1]
             d = delta.unsqueeze(-2).clamp(_EPS, 1 - _EPS)  # [1, N]
-            # Beta likelihood with the Beta3-IRT parameterization.
-            # Clamp the powered ratios to avoid NaN/Inf during training.
-            alpha = ((t / d) ** a).clamp(_EPS, _AB_MAX)  # [S, N]
-            beta = (((1 - t) / (1 - d)) ** a).clamp(_EPS, _AB_MAX)
+            # Beta likelihood with discrimination pinned at 1. Clamp the
+            # ratios to avoid NaN/Inf when t/d or (1-t)/(1-d) blow up.
+            alpha = (t / d).clamp(_EPS, _AB_MAX)  # [S, N]
+            beta = ((1 - t) / (1 - d)).clamp(_EPS, _AB_MAX)
 
             pyro.sample("obs", dist.Beta(alpha, beta).to_event(2), obs=data)
 
@@ -216,22 +190,9 @@ class Beta3Irt(RankingAlgorithm):
                 ),
             )
 
-            # Discrimination is real-valued, so no transform needed.
-            if not self.fixed_a:
-                a_loc = pyro.param("a_loc", torch.ones(N, device=dev))
-                # Original implementation uses softplus(0.5) (~0.97) as
-                # the initial scale. We replicate that here.
-                a_scale = pyro.param(
-                    "a_scale",
-                    torch.nn.functional.softplus(torch.ones(N, device=dev) * 0.5),
-                    constraint=dist.constraints.positive,
-                )
-                pyro.sample("a", dist.Normal(a_loc, a_scale).to_event(1))
-
         # ClippedAdam: plain Adam (matches the original Beta3-IRT recipe)
         # plus gradient-norm clipping before each update, guarding against
-        # the rare exploding-gradient draws that the powered Beta likelihood
-        # can produce.
+        # the rare exploding-gradient draws the Beta likelihood can produce.
         optim = pyro.optim.ClippedAdam({"lr": self.lr, "clip_norm": self.clip_norm})
         elbo = JitTrace_ELBO(
             num_particles=self.num_particles,
@@ -239,21 +200,8 @@ class Beta3Irt(RankingAlgorithm):
         )
         svi = SVI(model, guide, optim, loss=elbo)
 
-        # Parameter groups for hierarchical updates (the Hierarchy_SVI
-        # idea from the original paper). _LOCAL_SURFACED holds per-subject
-        # and per-item params; _GLOBAL_SURFACED holds the shared
-        # discrimination params, updated less often than the locals.
-        surfaced = _LOCAL_SURFACED + (() if self.fixed_a else _GLOBAL_SURFACED)
-
-        def _set_requires_grad(names: tuple[str, ...], value: bool) -> None:
-            # Access the unconstrained leaf tensor so requires_grad_
-            # works even for constrained params (positive scales).
-            store = pyro.get_param_store()
-            for n in names:
-                store._params[n].requires_grad_(value)
-
         # Touch the guide once so every param is registered before we
-        # start flipping requires_grad flags or snapshotting params.
+        # start snapshotting params.
         guide(data)
 
         # tail_start = first epoch index whose params join the iterate
@@ -269,23 +217,7 @@ class Beta3Irt(RankingAlgorithm):
         sum_params: dict[str, torch.Tensor] = {}
         tail_count = 0
         for epoch in range(self.epochs):
-            if not self.fixed_a:
-                # Local phase: update ability and difficulty, freeze
-                # discrimination. Repeated local_iter times so the
-                # local posterior tracks the current global params.
-                _set_requires_grad(_GLOBAL_SURFACED, False)
-                _set_requires_grad(_LOCAL_SURFACED, True)
-                for _ in range(self.local_iter):
-                    svi.step(data)
-
-                # Global phase: one step on discrimination only.
-                _set_requires_grad(_LOCAL_SURFACED, False)
-                _set_requires_grad(_GLOBAL_SURFACED, True)
-                loss = svi.step(data)
-            else:
-                # When discrimination is fixed there is no hierarchy:
-                # plain SVI on the local params is enough.
-                loss = svi.step(data)
+            loss = svi.step(data)
 
             if loss < best_loss:
                 best_loss = loss
@@ -293,10 +225,10 @@ class Beta3Irt(RankingAlgorithm):
                     # Match py-irt: the SVI step with lowest training loss
                     # wins, not the last. Detach + clone so subsequent steps
                     # do not mutate the snapshot in place.
-                    for name in surfaced:
+                    for name in _SURFACED:
                         best_params[name] = pyro.param(name).detach().cpu().clone()
             if tail_start is not None and epoch >= tail_start:
-                for name in surfaced:
+                for name in _SURFACED:
                     p = pyro.param(name).detach().cpu().clone()
                     if name in sum_params:
                         sum_params[name].add_(p)
@@ -306,15 +238,10 @@ class Beta3Irt(RankingAlgorithm):
             if (epoch + 1) % self.log_every == 0 or epoch == 0:
                 log.info(f"Beta3-IRT epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
 
-        if not self.fixed_a:
-            # Restore grads on every param so downstream introspection
-            # (e.g. logging) works without surprises.
-            _set_requires_grad((*_LOCAL_SURFACED, *_GLOBAL_SURFACED), True)
-
         self.min_train_loss = best_loss
 
         if tail_start is not None:
-            final_params = {name: sum_params[name] / tail_count for name in surfaced}
+            final_params = {name: sum_params[name] / tail_count for name in _SURFACED}
 
             # When tail averaging is enabled, the returned parameters are not
             # the parameters from the minimum-loss training step. Evaluate the
@@ -322,17 +249,17 @@ class Beta3Irt(RankingAlgorithm):
             # returned fit, while still preserving the optimization minimum
             # separately in self.min_train_loss.
             original_params = {
-                name: pyro.param(name).detach().clone() for name in surfaced
+                name: pyro.param(name).detach().clone() for name in _SURFACED
             }
             with torch.no_grad():
-                for name in surfaced:
+                for name in _SURFACED:
                     current = pyro.param(name)
                     current.copy_(final_params[name].to(current))
             try:
                 self.best_loss = svi.evaluate_loss(data)
             finally:
                 with torch.no_grad():
-                    for name in surfaced:
+                    for name in _SURFACED:
                         pyro.param(name).copy_(original_params[name])
         else:
             final_params = best_params

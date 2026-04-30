@@ -268,6 +268,8 @@ NUTS MCMC alternative to the SVI fit (`inference: mcmc` in [1pl_irt.yaml](../../
 
 [mcmc_hp_sweep.sh](mcmc_hp/mcmc_hp_sweep.sh) is a Hydra multirun over `num_samples` $\in$ {500, 1000, 2000} $\times$ `warmup_steps` $\in$ {50, 100, 200, 500}. To keep walltime measurements free of joblib contention the launcher is pinned to `n_jobs=1` (sequential); bump it for faster turnaround when only loss matters. Walltime is captured by [`__main__.py`](../../alpasim_metric/__main__.py) around `metric.rank()` (with `torch.cuda.synchronize` when relevant) and written to `walltime.txt` next to `loss.txt`. The notebook ([mcmc_hp.py](mcmc_hp/mcmc_hp.py)) joins per-cell `loss.txt`, `walltime.txt`, and the resolved Hydra config, then pivots into `warmup_steps` $\times$ `num_samples` grids for loss and walltime.
 
+**Findings:** Slow and not worth it.
+
 ## 1.12. leaderboard_best_per_team
 
-Most teams submit multiple times. Treating each submission as an independent subject inflates the row count and lets a single team dominate the latent ability distribution. This sub-experiment keeps only each team's highest-scoring submission and reruns the seed and temporal analyses, isolating the team-level signal.
+Most teams submit multiple times. Treating each submission as an independent subject inflates the row count and lets a single team dominate the latent ability distribution. This sub-experiment keeps only each team's highest-scoring submission and reruns the seed.
