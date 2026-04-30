@@ -85,9 +85,21 @@ class Leaderboard:
             )
         theta_low = float(anchor_subj.loc[sids == anchor_low, "score"].iloc[0])
         theta_high = float(anchor_subj.loc[sids == anchor_high, "score"].iloc[0])
-        if theta_high == theta_low:
+        theta_delta = theta_high - theta_low
+        elo_delta = elo_high - elo_low
+        if theta_delta == 0:
             raise ValueError(
                 "anchor_low and anchor_high have identical scores in anchor seed",
+            )
+        if elo_delta == 0:
+            raise ValueError(
+                "elo_low and elo_high must be different to define a non-degenerate scale",
+            )
+        if theta_delta * elo_delta < 0:
+            raise ValueError(
+                "anchor mapping must be monotone: "
+                f"theta_high - theta_low ({theta_delta}) and "
+                f"elo_high - elo_low ({elo_delta}) must have the same sign"
             )
         a0_subj, b0_subj = anchor_affine(theta_low, theta_high, elo_low, elo_high)
 
