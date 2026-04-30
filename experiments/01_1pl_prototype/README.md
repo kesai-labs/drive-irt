@@ -12,7 +12,8 @@
   - [1.8. rank\_stability\_old\_leaderboard](#18-rank_stability_old_leaderboard)
   - [1.9. rank\_change](#19-rank_change)
   - [1.10. leaderboard](#110-leaderboard)
-  - [1.11. leaderboard\_best\_per\_team](#111-leaderboard_best_per_team)
+  - [1.11. mcmc\_hp](#111-mcmc_hp)
+  - [1.12. leaderboard\_best\_per\_team](#112-leaderboard_best_per_team)
 
 A first end-to-end pass at 1PL-IRT (Rasch) ranking on NavHard, asking the basic questions you should ask before trusting any latent-variable leaderboard: is the fit reasonable, are the estimates stable, do they actually disagree with the simple baseline, and how do those answers shift under different framings of the data.
 
@@ -261,6 +262,12 @@ Headline at `uncertainty: seed`:
 - Rank CIs are mostly width-0 (a single integer rank); the visible rank ambiguity comes in tight clusters of 4-5 mutually-tied subjects (ranks 28-31, 32-35, 60-65, 66-70).
 - Item ranks have huge CIs at the hard end (top 50 items all within one std of each other in difficulty); the easy end is pinned, matching the boundary-effects prediction in [07_ranking_uncertainty_quantification.md](../../docs/preliminary/07_ranking_uncertainty_quantification.md).
 
-## 1.11. leaderboard_best_per_team
+## 1.11. mcmc_hp
+
+NUTS MCMC alternative to the SVI fit (`inference: mcmc` in [1pl_irt.yaml](../../alpasim_metric/configs/ranking_algorithms/1pl_irt.yaml)). Sweeps `num_samples` $\times$ `warmup_steps` on the NavHard leaderboard with `priors: vague` (matching py-irt's `fit_MCMC`, and avoiding the centered-hierarchical funnel that NUTS handles poorly).
+
+[mcmc_hp_sweep.sh](mcmc_hp/mcmc_hp_sweep.sh) is a Hydra multirun over `num_samples` $\in$ {500, 1000, 2000} $\times$ `warmup_steps` $\in$ {50, 100, 200, 500}. To keep walltime measurements free of joblib contention the launcher is pinned to `n_jobs=1` (sequential); bump it for faster turnaround when only loss matters. Walltime is captured by [`__main__.py`](../../alpasim_metric/__main__.py) around `metric.rank()` (with `torch.cuda.synchronize` when relevant) and written to `walltime.txt` next to `loss.txt`. The notebook ([mcmc_hp.py](mcmc_hp/mcmc_hp.py)) joins per-cell `loss.txt`, `walltime.txt`, and the resolved Hydra config, then pivots into `warmup_steps` $\times$ `num_samples` grids for loss and walltime.
+
+## 1.12. leaderboard_best_per_team
 
 Most teams submit multiple times. Treating each submission as an independent subject inflates the row count and lets a single team dominate the latent ability distribution. This sub-experiment keeps only each team's highest-scoring submission and reruns the seed and temporal analyses, isolating the team-level signal.

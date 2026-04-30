@@ -6,14 +6,4 @@ myst:
 
 # Alpasim Metric
 
-Documentation accompanying the [alpasim-metric](https://github.com/ln2697/alpasim-metric) repository.
-
-## Contents
-
-```{toctree}
-:maxdepth: 2
-:numbered: 3
-:glob:
-
-preliminary/*
-```
+Documentation accompanying the research process to develop a metric for Alpasim competion.
