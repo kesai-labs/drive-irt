@@ -39,10 +39,10 @@ alpasim_metric = { path = "<path_to_alpasim_metric>", editable = true }
 
 ```python
 from alpasim_metric import AlpasimMetric
-from alpasim_metric.datasets import SyntheticDataset
+from alpasim_metric.datasets import IRTSyntheticDataset
 from alpasim_metric.ranking_algorithms import OnePLIrt
 
-dataset = SyntheticDataset(n_subjects=20, n_items=100, seed=0)
+dataset = IRTSyntheticDataset(n_subjects=20, n_items=100, seed=0)
 dataset.load()
 
 algo = OnePLIrt(epochs=200, lr=0.1, priors="hierarchical", device="cuda")

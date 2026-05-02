@@ -1,0 +1,9 @@
+_target_: alpasim_metric.datasets.ZeroInflatedSyntheticDataset
+
+# Beta3-IRT base draw with i.i.d. 15% Bernoulli zero-spike layered on
+# top. Used by 06_bad_data to stress-test models against catastrophic-
+# failure noise on a boundary-hugging continuous distribution.
+n_subjects: 30
+n_items: 120
+seed: 0
+zero_inflation_rate: 0.15

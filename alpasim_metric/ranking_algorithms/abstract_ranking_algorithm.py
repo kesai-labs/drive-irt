@@ -33,6 +33,11 @@ class RankingResult:
             item_ids.
         score_uncertainty: Posterior std of scores, or None.
         difficulty_uncertainty: Posterior std of difficulties, or None.
+        discriminations: Per-item discrimination (slope) for 2PL-style
+            models. None for algorithms that do not estimate it.
+            Aligned with item_ids.
+        discrimination_uncertainty: Posterior std of discriminations,
+            or None.
     """
 
     subject_ids: list[str]
@@ -41,6 +46,8 @@ class RankingResult:
     difficulties: jt.Float[npt.NDArray, " N"]
     score_uncertainty: jt.Float[npt.NDArray, " S"] | None = None
     difficulty_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
+    discriminations: jt.Float[npt.NDArray, " N"] | None = None
+    discrimination_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
 
     def save(self, directory: Path) -> None:
         """Write the result to ranking.csv and item_params.csv.
@@ -64,13 +71,19 @@ class RankingResult:
             ranking_cols["score_std"] = self.score_uncertainty
         pd.DataFrame(ranking_cols).to_csv(directory / "ranking.csv", index=False)
 
-        # Item parameters: item_id, difficulty, optional difficulty_std.
+        # Item parameters: item_id, difficulty, and optional std /
+        # discrimination columns. Discrimination is only present for 2PL-
+        # style algorithms; absence means a 1PL-equivalent slope of 1.
         item_cols: dict[str, object] = {
             "item_id": self.item_ids,
             "difficulty": self.difficulties,
         }
         if self.difficulty_uncertainty is not None:
             item_cols["difficulty_std"] = self.difficulty_uncertainty
+        if self.discriminations is not None:
+            item_cols["discrimination"] = self.discriminations
+        if self.discrimination_uncertainty is not None:
+            item_cols["discrimination_std"] = self.discrimination_uncertainty
         pd.DataFrame(item_cols).to_csv(directory / "item_params.csv", index=False)
 
     @classmethod
@@ -103,6 +116,16 @@ class RankingResult:
             difficulty_uncertainty=(
                 item_df["difficulty_std"].to_numpy(dtype=np.float32)
                 if "difficulty_std" in item_df.columns
+                else None
+            ),
+            discriminations=(
+                item_df["discrimination"].to_numpy(dtype=np.float32)
+                if "discrimination" in item_df.columns
+                else None
+            ),
+            discrimination_uncertainty=(
+                item_df["discrimination_std"].to_numpy(dtype=np.float32)
+                if "discrimination_std" in item_df.columns
                 else None
             ),
         )
