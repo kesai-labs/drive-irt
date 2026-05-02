@@ -14,6 +14,7 @@
   - [1.10. leaderboard](#110-leaderboard)
   - [1.11. mcmc\_hp](#111-mcmc_hp)
   - [1.12. leaderboard\_best\_per\_team](#112-leaderboard_best_per_team)
+  - [1.13. fit\_accuracy](#113-fit_accuracy)
 
 A first end-to-end pass at 1PL-IRT (Rasch) ranking on NavHard, asking the basic questions you should ask before trusting any latent-variable leaderboard: is the fit reasonable, are the estimates stable, do they actually disagree with the simple baseline, and how do those answers shift under different framings of the data.
 
@@ -299,3 +300,25 @@ Most teams submit multiple times. Treating each submission as an independent sub
 | static_planner      | 1166.498214874  | 66.8489780707 | 21   | 21      | 23      |
 | Baseline: MLP       | 1166.487113641  | 66.9848054031 | 22   | 21      | 23      |
 | Baseline: CV        | 1002.0540937609 | 88.9033262402 | 23   | 22      | 23      |
+
+## 1.13. fit_accuracy
+
+How well does the 1PL Bernoulli likelihood reproduce the binarized leaderboard at the default config? The fit binarizes each cell at `threshold` (default 0.7) and models $Y_{s,n} \sim \mathrm{Bernoulli}(\sigma(\theta_s - \delta_n))$; this sub-experiment reads back $\theta, \delta$, recomputes $p_{s,n} = \sigma(\theta_s - \delta_n)$, and reports cell-level classification metrics, calibration, and per-row breakdowns at a single seed.
+
+[fit_accuracy_sweep.sh](fit_accuracy/fit_accuracy_sweep.sh) runs one seed at the default `1pl_irt.yaml`. The notebook ([fit_accuracy.py](fit_accuracy/fit_accuracy.py)) reports headline metrics, predicted-probability and reliability diagrams, an ROC curve, and per-subject / per-route accuracy + F1 tables sorted worst-fit-first.
+
+| metric    |  value |
+| --------- | -----: |
+| accuracy  | 0.8722 |
+| log_loss  | 0.2861 |
+| brier     | 0.0899 |
+| precision | 0.6978 |
+| recall    | 0.4447 |
+| f1        | 0.5432 |
+| auroc     | 0.8959 |
+
+**Findings:**
+
+- AUROC 0.896 says the model orders pass and fail cells well; the threshold-free ranking is solid.
+- Recall (0.44) is well below precision (0.70): at the 0.5 decision boundary 1PL under-predicts the positive class. F1 = 0.54 is the more honest summary on this imbalanced binarization than 87% accuracy.
+- The ranking ability (AUROC) and the calibration at the 0.5 cutoff (recall) come apart: tuning the decision boundary, or shifting the binarization `threshold`, would move accuracy / F1 without changing AUROC.

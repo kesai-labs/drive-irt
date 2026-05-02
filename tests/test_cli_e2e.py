@@ -42,6 +42,11 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
             True,
         ),
         (
+            "2pl_irt",
+            ["ranking_algorithms.epochs=10", "ranking_algorithms.device=cpu"],
+            True,
+        ),
+        (
             "beta3_irt",
             [
                 "ranking_algorithms.epochs=10",

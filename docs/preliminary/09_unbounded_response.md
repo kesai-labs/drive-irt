@@ -24,34 +24,36 @@ Fitting is straightforward: the log-likelihood is Gaussian, so SVI with Normal g
 
 The limitation: log-normal IRT still has no answer for the no-infraction case. A planner completing a scene without incident must either be excluded, capped, or imputed, all of which bias ability estimates upward for the best planners.
 
-## Survival IRT
+## Poisson IRT
 
-The no-infraction case is not missing data. It is a right-censored observation: the true km/infraction is at least the scene length $L$. The principled treatment models the infraction as a Poisson process along the route.
+A second observable on the same data sidesteps the censoring question entirely: the infraction count itself. More infractions are unambiguously worse, and zero infractions is a regular outcome of the model rather than a special case. Counts are integer-valued, non-negative, and unbounded above, so the response space matches what we need.
 
 The infraction rate for planner $s$ on route $n$ is:
 
 $$\lambda_{s,n} = \exp(\beta_n - \theta_s)$$
 
-Under a homogeneous Poisson process, the distance to the first infraction follows:
+so higher $\theta_s$ shrinks the rate (an able planner incurs fewer infractions) and higher $\beta_n$ inflates it (a harder route triggers more infractions). Under a homogeneous Poisson process along a route of length $L_n$, the count of infractions follows:
 
-$$X_{s,n} \mid \lambda_{s,n} \sim \mathrm{Exponential}(\lambda_{s,n})$$
+$$Y_{s,n} \mid \lambda_{s,n}, L_n \sim \mathrm{Poisson}(\lambda_{s,n} L_n)$$
 
-The two observation types enter the likelihood separately:
+The likelihood has a single closed form, with no censored branch:
 
 | Observation | Likelihood contribution |
 |---|---|
-| Infraction at $x$ km: $X_{s,n} = x$ | $\lambda_{s,n} \, e^{-\lambda_{s,n} x}$ |
-| No infraction on $L$-km scene: $X_{s,n} > L$ | $e^{-\lambda_{s,n} L}$ |
+| $Y_{s,n} = y$ infractions on an $L$-km scene | $\dfrac{(\lambda_{s,n} L)^y \, e^{-\lambda_{s,n} L}}{y!}$ |
 
-The no-infraction scene contributes the probability that the planner survived to the end of the route, $e^{-\lambda_{s,n} L}$. This probability is larger when $\lambda_{s,n}$ is small (able planner on easy route). A 50-km clean scene provides much stronger evidence of ability than a 5-km clean scene: the scene length $L$ enters the likelihood directly, so variable-length scenes are handled without modification.
+Zero infractions ($Y_{s,n} = 0$) reduces to $e^{-\lambda_{s,n} L}$, the same survival probability a censored exponential treatment would carry as a separate observation type. Folding it into the Poisson likelihood is what removes the special case: clean scenes are just regular Poisson draws, and the implementation needs no per-cell branching on whether an infraction occurred.
 
-The expected response is $\mathbb{E}[X_{s,n}] = 1 / \lambda_{s,n} = e^{\theta_s - \beta_n}$, which matches the log-normal model. The two models agree on the mean structure but differ in what they do with the upper tail: log-normal ignores it, survival IRT uses it.
+The expected response is $\mathbb{E}[Y_{s,n}] = \lambda_{s,n} L_n$, so on a fixed-length scene a planner with $\theta_s = 2$ on a route with $\beta_n = 1$ is expected to incur $e^{-1} \approx 0.37\times$ as many infractions as a planner who matches the route difficulty exactly.
 
-An additional observable per cell is required: whether an infraction occurred and the scene length $L$.
+Variable scene lengths enter the likelihood as exposure: a longer scene is more informative because the rate multiplies through more route. The same model used for fixed-length toy datasets generalises to scenes of differing length without modification.
+
+An additional observable per cell is required: the integer count of infractions and (when scene lengths vary) the scene length $L_n$.
 
 ## Conclusions
 
-The choice between these approaches depends on how often planners complete scenes without any infraction. If the route set is hard enough that most planners incur at least one infraction per scene, log-normal IRT is a sufficient drop-in with no loss relative to survival IRT. If capable planners routinely drive scenes clean, the censored observations carry meaningful signal and survival IRT is needed to avoid systematically underestimating top-planner ability. The transform approaches avoid model changes but compress the top of the ranking by construction.
+- Poisson IRT is the more general fit for AV infraction data. It models the count directly, zero infractions is a regular Poisson outcome (no censoring machinery), and variable scene lengths fold in as exposure. Reach for it whenever capable planners routinely drive scenes clean, since those zeros are otherwise discarded or imputed and bias ability downward for the best planners.
+- Log-normal IRT is a sufficient drop-in when the route set is hard enough that most planners incur at least one infraction per scene. The no-infraction case is rare, log km/infraction is approximately Gaussian, and the model reuses the SVI machinery from 1PL with only a change of input variable.
 
 ## References
 

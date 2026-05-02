@@ -63,6 +63,12 @@ def main(cfg: DictConfig) -> None:
     if hasattr(ranking_algorithm, "best_loss"):
         (output_dir / "loss.txt").write_text(f"{ranking_algorithm.best_loss:.6f}\n")
 
+    if hasattr(ranking_algorithm, "gamma_posterior_loc"):
+        (output_dir / "gamma.txt").write_text(
+            f"loc={ranking_algorithm.gamma_posterior_loc:.6f}\n"
+            f"scale={ranking_algorithm.gamma_posterior_scale:.6f}\n"
+        )
+
 
 if __name__ == "__main__":
     main()
