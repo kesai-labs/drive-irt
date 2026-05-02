@@ -69,6 +69,39 @@ def main(cfg: DictConfig) -> None:
             f"scale={ranking_algorithm.gamma_posterior_scale:.6f}\n"
         )
 
+    if hasattr(ranking_algorithm, "phi_posterior_loc"):
+        (output_dir / "phi.txt").write_text(
+            f"loc={ranking_algorithm.phi_posterior_loc:.6f}\n"
+            f"scale={ranking_algorithm.phi_posterior_scale:.6f}\n"
+        )
+
+    # Zero-inflation pi0 posterior: per-item arrays go to pi0.csv with
+    # the dataset's item ids; a global scalar collapses to a 1-row CSV
+    # with an "global" sentinel id so downstream loaders can reuse the
+    # same path.
+    if hasattr(ranking_algorithm, "pi0_loc"):
+        import pandas as pd  # noqa: PLC0415  -- local import keeps __main__ light
+
+        pi0_loc = ranking_algorithm.pi0_loc
+        pi0_scale = ranking_algorithm.pi0_scale
+        if getattr(pi0_loc, "ndim", 0) == 0:
+            pi0_df = pd.DataFrame(
+                {
+                    "item_id": ["__global__"],
+                    "pi0_loc": [float(pi0_loc)],
+                    "pi0_scale": [float(pi0_scale)],
+                }
+            )
+        else:
+            pi0_df = pd.DataFrame(
+                {
+                    "item_id": list(dataset.item_ids),
+                    "pi0_loc": pi0_loc,
+                    "pi0_scale": pi0_scale,
+                }
+            )
+        pi0_df.to_csv(output_dir / "pi0.csv", index=False)
+
 
 if __name__ == "__main__":
     main()

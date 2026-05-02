@@ -54,6 +54,30 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
             ],
             True,
         ),
+        (
+            "beta_irt",
+            [
+                "ranking_algorithms.epochs=10",
+                "ranking_algorithms.device=cpu",
+            ],
+            True,
+        ),
+        (
+            "beta_bernoulli",
+            [
+                "ranking_algorithms.epochs=10",
+                "ranking_algorithms.device=cpu",
+            ],
+            True,
+        ),
+        (
+            "beta3_bernoulli",
+            [
+                "ranking_algorithms.epochs=10",
+                "ranking_algorithms.device=cpu",
+            ],
+            True,
+        ),
     ],
 )
 def test_cli_writes_expected_files(
