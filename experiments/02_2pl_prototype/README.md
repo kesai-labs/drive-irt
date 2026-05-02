@@ -12,8 +12,24 @@ Each sub-experiment is a self-contained directory (marimo notebook plus the bash
 
 20 seeds at the default `2pl_irt.yaml` ([seed_sweep.sh](seed_stability/seed_sweep.sh)). The notebook ([seed_stability.py](seed_stability/seed_stability.py)) computes pairwise cross-seed correlations of subject scores, route difficulties, and per-route discriminations, then reports `{min,mean}_pearson` and `{min,mean}_spearman` per axis. The `route_discrimination` row is the canary for whether the new per-route slope `a_n` is identified at NavHard's S, N: a per-item slope is much harder to pin down than a difficulty, so this is where 2PL is most likely to break down.
 
+|                      | n_seeds | avg_loss      | min_pearson  | mean_pearson | min_spearman | mean_spearman |
+| -------------------- | ------- | ------------- | ------------ | ------------ | ------------ | ------------- |
+| subject_score        | 20      | 5695.80542005 | 0.9992102311 | 0.9998820692 | 0.9971492276 | 0.999344599   |
+| route_difficulty     | 20      | 5695.80542005 | 0.9908300306 | 0.9989255114 | 0.9834629161 | 0.9900027447  |
+| route_discrimination | 20      | 5695.80542005 | 0.9819243276 | 0.9974401724 | 0.9614949431 | 0.9829575487  |
+
 ## 2.2. fit_accuracy
 
 How well does the 2PL Bernoulli likelihood reproduce the binarized leaderboard at the default config? The fit binarizes each cell at `threshold` (default 0.7) and models $Y_{s,n} \sim \mathrm{Bernoulli}(\sigma(a_n \cdot (\theta_s - \delta_n)))$; this sub-experiment reads back $\theta, \delta, a$, recomputes $p_{s,n} = \sigma(a_n \cdot (\theta_s - \delta_n))$, and reports cell-level classification metrics, calibration, and per-row breakdowns at a single seed.
 
 [fit_accuracy_sweep.sh](fit_accuracy/fit_accuracy_sweep.sh) runs one seed at the default `2pl_irt.yaml`. The notebook ([fit_accuracy.py](fit_accuracy/fit_accuracy.py)) reports headline metrics, predicted-probability and reliability diagrams, an ROC curve, a per-route discrimination histogram, and per-subject / per-route accuracy + F1 tables sorted worst-fit-first. The per-route table also surfaces the fitted `a_n`, so you can see whether the worst-fit routes are low-slope (model gave up) or high-slope (mis-calibrated).
+
+| metric    | value        |
+| --------- | ------------ |
+| accuracy  | 0.8753601954 |
+| log_loss  | 0.2771638211 |
+| brier     | 0.0873615479 |
+| precision | 0.7114783385 |
+| recall    | 0.4552729351 |
+| f1        | 0.5552457302 |
+| auroc     | 0.9022973509 |
