@@ -61,7 +61,7 @@ def _():
 def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, pd, yaml):
     MULTIRUN_DIR = (
         PROJECT_ROOT
-        / "outputs/experiments/02_beta3_prototype/rank_stability/rank_sweep"
+        / "outputs/experiments/03_beta3_prototype/rank_stability/rank_sweep"
     )
 
     # Pull canonical subject and item names from the dataset, not from the

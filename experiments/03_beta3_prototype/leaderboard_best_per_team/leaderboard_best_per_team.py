@@ -60,7 +60,7 @@ def _():
 def _(OmegaConf, PROJECT_ROOT, instantiate):
     MULTIRUN_DIR = (
         PROJECT_ROOT
-        / "outputs/experiments/02_beta3_prototype/leaderboard_best_per_team/seed_sweep"
+        / "outputs/experiments/03_beta3_prototype/leaderboard_best_per_team/seed_sweep"
     )
 
     # Pull the dataset from the first job's hydra config to recover the

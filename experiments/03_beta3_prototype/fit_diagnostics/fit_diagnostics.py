@@ -12,11 +12,13 @@ def _(mo):
     **Question:** how well does the Beta3-IRT likelihood fit each
     `(subject, route)` cell?
 
-    With `gamma = 1` pinned, the per-cell predicted distribution is
-    `Beta(alpha_{s,n}, beta_{s,n})` where `alpha = theta_s / delta_n`,
-    `beta = (1 - theta_s) / (1 - delta_n)`, and the predicted mean is
-    `E[X_{s,n}] = alpha / (alpha + beta) = theta_s (1 - delta_n) /
-    [theta_s (1 - delta_n) + delta_n (1 - theta_s)]`.
+    Under the AISTATS-paper recipe (per-item discrimination), the
+    per-cell predicted distribution is `Beta(alpha_{s,n}, beta_{s,n})`
+    where `alpha = (theta_s / delta_n) ** gamma_n`, `beta =
+    ((1 - theta_s) / (1 - delta_n)) ** gamma_n`, and the predicted
+    mean is `E[X_{s,n}] = alpha / (alpha + beta)`. With the global
+    gamma override (`gamma_per_item: false`), `gamma_n` collapses to a
+    single shared scalar.
 
     Diagnostics below: headline error metrics, residual distribution,
     residual versus predicted (heteroscedasticity), probability
@@ -70,7 +72,7 @@ def _():
 def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
     MULTIRUN_DIR = (
         PROJECT_ROOT
-        / "outputs/experiments/02_beta3_prototype/fit_diagnostics/sweep"
+        / "outputs/experiments/03_beta3_prototype/fit_diagnostics/sweep"
     )
 
     # Load the single fit and the dataset spec from its hydra config so
@@ -105,29 +107,45 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
         .reindex(item_ids)
         .to_numpy(dtype=np.float64)
     )
-    # The Beta3 fit writes gamma.txt next to ranking.csv. Default to 1.0
-    # if absent (older runs, or a config that pinned gamma).
-    _gamma_path = _job_dir / "gamma.txt"
-    if _gamma_path.exists():
-        _kv = dict(
-            line.strip().split("=")
-            for line in _gamma_path.read_text().splitlines()
-            if "=" in line
+    # Pull per-item gamma_n from RankingResult.discriminations (the
+    # AISTATS-paper default), falling back to gamma.txt for the
+    # global-gamma override and finally to 1.0 for legacy fixed-gamma
+    # runs. Per-item gamma is reordered into dataset.item_ids order so
+    # downstream broadcasting lines up with delta.
+    if result.discriminations is not None:
+        gamma = (
+            pd.Series(result.discriminations, index=result.item_ids)
+            .reindex(item_ids)
+            .to_numpy(dtype=np.float64)
         )
-        gamma = float(_kv["loc"])
+        _gamma_summary = (
+            f"gamma_n: mean={gamma.mean():.3f}, std={gamma.std():.3f}, "
+            f"range=[{gamma.min():.3f}, {gamma.max():.3f}]"
+        )
     else:
-        gamma = 1.0
+        _gamma_path = _job_dir / "gamma.txt"
+        if _gamma_path.exists():
+            _kv = dict(
+                line.strip().split("=")
+                for line in _gamma_path.read_text().splitlines()
+                if "=" in line
+            )
+            gamma = float(_kv["loc"])
+        else:
+            gamma = 1.0
+        _gamma_summary = f"gamma={gamma:.4f}"
     X_obs = dataset.response_matrix.astype(np.float64)
     print(
         f"S={X_obs.shape[0]}, N={X_obs.shape[1]}, "
         f"X range [{X_obs.min():.3f}, {X_obs.max():.3f}], "
-        f"gamma={gamma:.4f}"
+        f"{_gamma_summary}"
     )
     return (
         X_obs,
         delta,
         gamma,
         item_ids,
+        result,
         subject_id_to_name,
         subject_ids,
         theta,
@@ -136,14 +154,17 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
 
 @app.cell
 def _(X_obs, delta, gamma, np, scipy_beta, theta):
-    # Mirror beta3_irt.py's _EPS clipping and the global gamma exponent
-    # so diagnostics see the exact alpha / beta the likelihood saw at
-    # training time.
+    # Mirror beta3_irt.py's _EPS clipping and gamma broadcast so
+    # diagnostics see the exact alpha / beta the likelihood saw at
+    # training time. gamma is either a length-N per-item vector (paper
+    # default) or a scalar (global override / legacy); both broadcast
+    # cleanly against the (S, N) ratio grid.
     EPS = 1e-6
     t = np.clip(theta, EPS, 1 - EPS)[:, None]
     d = np.clip(delta, EPS, 1 - EPS)[None, :]
-    alpha = np.maximum((t / d) ** gamma, EPS)
-    beta = np.maximum(((1 - t) / (1 - d)) ** gamma, EPS)
+    g = np.asarray(gamma)[None, :] if np.ndim(gamma) == 1 else gamma
+    alpha = np.maximum((t / d) ** g, EPS)
+    beta = np.maximum(((1 - t) / (1 - d)) ** g, EPS)
     X_pred = alpha / (alpha + beta)
     residuals = X_obs - X_pred
     # PIT under the model's Beta likelihood. Clip X to keep CDF finite
@@ -446,22 +467,68 @@ def _(mo):
 
 
 @app.cell
-def _(item_ids, np, pd, residuals):
-    _per_item = pd.DataFrame(
-        {
-            "route": item_ids,
-            "mean_residual": residuals.mean(axis=0),
-            "std_residual": residuals.std(axis=0),
-            "mean_abs_residual": np.abs(residuals).mean(axis=0),
-        },
-        index=item_ids,
-    )
+def _(gamma, item_ids, np, pd, residuals):
+    _cols = {
+        "route": item_ids,
+        "mean_residual": residuals.mean(axis=0),
+        "std_residual": residuals.std(axis=0),
+        "mean_abs_residual": np.abs(residuals).mean(axis=0),
+    }
+    # Surface gamma_n alongside the per-route residuals so it is easy to
+    # see whether high-residual routes also have unusual discrimination
+    # (negative gamma flags backwards-behaving items per the paper).
+    if np.ndim(gamma) == 1:
+        _cols["gamma_n"] = np.asarray(gamma)
+    _per_item = pd.DataFrame(_cols, index=item_ids)
     _per_item = _per_item.sort_values(
         "mean_residual", key=lambda s: s.abs(), ascending=False
     ).reset_index(drop=True)
     _per_item.index = _per_item.index + 1
     _per_item.index.name = "#"
     _per_item
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Per-Route Discrimination
+
+    Histogram of fitted `gamma_n` across routes (per-item mode only).
+    `gamma_n > 0` is the canonical sigmoid ICC, larger values give
+    sharper item characteristic curves; `gamma_n < 0` flips the slope
+    and flags routes where stronger subjects do worse than weaker
+    subjects, typically a mis-labelled or broken item per the paper.
+    """)
+    return
+
+
+@app.cell
+def _(gamma, np, plt, result):
+    if result.discriminations is not None:
+        _g = np.asarray(gamma)
+        _std = result.discrimination_uncertainty
+        _fig, _ax = plt.subplots(1, 1, figsize=(7, 4))
+        _ax.hist(_g, bins=20, color="C0", edgecolor="white")
+        _ax.axvline(0, color="black", linewidth=0.8, linestyle="--")
+        _ax.axvline(
+            float(_g.mean()),
+            color="C3",
+            linewidth=1.2,
+            label=f"Mean {_g.mean():+.3f}",
+        )
+        _label = f"Per-Route Discrimination (Min {_g.min():+.3f}, Max {_g.max():+.3f})"
+        if _std is not None:
+            _label += f", Mean Posterior Std {_std.mean():.3f}"
+        _ax.set_xlabel("Gamma_n")
+        _ax.set_ylabel("Count")
+        _ax.set_title(_label)
+        _ax.legend()
+        _fig.tight_layout()
+        _out = _fig
+    else:
+        _out = "Per-Route Discrimination Histogram Skipped (Global Gamma Override)"
+    _out
     return
 
 
