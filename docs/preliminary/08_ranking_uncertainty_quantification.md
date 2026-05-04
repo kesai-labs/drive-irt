@@ -1,9 +1,7 @@
-# Ranking Uncertainty Quantification
+# Extension: Ranking Spread
 
-```{contents}
-:local:
-:depth: 2
-:class: this-will-duplicate-information-and-it-is-still-useful-here
+```{include} ../_includes/abstracts/07_ranking_uncertainty_quantification.md
+:parser: myst_parser.sphinx_
 ```
 
 ## Overview

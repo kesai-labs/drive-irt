@@ -1,9 +1,7 @@
-# Unbounded Response
+# Extension: Unbounded Response
 
-```{contents}
-:local:
-:depth: 2
-:class: this-will-duplicate-information-and-it-is-still-useful-here
+```{include} ../_includes/abstracts/09_unbounded_response.md
+:parser: myst_parser.sphinx_
 ```
 
 ## Overview

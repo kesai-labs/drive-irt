@@ -1,0 +1,3 @@
+Most recent self-driving leaderboards run a policy across a few hundred test routes, average the scores, and let the higher numbers win. The trouble is that a lot of those routes are either too easy or too hard to settle which policy is better, making the resulting average noisy and unreliable. To worsen the matter, current leaderboards ignore this noise and assign rankings with definitive certainty.
+
+Psychometrics flagged the issue with naive score averaging many decades ago, and recent LLM leaderboards have started accounting for the uncertainty by allowing ties when the evidence does not support a clear ordering. Self-driving leaderboards face the same problem, and this section makes the case for the same correction.

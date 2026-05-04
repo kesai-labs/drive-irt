@@ -1,54 +1,51 @@
 # Motivation
 
-```{contents}
-:local:
-:depth: 2
-:class: this-will-duplicate-information-and-it-is-still-useful-here
+```{include} ../_includes/abstracts/01_motivation.md
+:parser: myst_parser.sphinx_
 ```
 
 ## Background
 
-Virtually all contemporaneous AV leaderboards rank drivers by Average Driving Score (DS), treating every route as an equal unit of information. This hides several flaws:
+```{margin}
+1: A driving score could be any quantity: success rate, comfort, displacement error, a learned reward, a mixture of those, etc.
+```
 
-**Fixed Weighting.** Average DS treats every route as equally informative. Passing a route 95% of the pool clears counts the same as passing a route 95% of the pool fails, so discriminative evidence is diluted by trivial routes.
+For a driving policy $s$ benchmarked on $N$ routes with per-route scores $X_{s,n} \in [0, 1]$, the Average Driving Score<sup>1</sup> (ADS) $\bar{X}_s$ of that policy is defined as
 
-**No Rank Uncertainty.** Rank is reported as fact. A 0.5 DS gap between ranks 1 and 2 can flip under a fresh draw of routes, but the point estimate hides it. LLM evaluation moved to bootstrap intervals on rank for this reason {cite}`Chiang2024ICML`.
+$$\bar{X}_s \;=\; \frac{1}{N} \sum_{n=1}^{N} X_{s,n}.$$
 
-We propose a scheme that jointly infers route difficulty and driver ability from the same set of outcomes. Each route's contribution to a driver's score is weighted by how much it discriminates between drivers, so trivial and near-impossible routes carry less weight than the ones that actually separate the field. The output is a ranking with confidence intervals rather than a point estimate: a clear winner when the evidence supports one, a tie when it does not.
+A higher average leads to higher ranking. Several issues arise from this formulation. First of all, each route is weighted uniformly, independent of how informative it is. Secondly, $\bar{X}_s$ is calculated in isolation from the rest of the leaderboard. Latter ignores the fact that a score's meaning depends on what others scored on the same route. The same intuition underlies grading an exam on a Gaussian curve: a 70 earns an A in a class that averaged 50, and a C in one that averaged 90.
 
-Note that the standard deviation of DS and the uncertainty on ability are different quantities. Seed variance measures how much a driver's DS moves across retraining or re-rollout: a property of the driver. Ability uncertainty measures how well the route set pins down the driver's position in the ranking: a property of the benchmark. The two are orthogonal. A perfectly deterministic driver has zero seed variance but can still have a wide ability interval if the route set does not separate it from its neighbors. This work concentrates on the second.
+Motivated by those issues, we propose a new leaderboard scoring scheme, where driving policies' abilities $\theta$ and scenarios' difficulties $\beta$ are read off as a posterior over the full response matrix $X$,
 
-## Advantages
+$$p(\theta, \beta \mid X) \;\propto\; p(X \mid \theta, \beta) \cdot p( \theta, \beta)$$
 
-**Rarity Carries Weight.**
+In this scheme, both driving policies' abilities as well as routes' difficulties are modelled jointly based on two quantities: how well the concurrent policies are doing, and how difficult each route turns out to be. A policy's $\hat\theta_s$ rises quicker when it passes routes that the rest of the leaderboard fails, and falls harder when it stumbles on routes that the rest passes. Change of a route's difficulty, similarly, is more senstive when a competent policy fails on it or when a random policy passes it.
 
-Passing a route that 95% of the pool fails is stronger evidence of ability than passing one that 95% succeed on. Under Average DS, pushing from 90 to 100 on a route most teams already clear is the easiest way to raise the score: 10 mean points for modest work. Under information-weighted scoring, that same gain barely moves the rank, while pushing from 40 to 50 on a route most teams fail moves it much more. The incentive for participating teams shifts accordingly.
+```{margin}
+2: Training seed variance, (bootstrapped) route variance, etc. are alternative and orthogonal quantities to measure uncertainty to ranking uncertainty.
+```
+Furthermore, because the output of equation 2 is probabilistic, the ranking comes with a principled uncertainty<sup>2</sup> measure and confidence intervals. Latter allow a tie when there is no evidence for a clear winner.
 
-**Data-Driven Benchmark Design.**
+## Benefits
 
-Benchmark design today runs on designer intuition and qualitative inspection of rollout videos: which scenarios might trip models up, which routes do feel redundant. Joint inference gives concrete numbers to operate on, per-route difficulty, discrimination, and a confidence interval on each, so the same decisions can be made against measured quantities rather than qualitative impressions. Routes can then be added, pruned, or replaced with numbers attached to each decision.
+The joint scheme yields three properties that ADS lacks:
 
-**Computational Efficiency.**
+**Information-Weighted Aggregation.** The second equation rewards a policy's performance on a single route after considering other policies' performances. The practical effect is a redirected incentive: pushing 90 to 100 on an easy route barely moves the rank, while pushing 40 to 50 on a hard route moves it substantially. Effort is reallocated toward the routes that actually separate the leaderboard.
 
-Running the full suite on every submission is wasteful when most routes carry little information about the rank. With fitted per-route difficulty, a submission can be validated on a high-information subset, say 450 routes out of 900, and reach the same rank confidence at a fraction of the compute. The saving grows as the suite grows, since the informative subset stays small.
+**Informed Benchmark Design.** Benchmark design, currently driven by qualitative review of rollout videos, gains a measured target. Decisions to add, drop, or swap routes can be guided by $\hat\beta_n$ and its uncertainty, rather than by authors' intuitions about what counts as a hard scenario.
 
-## Disadvantages
+**Compute-efficient Validation.** Once $\hat\beta_n$ is known, a new submission only needs to be run on the routes near its expected ability. That ability is set from a prior and refined as the first outcomes come in. Routes far below it are passed almost surely and routes far above are failed almost surely, so their outcomes shift the rank little.
 
-**Moving Baseline.**
+## Drawbacks
 
-Ability is relative to the current pool. A model's score can shift when new, stronger models are submitted. This hurts paper publications: a number cited during review can be wrong by camera-ready, and reviewers cannot reproduce the ranking against a moving scale. Freezing a calibration pool or publishing versioned snapshots gives researchers a stable score to cite.
+While providing many advantages over ADS, the actual implementation of the new ranking scheme requires careful design. Some of many issues that might come up:
 
-**Sybil Attacks.**
+**Moving Baseline.** $\hat\theta_s$ is read against the current leaderboard, so a policy's score can shift even when its rollouts do not. A number cited in March can change by June, not because the policy changed, but because newer submissions re-anchored the route difficulties. Reviewers cannot reproduce a cited ranking without knowing the leaderboard snapshot it came from. Publishing versioned snapshots restores reproducibility at the cost of more complexity.
 
-Difficulty is inferred from the pool, so a team could submit poor decoy models to inflate the apparent difficulty of a specific route and make their primary model's success look stronger. Submission limits and per-team verification keep the reference pool clean.
+**Adversarial Attacks.** A policy's ability does not depend on its own score, but also others' performance. An attacker can submit weak decoy policies that fail on a chosen target route. The fit then treats that route as harder than it is, and the attacker's primary submission, which passes the route, is rewarded with a higher $\hat\theta_s$. ADS has no analogue, since it never compares across rows. Submission limits and per-team identity verification mitigates this attack vector, at the cost of a flexible leaderboard.
 
-**Interpretability.**
-
-Average DS can be computed by hand. An inferred ability score is a fitted value and less intuitive. The estimator also carries hyperparameters (priors, link function, parametric form), and different choices can reshuffle the ranking.
-
-## Conclusions
-
-Item response theory has scored tests by information content for decades {cite}`Embretson2000Book`, and LLM leaderboards now report ranks with bootstrap intervals {cite}`Chiang2024ICML`. AV benchmarks have not adopted either. This work brings both across: a joint difficulty-ability model for the weighting, and rank intervals for the uncertainty.
+**Estimator Sensitivity.** Given a score matrix, ADS can be reproduced exactly. The posterior in equation 2 requires lots of hyper-parameters and the resulting ranking can shift under alternative hyper-parameters, which also include random seed. To make the situation more complicated, there is no held-out ground-truth ranking to settle the disagreements between hyper-parameter choices.
 
 ## References
 

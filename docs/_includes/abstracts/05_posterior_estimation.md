@@ -1,0 +1,1 @@
+The IRT posterior has no closed form, so something has to approximate it. Two families do the job: variational inference fits a tractable distribution to the posterior and is fast but lossy, while MCMC samples from the posterior directly and is accurate but slow.

@@ -31,30 +31,39 @@ myst_enable_extensions = [
     "tasklist",
 ]
 myst_heading_anchors = 3
+myst_dmath_double_inline = True
+
+numfig = True
+math_number_all = True
+math_eqref_format = "Eq. {number}"
+math_numfig = True
+
+mathjax3_config = {
+    "tex": {
+        "tags": "all",
+    },
+}
 
 templates_path = ["_templates"]
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "_includes"]
 
-html_theme = "furo"
+html_theme = "sphinx_book_theme"
 html_title = "Alpasim Metric"
 html_static_path = ["_static"]
 html_css_files = ["custom.css"]
 html_show_sourcelink = False
 
 html_theme_options = {
-    "source_repository": "https://github.com/ln2697/alpasim-metric",
-    "source_branch": "main",
-    "source_directory": "docs/",
-    "sidebar_hide_name": False,
+    "repository_url": "https://github.com/ln2697/alpasim-metric",
+    "repository_branch": "main",
+    "path_to_docs": "docs/",
+    "use_repository_button": True,
+    "use_edit_page_button": True,
+    "use_source_button": False,
+    "use_issues_button": False,
+    "use_download_button": False,
+    "use_fullscreen_button": False,
     "navigation_with_keys": True,
-    "top_of_page_buttons": ["view", "edit"],
-    "light_css_variables": {
-        "color-brand-primary": "#2563eb",
-        "color-brand-content": "#1d4ed8",
-        "font-stack": "Inter, Segoe UI, system-ui, -apple-system, sans-serif",
-    },
-    "dark_css_variables": {
-        "color-brand-primary": "#60a5fa",
-        "color-brand-content": "#93c5fd",
-    },
+    "show_toc_level": 2,
+    "use_sidenotes": True,
 }
