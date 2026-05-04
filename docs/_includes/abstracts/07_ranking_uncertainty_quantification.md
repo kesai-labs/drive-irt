@@ -1,0 +1,1 @@
+Converts replicates $\{\theta^{(b)}\}$ from the previous page into the rank readouts a leaderboard claim actually needs: per-rank CIs, top-$k$ probability, pairwise dominance, and full-ordering stability. It maps each leaderboard claim to the readout that answers it.

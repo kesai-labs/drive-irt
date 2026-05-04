@@ -1,0 +1,1 @@
+Validates the rank pipeline without ground-truth labels: synthetic-data parameter recovery (bias, RMSE, coverage, misspecification stress-tests), posterior predictive checks, dimensionality diagnostics, and seed-stability checks. It is the calibration backbone for every CI elsewhere in the document.

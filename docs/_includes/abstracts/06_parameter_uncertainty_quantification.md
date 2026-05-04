@@ -1,0 +1,1 @@
+Lays out five recipes for putting an error bar on each $\hat\theta_s$: non-parametric bootstrap, variational $\sigma$, parametric bootstrap, posterior percentile / HDI, and seed variance. Recipes are ordered by payoff per effort against the current SVI baseline, with explicit notes on which interval is paper-grade and which is a first-pass signal.

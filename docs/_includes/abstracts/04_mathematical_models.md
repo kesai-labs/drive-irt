@@ -1,0 +1,1 @@
+Defines the latent parameters (ability $\theta_s$, difficulty $\beta_n$, discrimination $\alpha_n$), the two noise models in use (Bernoulli for 1PL, Beta for $\beta^3$), and the Bayesian posterior that ties them together. It also fixes what we read off a fit: point estimates, parameter intervals, and rank intervals.

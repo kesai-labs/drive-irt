@@ -1,0 +1,1 @@
+Surveys methods that recover full benchmark scores from a small fraction of items. It walks through tinyBenchmarks and DISCO as representative archetypes, identifies the open problems (extrapolation frontier, calibration-pool dependence, contamination blind spot, modality gap), and positions Alpasim's 900-route scale within the field.

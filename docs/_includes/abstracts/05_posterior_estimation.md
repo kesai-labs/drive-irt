@@ -1,0 +1,1 @@
+Covers the two estimator families behind every IRT readout: mean-field SVI and MCMC. It states when each is appropriate, what they output, and the tradeoff between speed and calibration that motivates running SVI first and MCMC as a check.

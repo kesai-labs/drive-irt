@@ -1,0 +1,1 @@
+Addresses the boundary mass at $0$ in NAVSIM scores. Catastrophic failures collapse the score to exact zero, which Beta3-IRT cannot represent without flattening the discrimination exponent. The page derives the Bernoulli-at-zero plus Beta mixture, contrasts per-item against global $\pi^0$, and states the identifiability cost of holding $\pi^0$ independent of ability.

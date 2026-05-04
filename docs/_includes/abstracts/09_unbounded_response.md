@@ -1,0 +1,1 @@
+Extends the framework beyond bounded scores to unbounded AV metrics like km/infraction. It covers log-normal IRT (the response-time analog ported from educational testing), the right-censoring problem when planners complete scenes without any infraction, and the practical workarounds.

@@ -1,9 +1,7 @@
 # Mathematical Models
 
-```{contents}
-:local:
-:depth: 2
-:class: this-will-duplicate-information-and-it-is-still-useful-here
+```{include} ../_includes/abstracts/04_mathematical_models.md
+:parser: myst_parser.sphinx_
 ```
 
 ## Overview
