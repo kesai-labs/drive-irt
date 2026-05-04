@@ -1,4 +1,4 @@
-# Parameter Uncertainty Quantification
+# IRT: Uncertainty Quantification
 
 ```{include} ../_includes/abstracts/06_parameter_uncertainty_quantification.md
 :parser: myst_parser.sphinx_

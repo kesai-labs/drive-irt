@@ -1,4 +1,4 @@
-# Extension: Zero-Inflated Response
+# Extension: Zero Inflation
 
 ```{include} ../_includes/abstracts/10_zero_inflated_model.md
 :parser: myst_parser.sphinx_

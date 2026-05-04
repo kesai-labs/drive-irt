@@ -6,39 +6,46 @@
 
 ## Background
 
-Virtually all contemporaneous AV leaderboards rank driving policies by Average Driving Score (DS). For a driving policy $s$ benchmarked on $N$ routes with per-route scores $X_{s,n} \in [0, 1]$, the leaderboard score is
-
 ```{margin}
-$X_{s,n}$ could be any per-route quality in $[0, 1]$: success rate, comfort, displacement error, a learned reward, a mixture of those, etc.
+1: A driving score could be any quantity: success rate, comfort, displacement error, a learned reward, a mixture of those, etc.
 ```
+
+For a driving policy $s$ benchmarked on $N$ routes with per-route scores $X_{s,n} \in [0, 1]$, the Average Driving Score<sup>1</sup> (ADS) $\bar{X}_s$ of that policy is defined as
 
 $$\bar{X}_s \;=\; \frac{1}{N} \sum_{n=1}^{N} X_{s,n}.$$
 
-Two properties follow from this form. First, each route is weighted uniformly, independent of how informative it is. Second, $\bar{X}_s$ depends only on row $s$ of the response matrix, so a driving policy's score is set in isolation from the rest of the field. Motivated by this, we propose a joint ranking scheme, where driving policies' abilities $\theta$ as well as as scenarios' difficulties $\beta$ are read off as a posterior over the full response matrix,
+A higher average leads to higher ranking. Several issues arise from this formulation. First of all, each route is weighted uniformly, independent of how informative it is. Secondly, $\bar{X}_s$ is calculated in isolation from the rest of the leaderboard. Latter ignores the fact that a score's meaning depends on what others scored on the same route. This is the same intuition behind grading a university exam on a Gaussian curve, where a 70 reads as strong in a class that averaged 50 and as weak in one that averaged 90.
+
+Motivated by those issues, we propose a new leaderboard scoring scheme, where driving policies' abilities $\theta$ and scenarios' difficulties $\beta$ are read off as a posterior over the full response matrix $X$,
 
 $$p(\theta, \beta \mid X) \;\propto\; p(X \mid \theta, \beta) \cdot p( \theta, \beta)$$
 
-In this scheme, the estimate $\hat\theta_s$ of a driving policy depends on other driving policies' performances and each scenario gets an estimated parameter $\hat\beta_n$ depending on how the driving policies do in this scenario. Utilizing a probabilistic notion, the output ranking is further enriched with confidence intervals, which allow a tie when there is no evidence for a clear winner.
+In this scheme, both driving policies' abilities as well as routes' difficulties are modelled jointly based on two quantities: how well the concurrent policies are doing, and how difficult each route turns out to be. A policy's $\hat\theta_s$ rises quicker when it passes routes that the rest of the leaderboard fails, and falls harder when it stumbles on routes that the rest passes. Change of a route's difficulty, similarly, is more senstive when a competent policy fails on it or when a random policy passes it.
 
-## Advantages
+```{margin}
+2: Training seed variance, (bootstrapped) route variance, etc. are alternative and orthogonal quantities to measure uncertainty to ranking uncertainty.
+```
+Furthermore, because the output of equation 2 is probabilistic, the ranking comes with a principled uncertainty<sup>2</sup> measure and confidence intervals. Latter allow a tie when there is no evidence for a clear winner.
 
-The joint scheme yields three properties that Average DS lacks. The first realizes the informative-weighting fix announced above; the other two fall out of having $\hat\beta_n$ as a byproduct of fitting $\hat\theta_s$.
+## Benefits
 
-**Information-Weighted Aggregation.** The likelihood weights each route by how strongly it separates policies in the current field. Routes the field uniformly clears and routes the field uniformly fails contribute little to $\hat\theta_s$; routes near the field's ability boundary contribute most. This is not an added feature but a standard property of likelihood estimation under any non-degenerate response model. The practical effect is a redirected incentive: pushing 90 to 100 on an easy route barely moves the rank, while pushing 40 to 50 on a hard route moves it substantially. Effort is reallocated toward the routes that actually separate the field.
+The joint scheme yields three properties that ADS lacks:
 
-**Calibrated Benchmark Curation.** The same fit that produces $\hat\theta_s$ also produces $\hat\beta_n$ with a confidence interval. Benchmark design, currently driven by qualitative review of rollout videos, gains a measured target. Adding, pruning, and replacing routes can be evaluated against quantities the estimator has already produced, rather than against authors' intuitions about what counts as a hard scenario.
+**Information-Weighted Aggregation.** The second equation rewards a policy's performance on a single route after considering other policies' performances. The practical effect is a redirected incentive: pushing 90 to 100 on an easy route barely moves the rank, while pushing 40 to 50 on a hard route moves it substantially. Effort is reallocated toward the routes that actually separate the leaderboard.
 
-**Subset Validation.** Once route difficulties are known, most routes carry little information about rank. A submission can be validated on a high-information subset, on the order of half the suite, and recover the same rank confidence at a fraction of the compute. The saving grows with the suite, since the informative subset stays small.
+**Informed Benchmark Design.** Benchmark design, currently driven by qualitative review of rollout videos, gains a measured target. Decisions to add, drop, or swap routes can be guided by $\hat\beta_n$ and its uncertainty, rather than by authors' intuitions about what counts as a hard scenario.
 
-## Disadvantages
+**Compute-efficient Validation.** Once $\hat\beta_n$ is known, a new submission only needs to be run on the routes near its expected ability. That ability is set from a prior and refined as the first outcomes come in. Routes far below it are passed almost surely and routes far above are failed almost surely, so their outcomes shift the rank little.
 
-The same coupling that yields these properties carries costs Average DS does not. The first two are consequences of pool dependence; the third is the price of replacing a closed-form average with a fitted estimator.
+## Drawbacks
 
-**Moving Baseline.** Ability is read against the current pool, so a model's score shifts as the pool changes. A number cited at paper submission can be invalidated by camera-ready, and reviewers cannot reproduce the ranking against a moving scale. Freezing a calibration pool or publishing versioned snapshots restores a stable scale.
+While providing many advantages over ADS, the actual implementation of the new ranking scheme requires careful design. Some of many issues that might come up:
 
-**Sybil Attacks.** Difficulty is inferred from the pool, so weak decoys can inflate the apparent difficulty of a target route and lift a primary submission's apparent ability. The attack has no analogue under Average DS, which never reads across rows. Submission limits and per-team verification close the channel.
+**Moving Baseline.** $\hat\theta_s$ is read against the current leaderboard, so a policy's score can shift even when its rollouts do not. A number cited in March can change by June, not because the policy changed, but because newer submissions re-anchored the route difficulties. Reviewers cannot reproduce a cited ranking without knowing the leaderboard snapshot it came from. Publishing versioned snapshots restores reproducibility at the cost of more complexity.
 
-**Estimator Sensitivity.** Average DS is computable by hand. An inferred ability is a fitted value, parameterized by priors, a link function, and a choice of response model, and different choices can reshuffle the ranking. The result therefore carries a methodological footprint that a simple mean does not.
+**Adversarial Attacks.** A policy's ability does not depend on its own score, but also others' performance. An attacker can submit weak decoy policies that fail on a chosen target route. The fit then treats that route as harder than it is, and the attacker's primary submission, which passes the route, is rewarded with a higher $\hat\theta_s$. ADS has no analogue, since it never compares across rows. Submission limits and per-team identity verification mitigates this attack vector, at the cost of a flexible leaderboard.
+
+**Estimator Sensitivity.** Given a score matrix, ADS can be reproduced exactly. The posterior in equation 2 requires lots of hyper-parameters and the resulting ranking can shift under alternative hyper-parameters, which also include random seed. To make the situation more complicated, there is no held-out ground-truth ranking to settle the disagreements between hyper-parameter choices.
 
 ## References
 

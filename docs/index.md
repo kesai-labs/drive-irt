@@ -4,14 +4,15 @@ myst:
     description: "Documentation for Alpasim Metric."
 ---
 
-# Measuring Driving Performances
+# Leaderboard Design
 
 **Authors:** Long Nguyen, Kashyap Chitta
+
 **Updated:** {sub-ref}`today`
 
 ## Preface
 
-Documentation accompanying the research process to develop a ranking scheme for Alpasim competition.
+This documentation accompanies the research process to develop a ranking scheme for Alpasim E2E closed-loop driving competition.
 
 ```{include} _includes/structure.md
 :parser: myst_parser.sphinx_

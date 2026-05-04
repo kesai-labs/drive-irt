@@ -147,6 +147,20 @@ article mjx-container[display="true"]::-webkit-scrollbar {
 }
 
 /* ==========================================================================
+   Primary sidebar: hide the scrollbar. Theme padding and gap push the
+   computed height just past the viewport, triggering an unneeded scrollbar.
+   ========================================================================== */
+
+.bd-sidebar-primary {
+    scrollbar-width: none;
+}
+
+.bd-sidebar-primary::-webkit-scrollbar {
+    width: 0;
+    background: transparent;
+}
+
+/* ==========================================================================
    Margin notes: small italic notes sphinx-book-theme floats into the right
    gutter via the `{margin}` directive (and inline `[^x]` sidenotes).
    ========================================================================== */

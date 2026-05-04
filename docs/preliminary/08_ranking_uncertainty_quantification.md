@@ -1,4 +1,4 @@
-# Ranking Uncertainty Quantification
+# Extension: Ranking Spread
 
 ```{include} ../_includes/abstracts/07_ranking_uncertainty_quantification.md
 :parser: myst_parser.sphinx_

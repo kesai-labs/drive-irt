@@ -1,4 +1,4 @@
-# Goodness of Fit
+# IRT: Goodness of Fit
 
 ```{include} ../_includes/abstracts/07_goodness_of_fit.md
 :parser: myst_parser.sphinx_

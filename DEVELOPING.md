@@ -4,10 +4,11 @@
 - [2. Setup Repository](#2-setup-repository)
 - [3. Conda Environment](#3-conda-environment)
 - [4. Setup NAVSIM](#4-setup-navsim)
-    - [4.1. Download data](#41-download-data)
-  - [4.2. Evaluate submissions](#42-evaluate-submissions)
-  - [4.3. Visualize NAVSIM Data](#43-visualize-navsim-data)
-  - [5. Marimo Notebooks](#5-marimo-notebooks)
+    - [4.0.1. Download data](#401-download-data)
+  - [4.1. Evaluate submissions](#41-evaluate-submissions)
+  - [4.2. Visualize NAVSIM Data](#42-visualize-navsim-data)
+  - [4.3. Marimo Notebooks](#43-marimo-notebooks)
+  - [4.4. Build the Docs](#44-build-the-docs)
 
 This guide covers reproducing or extending the research in [docs/](docs/): setting up NAVSIM, evaluating submissions, and running the experiment notebooks.
 
@@ -55,7 +56,7 @@ echo 'unset VIRTUAL_ENV'                > $CONDA_PREFIX/etc/conda/deactivate.d/u
 conda activate alpasim_metric
 
 # Install Python dependencies (runtime + dev + docs)
-uv sync --active --extra dev --extra docs
+uv sync --active --extra dev --group docs
 
 # Optional: activate git hooks
 pre-commit install
@@ -74,7 +75,7 @@ uv lock                                # Refresh the lock file
 
 This step can be skipped if you do not need to work with NAVSIM data.
 
-### 4.1. Download data
+### 4.0.1. Download data
 
 Download NavSim's required splits
 
@@ -103,7 +104,7 @@ rm -r 3rd_party/navsim_workspace/dataset/test_sensor_blobs
 rm -r 3rd_party/navsim_workspace/dataset/test_navsim_logs
 ```
 
-## 4.2. Evaluate submissions
+## 4.1. Evaluate submissions
 
 > [!NOTE]
 > This step can be skipped if the submissions are up-to-date. The evaluations' results are already stored in `outputs/navhard_evaluations`.
@@ -124,7 +125,7 @@ bash scripts/submit_all_navhard_evaluations.sh
 
 Outputs are saved to `outputs/navhard_evaluations/`.
 
-## 4.3. Visualize NAVSIM Data
+## 4.2. Visualize NAVSIM Data
 
 Plot the ground truths to `outputs/gt_visualizations_bev`
 
@@ -138,7 +139,7 @@ And save submisions plots to `outputs/submission_visualizations`
 python3 scripts/visualize_submissions.py
 ```
 
-## 5. Marimo Notebooks
+## 4.3. Marimo Notebooks
 
 Experiments under [experiments/](experiments/) are [marimo](https://marimo.io) notebooks (pure Python, reactive). Inside VSCode, the official [marimo extension](https://marketplace.visualstudio.com/items?itemName=marimo-team.vscode-marimo) opens these `.py` files in a Jupyter-style editor.
 
@@ -156,3 +157,26 @@ Marimo specifics worth knowing:
 - Cell order on disk does not matter; the dep graph is inferred from each cell's function signature.
 - Replace `ipywidgets` with [`mo.ui`](https://docs.marimo.io/api/inputs/) widgets, then read `widget.value` from a downstream cell to react to changes.
 - `marimo run notebook.py` serves a read-only dashboard.
+
+
+## 4.4. Build the Docs
+
+The [docs/](docs/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model formulation.
+
+The Sphinx sources live in [docs/](docs/). Build the HTML output to `docs/_build/html`:
+
+```bash
+make -C docs html
+```
+
+Or serve it locally at http://localhost:8000:
+
+```bash
+make -C docs serve
+```
+
+Clean intermediate build artefacts:
+
+```bash
+make -C docs clean
+```

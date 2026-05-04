@@ -1,4 +1,4 @@
-# Joint Ranking: Literature Research
+# Meta Analysis: Ranking
 
 ```{include} ../_includes/abstracts/03_ranking.md
 :parser: myst_parser.sphinx_

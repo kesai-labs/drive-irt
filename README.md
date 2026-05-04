@@ -1,21 +1,16 @@
 ## 1. Table of Content
 
 - [1. Table of Content](#1-table-of-content)
-- [2. Usage](#2-usage)
-  - [2.1. Install](#21-install)
-  - [2.2. Quickstart](#22-quickstart)
-  - [2.3. Custom Dataset](#23-custom-dataset)
-  - [2.4. Custom Ranking Algorithm](#24-custom-ranking-algorithm)
-- [3. Build the Docs](#3-build-the-docs)
+- [2. Install](#2-install)
+- [3. Quickstart](#3-quickstart)
+- [4. Custom Dataset](#4-custom-dataset)
+- [5. Custom Ranking Algorithm](#5-custom-ranking-algorithm)
 
 This repo serves two audiences.
 - **1. Library users**, who only need to plug their own dataset into [alpasim_metric](alpasim_metric).
 - **2. Researchers** reproducing or extending the research in [docs/](docs/) follow [DEVELOPING.md](DEVELOPING.md), which sets up NAVSIM, evaluates submissions, and runs the experiment notebooks.
 
-
-## 2. Usage
-
-### 2.1. Install
+## 2. Install
 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
@@ -30,7 +25,7 @@ Or as a path source in another project's `pyproject.toml`:
 alpasim_metric = { path = "<path_to_alpasim_metric>", editable = true }
 ```
 
-### 2.2. Quickstart
+## 3. Quickstart
 
 ```python
 from alpasim_metric import AlpasimMetric
@@ -72,7 +67,7 @@ result = AlpasimMetric(ranking_algorithm=algo, dataset=dataset).rank()
 result.save("outputs/run")
 ```
 
-### 2.3. Custom Dataset
+## 4. Custom Dataset
 
 Subclass [Dataset](alpasim_metric/datasets/abstract_dataset.py) and fill the four fields inside `load()`:
 
@@ -101,7 +96,7 @@ class MyDataset(Dataset):
 
 Reference impls: [synthetic/dataset.py](alpasim_metric/datasets/synthetic/dataset.py) (minimal), [navhard_leaderboard/dataset.py](alpasim_metric/datasets/navhard_leaderboard/dataset.py) (full filtering pipeline).
 
-### 2.4. Custom Ranking Algorithm
+## 5. Custom Ranking Algorithm
 
 Subclass [RankingAlgorithm](alpasim_metric/ranking_algorithms/abstract_ranking_algorithm.py) and implement `fit`, returning subjects sorted best-first:
 
@@ -119,32 +114,3 @@ class MyAlgo(RankingAlgorithm):
 ```
 
 Reference impls: [avg_epdms.py](alpasim_metric/ranking_algorithms/avg_epdms.py) (mean baseline), [one_pl_irt.py](alpasim_metric/ranking_algorithms/one_pl_irt.py) and [beta3_irt.py](alpasim_metric/ranking_algorithms/beta3_irt.py) (Pyro IRT with posterior std).
-
-
-## 3. Build the Docs
-
-The [docs/](docs/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model formulation.
-
-The Sphinx sources live in [docs/](docs/). Install dependencies:
-
-```bash
-uv sync --active --extra dev --extra docs
-```
-
-Build the HTML output to `docs/_build/html`:
-
-```bash
-make -C docs html
-```
-
-Or serve it locally at http://localhost:8000:
-
-```bash
-make -C docs serve
-```
-
-Clean intermediate build artefacts:
-
-```bash
-make -C docs clean
-```

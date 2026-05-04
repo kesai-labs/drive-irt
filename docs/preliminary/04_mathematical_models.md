@@ -1,4 +1,4 @@
-# Mathematical Models
+# IRT: Mathematical Models
 
 ```{include} ../_includes/abstracts/04_mathematical_models.md
 :parser: myst_parser.sphinx_

@@ -1,4 +1,4 @@
-# Efficient Evaluation: Literature Research
+# Meta Analysis: Efficient Evaluation
 
 ```{include} ../_includes/abstracts/02_efficient_evaluation.md
 :parser: myst_parser.sphinx_

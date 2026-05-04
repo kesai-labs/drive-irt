@@ -1,4 +1,4 @@
-# Posterior Estimation
+# IRT: Posterior Estimation
 
 ```{include} ../_includes/abstracts/05_posterior_estimation.md
 :parser: myst_parser.sphinx_
