@@ -1,1 +1,1 @@
-Covers the two estimator families behind every IRT readout: mean-field SVI and MCMC. It states when each is appropriate, what they output, and the tradeoff between speed and calibration that motivates running SVI first and MCMC as a check.
+The IRT posterior has no closed form, so something has to approximate it. Two families do the job: variational inference fits a tractable distribution to the posterior and is fast but lossy, while MCMC samples from the posterior directly and is accurate but slow.

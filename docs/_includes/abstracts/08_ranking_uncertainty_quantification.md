@@ -1,1 +1,3 @@
-Converts replicates $\{\theta^{(b)}\}$ from the previous page into the rank readouts a leaderboard claim actually needs: per-rank CIs, top-$k$ probability, pairwise dominance, and full-ordering stability. It maps each leaderboard claim to the readout that answers it.
+A confidence interval on each ability is not the same as a confidence interval on each rank. A planner with a tight ability CI can still have a wide rank CI when its neighbours are clustered, and the question "is this planner top-3" is not answered by an error bar on its score.
+
+This section turns the parameter uncertainty into rank spread that a leaderboard actually quotes: per-subject rank CIs, top-$k$ inclusion probabilities, pairwise dominance, simultaneous coverage, credible orderings, and end-to-end stability. Each leaderboard claim maps to one readout, and the section is organised that way: which question, which readout, which assumptions.

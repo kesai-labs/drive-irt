@@ -1,1 +1,3 @@
-Surveys methods that recover full benchmark scores from a small fraction of items. It walks through tinyBenchmarks and DISCO as representative archetypes, identifies the open problems (extrapolation frontier, calibration-pool dependence, contamination blind spot, modality gap), and positions Alpasim's 900-route scale within the field.
+Running every submission across thousands of benchmark items costs real compute and real CO2. A line of work, starting with tinyBenchmarks and continuing through DISCO, asks whether a small anchor set can stand in for the full benchmark, and reports cost savings of 80 to 99 percent at a few percent error.
+
+The catch is that those numbers hold for interpolation only. The moment a new submission is stronger than anything in the calibration pool, the compressed score breaks. This section walks through the two archetype methods, the open problems, and what the field's lessons say about a benchmark of Alpasim's size.

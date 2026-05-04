@@ -14,7 +14,7 @@ For a driving policy $s$ benchmarked on $N$ routes with per-route scores $X_{s,n
 
 $$\bar{X}_s \;=\; \frac{1}{N} \sum_{n=1}^{N} X_{s,n}.$$
 
-A higher average leads to higher ranking. Several issues arise from this formulation. First of all, each route is weighted uniformly, independent of how informative it is. Secondly, $\bar{X}_s$ is calculated in isolation from the rest of the leaderboard. Latter ignores the fact that a score's meaning depends on what others scored on the same route. This is the same intuition behind grading an exam on a Gaussian curve, where a 70 counts as an A in a class that averaged 50 and counts as a C in a different class that averaged 90.
+A higher average leads to higher ranking. Several issues arise from this formulation. First of all, each route is weighted uniformly, independent of how informative it is. Secondly, $\bar{X}_s$ is calculated in isolation from the rest of the leaderboard. Latter ignores the fact that a score's meaning depends on what others scored on the same route. The same intuition underlies grading an exam on a Gaussian curve: a 70 earns an A in a class that averaged 50, and a C in one that averaged 90.
 
 Motivated by those issues, we propose a new leaderboard scoring scheme, where driving policies' abilities $\theta$ and scenarios' difficulties $\beta$ are read off as a posterior over the full response matrix $X$,
 
