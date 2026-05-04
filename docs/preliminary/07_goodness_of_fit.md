@@ -1,6 +1,6 @@
-# Unsupervised Verification
+# Goodness of Fit
 
-```{include} ../_includes/abstracts/08_unsupervised_verification.md
+```{include} ../_includes/abstracts/07_goodness_of_fit.md
 :parser: myst_parser.sphinx_
 ```
 

@@ -177,3 +177,11 @@ article aside.margin > p:last-child,
 article aside.sidebar > p:last-child {
     margin-bottom: 0;
 }
+
+/* sphinx-book-theme inserts an empty <p class="sidebar-title"> at the top of
+   each `{margin}` block. Hide it when blank so the note doesn't gain a gap. */
+article .margin > p.sidebar-title:empty,
+article aside.margin > p.sidebar-title:empty,
+article aside.sidebar > p.sidebar-title:empty {
+    display: none;
+}
