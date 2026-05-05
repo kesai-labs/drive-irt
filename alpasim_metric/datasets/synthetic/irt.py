@@ -2,8 +2,8 @@
 
 The first thing to reach for when sanity-checking an IRT-flavor model
 on data it was theoretically designed to fit. No boundary noise, no
-zero spike. For zero-inflated stress tests use ``ZeroInflatedSyntheticDataset``;
-for NavHard-shaped data use ``NavhardSyntheticDataset``.
+zero spike, no one spike. For zero- and one-inflated stress tests use
+``ZeroOneInflatedSyntheticDataset``.
 """
 
 from __future__ import annotations

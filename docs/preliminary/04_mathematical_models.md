@@ -8,22 +8,26 @@
 
 The goal is a joint ranking of **subjects** (submissions, planners) by ability and **items** (scenes, routes) by difficulty, read off a single response matrix. Item Response Theory (IRT) fits this ranking by assigning each subject and each item a handful of latent parameters and inferring them jointly from the data.
 
-The input is a response matrix $X$ of shape $S \times N$, where $X_{s,n}$ is the score of subject $s$ on item $n$. We cover two variants (1PL, $\beta^3$-IRT) that differ along two axes: how many latents they use, and what noise model links those latents to the score.
+The input is a response matrix $X$ of shape $S \times N$, where $X_{s,n}$ is the score of subject $s$ on item $n$. We cover four variants (1PL, 2PL, Beta-IRT, $\beta^3$-IRT) that differ along two axes: how many latents they use, and what noise model links those latents to the score.
 
 Latent parameters:
 
-| Symbol     | Name           | Per     | Means                                           | Used By             |
-| ---------- | -------------- | ------- | ----------------------------------------------- | ------------------- |
-| $\theta_s$ | Ability        | Subject | How good subject $s$ is                         | All                 |
-| $\beta_n$  | Difficulty     | Item    | How hard item $n$ is                            | 1PL, $\beta^3$      |
-| $\alpha_n$ | Discrimination | Item    | How sharply item $n$ separates strong from weak | $\beta^3$           |
+| Symbol     | Name           | Per             | Means                                           | Used By             |
+| ---------- | -------------- | --------------- | ----------------------------------------------- | ------------------- |
+| $\theta_s$ | Ability        | Subject         | How good subject $s$ is                         | All                 |
+| $\beta_n$  | Difficulty     | Item            | How hard item $n$ is                            | All                 |
+| $a_n$      | Discrimination | Item            | How sharply item $n$ separates strong from weak | 2PL                 |
+| $\alpha_n$ | Discrimination | Item            | How sharply item $n$ separates strong from weak | $\beta^3$           |
+| $\phi$     | Dispersion     | Global or item  | How concentrated the Beta sits around its mean  | Beta                |
 
 Noise models aka. the likelihood $p(X_{s,n} \mid \text{latents})$:
 
-| Model     | Response support      | Noise model           | Link to latents                                                                            |
-| --------- | --------------------- | --------------------- | ------------------------------------------------------------------------------------------ |
-| 1PL       | $\{0, 1\}$            | Bernoulli             | $\sigma(\theta_s - \beta_n)$                                                               |
-| $\beta^3$ | $[0, 1]$              | Beta                  | shape params $(\theta_s / \beta_n)^{\alpha_n}$ and $((1-\theta_s)/(1-\beta_n))^{\alpha_n}$ |
+| Model     | Response support      | Noise model | Link to latents                                                                                |
+| --------- | --------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| 1PL       | $\{0, 1\}$            | Bernoulli   | $\sigma(\theta_s - \beta_n)$                                                                   |
+| 2PL       | $\{0, 1\}$            | Bernoulli   | $\sigma(a_n (\theta_s - \beta_n))$                                                             |
+| Beta      | $[0, 1]$              | Beta        | mean $\mu_{s,n} = \sigma(\theta_s - \beta_n)$, precision $\phi$                                |
+| $\beta^3$ | $[0, 1]$              | Beta        | shape params $(\theta_s / \beta_n)^{\alpha_n}$ and $((1-\theta_s)/(1-\beta_n))^{\alpha_n}$     |
 
 
 ## Posterior
@@ -84,6 +88,48 @@ $$q(\theta, \beta) = \prod_s \mathcal{N}(\mu_{\theta,s}, \sigma_{\theta,s}) \cdo
 | Use when              | $S$ in the tens: fewer parameters, more stable {cite}`Schroeders2025AMPPS`                                                                                                                                                                                                                     |
 
 Two implementation choices are worth flagging. First, the vague difficulty prior $\mathcal{N}(0, 10^3)$ is much wider than the ability prior $\mathcal{N}(0, 1)$: ability carries the location/scale identifiability constraint on its own, and difficulty is left effectively flat. Second, under the hierarchical prior the $u$ variables enter as $\sigma = 1/u$ rather than the more conventional $\sigma = 1/\sqrt{u}$ precision parameterization. This is inherited from `py-irt` for behavioral parity rather than from a Bayesian first-principles derivation; it makes the Gamma(1, 1) hyperprior pull harder toward small spreads than a precision reading of the same code would suggest.
+
+## Two-parameter logistic (2PL)
+
+1PL gives every item the same slope. 2PL {cite}`Birnbaum1968Book` adds a per-item discrimination $a_n$ that scales the (ability, difficulty) gap before the sigmoid:
+
+$$P(X_{s,n} = 1 \mid \theta_s, \beta_n, a_n) = \sigma\!\bigl(a_n (\theta_s - \beta_n)\bigr).$$
+
+Larger $a_n$ makes item $n$ more decisive (steeper ICC); smaller $a_n$ makes it noisier. Discrimination must be positive (a strong subject should not pass less often than a weak one), so it is sampled in log space: $\log a_n \sim \mathcal{N}(\cdot)$, which gives a LogNormal posterior on $a_n$ itself. The guide is mean-field with independent Normal factors on $\theta$, $\beta$, and $\log a$.
+
+| Piece                 | 2PL                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Vague priors          | $\theta_s \sim \mathcal{N}(0, 1)$<br>$\beta_n \sim \mathcal{N}(0, 10^3)$<br>$\log a_n \sim \mathcal{N}(0, 1)$                                                                                                                                                                                                                                                      |
+| Hierarchical priors   | $\mu_\theta, \mu_\beta, \mu_{\log a} \sim \mathcal{N}(0, 10^6)$<br>$u_\theta, u_\beta, u_{\log a} \sim \mathrm{Gamma}(1, 1)$<br>$\theta_s \sim \mathcal{N}(\mu_\theta, 1/u_\theta)$<br>$\beta_n \sim \mathcal{N}(\mu_\beta, 1/u_\beta)$<br>$\log a_n \sim \mathcal{N}(\mu_{\log a}, 1/u_{\log a})$                                                                  |
+| Point estimates       | $\hat\theta_s = \mu_{\theta,s}$<br>$\hat\beta_n = \mu_{\beta,n}$<br>$\hat a_n = \exp(\mu_{\log a, n})$                                                                                                                                                                                                                                                              |
+| Posterior uncertainty | $\theta_s$: $\sigma_{\theta,s}$<br>$\beta_n$: $\sigma_{\beta,n}$<br>$a_n$ (delta method): $\hat a_n \cdot \sigma_{\log a, n}$                                                                                                                                                                                                                                      |
+| Use when              | items are heterogeneous in how cleanly they separate strong from weak subjects, and $S$ is large enough to identify a per-item slope (typically $S$ in the low hundreds)                                                                                                                                                                                           |
+
+The 1PL implementation flags carry over: ability stays under the unit-scale prior to pin location, difficulty is left effectively flat at $\mathcal{N}(0, 10^3)$, and the $u = 1/\sigma$ parameterization in the hierarchical prior is inherited from `py-irt`. The new piece is the discrimination axis: $\log a_n$ is centered at 0 (so $a_n = 1$ matches 1PL before the data speaks), and a per-step gradient-norm clip guards against the rare exploding-gradient draw when $a_n (\theta_s - \beta_n)$ spikes during early SVI epochs.
+
+## Beta-IRT
+
+EPDMS scores live in $[0, 1]$, not $\{0, 1\}$, but the 1PL latent geometry is well suited to ordinal-style data. Beta-IRT {cite}`Noel2007APM` keeps that geometry and swaps the Bernoulli for a Beta on the response itself:
+
+$$X_{s,n} \sim \mathrm{Beta}\bigl(\mu_{s,n}\, \phi,\; (1 - \mu_{s,n})\, \phi\bigr), \qquad \mu_{s,n} = \sigma(\theta_s - \beta_n).$$
+
+The Beta's mean is exactly the 1PL probability $\sigma(\theta_s - \beta_n)$, so able subjects on easy items still pull the predicted score toward 1 and weak subjects on hard items pull it toward 0. The precision $\phi > 0$ controls how tightly draws cluster around that mean: large $\phi$ gives a sharp peak, small $\phi$ gives a spread-out distribution that can even become bimodal at $\phi < 1$ when $\mu$ is interior. $\phi$ is sampled in log space and may be a single global scalar or a per-item vector $\phi_n$ when route-specific dispersion matters (e.g. zero-inflated routes get their own $\phi_n$ rather than dragging the global precision down).
+
+The expected response is
+
+$$\mathbb{E}[X_{s,n}] = \sigma(\theta_s - \beta_n),$$
+
+the same sigmoid as 1PL, so identifiability and prior choices on $(\theta, \beta)$ behave exactly as 1PL: ability carries the location/scale pin, difficulty is left flat, and a perfect or zero scorer is regularised by the prior on $\theta$ rather than blowing up. Beta-IRT is what 1PL becomes when the response is allowed to be partial credit instead of pass/fail.
+
+| Piece                 | Beta-IRT                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vague priors          | $\theta_s \sim \mathcal{N}(0, 1)$<br>$\beta_n \sim \mathcal{N}(0, 10^3)$<br>$\log \phi \sim \mathcal{N}(0, 1)$ (global) or $\log \phi_n \sim \mathcal{N}(0, 1)$ iid (per-item)                                                                                                                                                                                                                                  |
+| Hierarchical priors   | $\mu_\theta, \mu_\beta \sim \mathcal{N}(0, 10^6)$<br>$u_\theta, u_\beta \sim \mathrm{Gamma}(1, 1)$<br>$\theta_s \sim \mathcal{N}(\mu_\theta, 1/u_\theta)$<br>$\beta_n \sim \mathcal{N}(\mu_\beta, 1/u_\beta)$<br>$\log \phi \sim \mathcal{N}(0, 1)$ (no hyperprior on the precision in either prior family)                                                                                                 |
+| Point estimates       | $\hat\theta_s = \mu_{\theta,s}$<br>$\hat\beta_n = \mu_{\beta,n}$<br>$\hat\phi = \exp(\mu_{\log\phi})$                                                                                                                                                                                                                                                                                                       |
+| Posterior uncertainty | $\theta_s$: $\sigma_{\theta,s}$<br>$\beta_n$: $\sigma_{\beta,n}$<br>$\phi$ (delta method): $\hat\phi \cdot \sigma_{\log\phi}$                                                                                                                                                                                                                                                                                |
+| Use when              | continuous responses in $[0, 1]$ where 1PL-style ordering captures the signal and per-item curvature (the $\beta^3$ exponent) is not needed                                                                                                                                                                                                                                                                |
+
+Two notes on the precision. First, $\phi$ is purely a dispersion nuisance under global mode: it does not enter the ranking. Per-item $\phi_n$ does not enter the ranking either, but it lets routes with mostly-zero or mostly-one responses widen or narrow their fit independently rather than forcing one global concentration to compromise across the matrix. Second, the response is clipped to $[\varepsilon, 1 - \varepsilon]$ with $\varepsilon = 10^{-6}$ before fitting so the Beta log-pdf stays finite at exact-pass and exact-fail cells. A nontrivial mass at exactly 0 is best handled by the zero-inflated extension rather than by tightening that clip.
 
 ## $\beta^3$-IRT
 
