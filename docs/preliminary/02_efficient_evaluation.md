@@ -40,7 +40,7 @@ High PDS items are those where different source models confidently disagree. The
 
 ## Conclusions
 
-Efficient evaluation targets benchmarks of $10^3$ to $10^5$ items. NAVSIM has 225 routes {cite}`Cao2025CORL`, and Alpasim will carry around 900. At this scale, the ultra-compression regime does not apply, especially since extrapolation properly stays a fundamentally unsolved problem. However, modest savings in range of 40-60% are still plausible. Stratified sampling or IRT-weighted selection could recover full scores within a small error while saving meaningful compute.
+Efficient evaluation targets benchmarks of $10^3$ to $10^5$ items. Driving leaderboards in our scope sit well below that range. At this scale, the ultra-compression regime does not apply, especially since extrapolation properly stays a fundamentally unsolved problem. However, modest savings in range of 40-60% are still plausible. Stratified sampling or IRT-weighted selection could recover full scores within a small error while saving meaningful compute.
 
 ## References
 

@@ -63,7 +63,7 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
             True,
         ),
         (
-            "beta_bernoulli",
+            "zoi_beta_irt",
             [
                 "ranking_algorithms.epochs=10",
                 "ranking_algorithms.device=cpu",
@@ -71,7 +71,7 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
             True,
         ),
         (
-            "beta3_bernoulli",
+            "zoi_beta3_irt",
             [
                 "ranking_algorithms.epochs=10",
                 "ranking_algorithms.device=cpu",

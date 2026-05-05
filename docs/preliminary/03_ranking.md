@@ -10,7 +10,7 @@ Joint ranking targets two linked problems. Given many subjects (planners) evalua
 
 ## Relevant Lineage
 
-Our regime is specific. We expect $S \approx 20$ to $200$ planners, $N \approx 225$ to $900$ scenes, continuous per-item scores, joint subject and item ranking, and no head-to-head match stream. This filter discards most of the classical ranking literature.
+Our regime is specific. We have continuous per-item scores, joint subject and item ranking, and no head-to-head match stream. This filter discards most of the classical ranking literature.
 
 | Milestone | Method | Short abstract |
 |---|---|---|

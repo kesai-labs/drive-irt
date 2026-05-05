@@ -195,7 +195,7 @@ def _(Y_hat, Y_obs, f1_score, log_lik, np, p_pred, pd, roc_auc_score):
             ],
         }
     ).set_index("metric")
-    metrics
+    metrics  # noqa: B018
     return
 
 
@@ -232,7 +232,7 @@ def _(p_pred, plt):
     _ax.set_xlim(0, 1)
     _ax.legend()
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -269,7 +269,7 @@ def _(disc, np, plt):
     _ax.set_title("Per-Route Discrimination Distribution")
     _ax.legend()
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -308,7 +308,7 @@ def _(Y_obs, np, p_pred, plt):
     _ax.set_title("Reliability Diagram")
     _ax.legend()
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -354,7 +354,7 @@ def _(Y_obs, np, p_pred, plt, roc_auc_score, roc_curve):
         _ax.set_title("ROC Curve")
         _ax.legend(loc="lower right")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -406,7 +406,7 @@ def _(
     )
     _per_subject.index = _per_subject.index + 1
     _per_subject.index.name = "#"
-    _per_subject
+    _per_subject  # noqa: B018
     return
 
 
@@ -451,7 +451,7 @@ def _(Y_hat, Y_obs, disc, f1_score, item_ids, log_lik, np, pd):
     )
     _per_item.index = _per_item.index + 1
     _per_item.index.name = "#"
-    _per_item
+    _per_item  # noqa: B018
     return
 
 

@@ -121,7 +121,7 @@ def _(R, np, pd, submissions):
     ).sort_values("submitted_at", na_position="last").reset_index(drop=True)
     subject_df.index = subject_df.index + 1
     subject_df.index.name = "#"
-    subject_df
+    subject_df  # noqa: B018
     return
 
 

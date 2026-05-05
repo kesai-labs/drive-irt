@@ -95,7 +95,7 @@ def _(PROJECT_ROOT, pd, yaml):
 
 @app.cell
 def _(mcmc_df):
-    mcmc_df
+    mcmc_df  # noqa: B018
     return
 
 
@@ -122,13 +122,13 @@ def _(mcmc_df):
 
 @app.cell
 def _(loss_grid):
-    loss_grid
+    loss_grid  # noqa: B018
     return
 
 
 @app.cell
 def _(walltime_grid):
-    walltime_grid
+    walltime_grid  # noqa: B018
     return
 
 
@@ -251,7 +251,7 @@ def _(PROJECT_ROOT, finite_mask, mcmc_df, np, pd, ref_it, ref_rk, spearmanr):
 
 @app.cell
 def _(agreement_df):
-    agreement_df
+    agreement_df  # noqa: B018
     return
 
 
@@ -329,7 +329,7 @@ def _(PROJECT_ROOT, finite_mask, np, pd, ref_it, ref_rk, spearmanr):
 
 @app.cell
 def _(svi_vs_mcmc_df):
-    svi_vs_mcmc_df
+    svi_vs_mcmc_df  # noqa: B018
     return
 
 
@@ -344,7 +344,7 @@ def _(mo):
 @app.cell
 def _(svi_vs_mcmc_df):
     svi_summary = svi_vs_mcmc_df.drop(columns=["seed"]).agg(["mean", "std"])
-    svi_summary
+    svi_summary  # noqa: B018
     return
 
 
@@ -483,7 +483,7 @@ def _(eval_dir_to_team_name, mcmc_board, svi_board):
 
 @app.cell
 def _(subject_compare):
-    subject_compare
+    subject_compare  # noqa: B018
     return
 
 
@@ -511,7 +511,7 @@ def _(np, pd, subject_compare):
             for c in _cols
         }
     )
-    subject_summary
+    subject_summary  # noqa: B018
     return
 
 
@@ -556,7 +556,7 @@ def _(SVI_SEED, np, plt, ref_job, subject_compare):
     _ax.set_title("SVI vs MCMC Single-Seed Leaderboard")
     _ax.legend(loc="lower right", fontsize=8)
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 

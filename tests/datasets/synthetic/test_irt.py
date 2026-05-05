@@ -10,7 +10,7 @@ from alpasim_metric.datasets.synthetic import IRTSyntheticDataset
 
 
 class TestIRTSyntheticDataset:
-    """Beta3 mode (default): Uniform(0, 1) latents, Beta(t/b, (1-t)/(1-b))."""
+    """Beta mode (default): Uniform(-1, 1) latents, Beta(mu*phi, (1-mu)*phi)."""
 
     def test_shape(self) -> None:
         d = IRTSyntheticDataset(n_subjects=8, n_items=20, seed=0)
@@ -22,11 +22,13 @@ class TestIRTSyntheticDataset:
         d.load()
         assert d.response_matrix.dtype == np.float32
 
-    def test_range(self) -> None:
+    def test_strictly_in_open_interval(self) -> None:
+        """Beta mode keeps every cell strictly inside (0, 1)."""
         d = IRTSyntheticDataset(n_subjects=20, n_items=100, seed=0)
         d.load()
-        assert d.response_matrix.min() >= 0.0
-        assert d.response_matrix.max() <= 1.0
+        rm = d.response_matrix
+        assert rm.min() > 0.0
+        assert rm.max() < 1.0
 
     def test_ids(self) -> None:
         d = IRTSyntheticDataset(n_subjects=3, n_items=5, seed=0)
@@ -45,8 +47,8 @@ class TestIRTSyntheticDataset:
         d = IRTSyntheticDataset(n_subjects=50, n_items=200, seed=1)
         d.load()
         gt = d.metas_dict["ground_truth"]
-        assert gt["theta"].min() >= 0.0 and gt["theta"].max() <= 1.0
-        assert gt["beta"].min() >= 0.0 and gt["beta"].max() <= 1.0
+        assert gt["theta"].min() >= -1.0 and gt["theta"].max() <= 1.0
+        assert gt["beta"].min() >= -1.0 and gt["beta"].max() <= 1.0
 
     def test_reproducible(self) -> None:
         d1 = IRTSyntheticDataset(n_subjects=10, n_items=30, seed=42)
