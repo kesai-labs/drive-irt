@@ -67,9 +67,9 @@ class ZoiBeta3Irt(RankingAlgorithm):
     """Rank subjects using a zero-and-one-inflated Beta3-IRT model.
 
     Continuous scores in [0, 1] are modelled directly. Cells at or near
-    0 route through a Bernoulli with per-item or global probability
-    ``pi0``; cells at or near 1 route through a Bernoulli with per-item
-    or global probability ``pi1`` (conditional on not being a zero,
+    0 route through a Bernoulli with per-item probability ``pi0_n``;
+    cells at or near 1 route through a Bernoulli with per-item
+    probability ``pi1_n`` (conditional on not being a zero,
     Ospina-Ferrari hierarchical parameterization); the rest route
     through Beta3-IRT's
     ``Beta((theta/delta)**gamma, ((1-theta)/(1-delta))**gamma)``.

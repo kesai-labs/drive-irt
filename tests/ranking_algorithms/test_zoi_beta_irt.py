@@ -115,21 +115,6 @@ class TestZoib:
         assert algo.pi1_scale.shape == (25,)
         assert (algo.pi1_scale > 0).all()
 
-    def test_global_inflation_override_is_scalar(self) -> None:
-        # inflation_per_item=False collapses both pi0 and pi1 to single
-        # shared scalars.
-        rm, sids, iids = self._inflated_matrix(
-            seed=0, n_subjects=10, n_items=25, zero_frac=0.15, one_frac=0.10
-        )
-        algo = self._build(epochs=20, inflation_per_item=False)
-        algo.fit(rm, sids, iids)
-        assert algo.pi0_loc.ndim == 0
-        assert 0 < float(algo.pi0_loc) < 1
-        assert algo.pi0_scale.ndim == 0
-        assert algo.pi1_loc.ndim == 0
-        assert 0 < float(algo.pi1_loc) < 1
-        assert algo.pi1_scale.ndim == 0
-
     def test_recovers_synthetic_ability_ranking(self) -> None:
         """Latent ability estimates rank-correlate with ground truth.
 

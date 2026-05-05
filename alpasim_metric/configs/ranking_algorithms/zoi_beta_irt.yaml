@@ -14,4 +14,3 @@ inference: svi
 num_samples: 1000
 warmup_steps: 100
 phi_per_item: true
-inflation_per_item: true

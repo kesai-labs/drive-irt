@@ -206,13 +206,9 @@ class ZoiBetaIrt(RankingAlgorithm):
         is_one = torch.tensor(is_one_np, dtype=torch.float32, device=dev)
 
         if self.priors == "vague":
-            model_fn, guide_fn = _build_vague(
-                S, N, dev, self.phi_per_item, self.inflation_per_item
-            )
+            model_fn, guide_fn = _build_vague(S, N, dev, self.phi_per_item)
         else:
-            model_fn, guide_fn = _build_hierarchical(
-                S, N, dev, self.phi_per_item, self.inflation_per_item
-            )
+            model_fn, guide_fn = _build_hierarchical(S, N, dev, self.phi_per_item)
 
         if self.inference == "mcmc":
             (
@@ -251,12 +247,10 @@ class ZoiBetaIrt(RankingAlgorithm):
         # value.
         mu = expit(abilities[:, None] - diff[None, :])
         phi_b = phi_loc[None, :] if self.phi_per_item else phi_loc
-        pi0_b = pi0_loc[None, :] if self.inflation_per_item else pi0_loc
-        pi1_b = pi1_loc[None, :] if self.inflation_per_item else pi1_loc
         alpha = np.maximum(mu * phi_b, _EPS)
         beta_param = np.maximum((1.0 - mu) * phi_b, _EPS)
-        pi0_clipped = np.clip(pi0_b, 1e-12, 1.0 - 1e-12)
-        pi1_clipped = np.clip(pi1_b, 1e-12, 1.0 - 1e-12)
+        pi0_clipped = np.clip(pi0_loc[None, :], 1e-12, 1.0 - 1e-12)
+        pi1_clipped = np.clip(pi1_loc[None, :], 1e-12, 1.0 - 1e-12)
         log_pi0 = np.log(pi0_clipped)
         log_1m_pi0 = np.log1p(-pi0_clipped)
         log_pi1 = np.log(pi1_clipped)
@@ -296,37 +290,24 @@ class ZoiBetaIrt(RankingAlgorithm):
             )
 
         # pi0 / pi1 cannot share the discriminations slot, so always
-        # expose them on the algo instance as numpy arrays (length N
-        # when per-item, 0-d when global). __main__.py persists them as
-        # pi0.csv / pi1.csv.
+        # expose them on the algo instance as length-N numpy arrays.
+        # __main__.py persists them as pi0.csv / pi1.csv.
         self.pi0_loc = pi0_loc.astype(np.float32)
         self.pi0_scale = pi0_scale.astype(np.float32)
         self.pi1_loc = pi1_loc.astype(np.float32)
         self.pi1_scale = pi1_scale.astype(np.float32)
-        if self.inflation_per_item:
-            log.info(
-                f"ZoiBetaIrt fitted per-item pi0: "
-                f"mean={float(self.pi0_loc.mean()):.4f}, "
-                f"min={float(self.pi0_loc.min()):.4f}, "
-                f"max={float(self.pi0_loc.max()):.4f}"
-            )
-            log.info(
-                f"ZoiBetaIrt fitted per-item pi1: "
-                f"mean={float(self.pi1_loc.mean()):.4f}, "
-                f"min={float(self.pi1_loc.min()):.4f}, "
-                f"max={float(self.pi1_loc.max()):.4f}"
-            )
-        else:
-            log.info(
-                f"ZoiBetaIrt fitted pi0: "
-                f"loc={float(self.pi0_loc):.4f}, "
-                f"scale={float(self.pi0_scale):.4f}"
-            )
-            log.info(
-                f"ZoiBetaIrt fitted pi1: "
-                f"loc={float(self.pi1_loc):.4f}, "
-                f"scale={float(self.pi1_scale):.4f}"
-            )
+        log.info(
+            f"ZoiBetaIrt fitted per-item pi0: "
+            f"mean={float(self.pi0_loc.mean()):.4f}, "
+            f"min={float(self.pi0_loc.min()):.4f}, "
+            f"max={float(self.pi0_loc.max()):.4f}"
+        )
+        log.info(
+            f"ZoiBetaIrt fitted per-item pi1: "
+            f"mean={float(self.pi1_loc.mean()):.4f}, "
+            f"min={float(self.pi1_loc.min()):.4f}, "
+            f"max={float(self.pi1_loc.max()):.4f}"
+        )
 
         return RankingResult(
             subject_ids=[subject_ids[i] for i in order],
@@ -511,7 +492,7 @@ def _log_mcmc_diagnostics(mcmc: MCMC) -> None:
 
 
 def _build_vague(
-    S: int, N: int, dev: torch.device, phi_per_item: bool, inflation_per_item: bool
+    S: int, N: int, dev: torch.device, phi_per_item: bool
 ) -> tuple[
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
@@ -533,8 +514,8 @@ def _build_vague(
             ).to_event(1),
         )
         log_phi = _sample_log_phi(dev, phi_per_item, N)
-        logit_pi0 = _sample_logit("logit_pi0", dev, inflation_per_item, N)
-        logit_pi1 = _sample_logit("logit_pi1", dev, inflation_per_item, N)
+        logit_pi0 = _sample_logit("logit_pi0", dev, N)
+        logit_pi1 = _sample_logit("logit_pi1", dev, N)
         _emit_likelihood(
             ability,
             diff,
@@ -545,7 +526,6 @@ def _build_vague(
             is_zero,
             is_one,
             phi_per_item,
-            inflation_per_item,
         )
 
     def guide(data: torch.Tensor, is_zero: torch.Tensor, is_one: torch.Tensor) -> None:
@@ -555,14 +535,13 @@ def _build_vague(
             dev,
             init_diff_scale=1.0e3,
             phi_per_item=phi_per_item,
-            inflation_per_item=inflation_per_item,
         )
 
     return model, guide
 
 
 def _build_hierarchical(
-    S: int, N: int, dev: torch.device, phi_per_item: bool, inflation_per_item: bool
+    S: int, N: int, dev: torch.device, phi_per_item: bool
 ) -> tuple[
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
@@ -606,8 +585,8 @@ def _build_hierarchical(
             dist.Normal(mu_b_b, sigma_b_b).expand(mu_b.shape + (N,)).to_event(1),
         )
         log_phi = _sample_log_phi(dev, phi_per_item, N)
-        logit_pi0 = _sample_logit("logit_pi0", dev, inflation_per_item, N)
-        logit_pi1 = _sample_logit("logit_pi1", dev, inflation_per_item, N)
+        logit_pi0 = _sample_logit("logit_pi0", dev, N)
+        logit_pi1 = _sample_logit("logit_pi1", dev, N)
         _emit_likelihood(
             ability,
             diff,
@@ -618,7 +597,6 @@ def _build_hierarchical(
             is_zero,
             is_one,
             phi_per_item,
-            inflation_per_item,
         )
 
     def guide(data: torch.Tensor, is_zero: torch.Tensor, is_one: torch.Tensor) -> None:
@@ -666,7 +644,6 @@ def _build_hierarchical(
             dev,
             init_diff_scale=1.0,
             phi_per_item=phi_per_item,
-            inflation_per_item=inflation_per_item,
         )
 
     return model, guide
@@ -681,10 +658,8 @@ def _sample_log_phi(dev: torch.device, phi_per_item: bool, N: int) -> torch.Tens
     return pyro.sample("log_phi", dist.Normal(loc, scale))
 
 
-def _sample_logit(
-    site_name: str, dev: torch.device, per_item: bool, N: int
-) -> torch.Tensor:
-    """Sample logit_pi0 / logit_pi1 under a fixed Normal(0, 1) prior.
+def _sample_logit(site_name: str, dev: torch.device, N: int) -> torch.Tensor:
+    """Sample logit_pi0 / logit_pi1 [N] under a fixed Normal(0, 1) prior.
 
     A Normal(0, 1) prior on logit-pi corresponds to a roughly U-shaped
     prior on pi with mode 0.5 and reasonable mass throughout (0, 1);
@@ -693,9 +668,7 @@ def _sample_logit(
     """
     loc = torch.tensor(0.0, device=dev)
     scale = torch.tensor(1.0, device=dev)
-    if per_item:
-        return pyro.sample(site_name, dist.Normal(loc, scale).expand([N]).to_event(1))
-    return pyro.sample(site_name, dist.Normal(loc, scale))
+    return pyro.sample(site_name, dist.Normal(loc, scale).expand([N]).to_event(1))
 
 
 def _emit_likelihood(
@@ -708,7 +681,6 @@ def _emit_likelihood(
     is_zero: torch.Tensor,
     is_one: torch.Tensor,
     phi_per_item: bool,
-    inflation_per_item: bool,
 ) -> None:
     """Zero-and-one-inflated Beta likelihood emitted via pyro.factor.
 
@@ -733,12 +705,8 @@ def _emit_likelihood(
     alpha = (mu * phi).clamp(min=_EPS)
     beta_param = ((1.0 - mu) * phi).clamp(min=_EPS)
 
-    if inflation_per_item:
-        logit_pi0_b = logit_pi0.unsqueeze(-2)
-        logit_pi1_b = logit_pi1.unsqueeze(-2)
-    else:
-        logit_pi0_b = logit_pi0[..., None, None]
-        logit_pi1_b = logit_pi1[..., None, None]
+    logit_pi0_b = logit_pi0.unsqueeze(-2)
+    logit_pi1_b = logit_pi1.unsqueeze(-2)
     log_pi0 = F.logsigmoid(logit_pi0_b)
     log_1m_pi0 = F.logsigmoid(-logit_pi0_b)
     log_pi1 = F.logsigmoid(logit_pi1_b)
@@ -762,7 +730,6 @@ def _logits_guide(
     dev: torch.device,
     init_diff_scale: float,
     phi_per_item: bool,
-    inflation_per_item: bool,
 ) -> None:
     """Mean-field Normal posterior on theta, b, log_phi, logit_pi0, logit_pi1.
 
@@ -803,29 +770,18 @@ def _logits_guide(
         )
         pyro.sample("log_phi", dist.Normal(loc_log_phi, scale_log_phi))
 
-    _inflation_logit_guide("logit_pi0", N, dev, inflation_per_item)
-    _inflation_logit_guide("logit_pi1", N, dev, inflation_per_item)
+    _inflation_logit_guide("logit_pi0", N, dev)
+    _inflation_logit_guide("logit_pi1", N, dev)
 
 
-def _inflation_logit_guide(
-    site_name: str, N: int, dev: torch.device, per_item: bool
-) -> None:
-    """Mean-field Normal guide on a single logit_pi* site."""
+def _inflation_logit_guide(site_name: str, N: int, dev: torch.device) -> None:
+    """Mean-field Normal guide on a single logit_pi* site [N]."""
     loc_name = f"loc_{site_name}"
     scale_name = f"scale_{site_name}"
-    if per_item:
-        loc = pyro.param(loc_name, torch.zeros(N, device=dev))
-        scale = pyro.param(
-            scale_name,
-            torch.full((N,), 0.1, device=dev),
-            constraint=dist.constraints.positive,
-        )
-        pyro.sample(site_name, dist.Normal(loc, scale).to_event(1))
-    else:
-        loc = pyro.param(loc_name, torch.tensor(0.0, device=dev))
-        scale = pyro.param(
-            scale_name,
-            torch.tensor(0.1, device=dev),
-            constraint=dist.constraints.positive,
-        )
-        pyro.sample(site_name, dist.Normal(loc, scale))
+    loc = pyro.param(loc_name, torch.zeros(N, device=dev))
+    scale = pyro.param(
+        scale_name,
+        torch.full((N,), 0.1, device=dev),
+        constraint=dist.constraints.positive,
+    )
+    pyro.sample(site_name, dist.Normal(loc, scale).to_event(1))

@@ -114,20 +114,18 @@ class TestZoib3:
         assert algo.pi1_scale.shape == (25,)
         assert (algo.pi1_scale > 0).all()
 
-    def test_global_gamma_and_inflation_overrides(self) -> None:
-        # gamma_per_item=False AND inflation_per_item=False both
-        # collapse their per-item vectors to single scalars.
+    def test_global_gamma_override(self) -> None:
+        # gamma_per_item=False collapses gamma to a single shared
+        # scalar; pi0 / pi1 stay per-item.
         rm, sids, iids = self._inflated_matrix(
             seed=0, n_subjects=10, n_items=25, zero_frac=0.15, one_frac=0.10
         )
-        algo = self._build(epochs=20, gamma_per_item=False, inflation_per_item=False)
+        algo = self._build(epochs=20, gamma_per_item=False)
         r = algo.fit(rm, sids, iids)
         assert isinstance(algo.gamma_posterior_loc, float)
         assert isinstance(algo.gamma_posterior_scale, float)
-        assert algo.pi0_loc.ndim == 0
-        assert 0 < float(algo.pi0_loc) < 1
-        assert algo.pi1_loc.ndim == 0
-        assert 0 < float(algo.pi1_loc) < 1
+        assert algo.pi0_loc.shape == (25,)
+        assert algo.pi1_loc.shape == (25,)
         assert r.discriminations is None
 
     def test_recovers_synthetic_ability_ranking(self) -> None:

@@ -12,4 +12,3 @@ average_iterate_tail_percentage: 0.025
 gamma_per_item: true
 gamma_prior_loc: 1.0
 gamma_prior_scale: 1.0
-inflation_per_item: true
