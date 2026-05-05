@@ -14,7 +14,7 @@ from beartype import beartype
 
 from alpasim_metric.datasets.synthetic.help import (
     SyntheticDatasetBase,
-    draw_beta3,
+    draw_beta,
 )
 
 
@@ -63,7 +63,7 @@ class ZeroOneInflatedSyntheticDataset(SyntheticDatasetBase):
 
     def load(self) -> None:
         rng = np.random.default_rng(self.seed)
-        rm, theta, beta = draw_beta3(rng, self.n_subjects, self.n_items)
+        rm, theta, beta = draw_beta(rng, self.n_subjects, self.n_items)
         if self.zero_inflation_rate > 0.0 or self.one_inflation_rate > 0.0:
             u = rng.random(rm.shape)
             zero_mask = u < self.zero_inflation_rate

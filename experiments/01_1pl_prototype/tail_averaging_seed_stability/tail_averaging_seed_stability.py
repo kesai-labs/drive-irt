@@ -157,7 +157,7 @@ def _(mo):
 
 @app.cell
 def _(results):
-    results
+    results  # noqa: B018
     return
 
 
@@ -203,7 +203,7 @@ def _(plt, results):
     for _ax in _axes:
         _ax.set_xlabel("Tail Averaging Fraction (0 = Snapshot Baseline)")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -233,7 +233,7 @@ def _(plt, results):
     for _ax in _axes:
         _ax.set_xlabel("Tail Averaging Fraction (0 = Snapshot Baseline)")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -265,7 +265,7 @@ def _(plt, results):
     for _ax in _axes:
         _ax.set_xlabel("Tail Averaging Fraction (0 = Snapshot Baseline)")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -284,7 +284,7 @@ def _(plt, results):
     for _ax in _axes:
         _ax.set_xlabel("Tail Averaging Fraction (0 = Snapshot Baseline)")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -330,7 +330,7 @@ def _(diffs_by_config, plt, scores_by_config):
         _ax.set_title(f"Per-{_kind} Stability: Below y=x = Averaging Helped")
         _ax.legend(loc="upper left", fontsize=8)
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 

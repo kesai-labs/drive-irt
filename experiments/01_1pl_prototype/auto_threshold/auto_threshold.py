@@ -205,7 +205,7 @@ def _(CFG_PATH, OmegaConf, instantiate, pd):
             }
         )
     temporal = pd.DataFrame(_records)
-    temporal
+    temporal  # noqa: B018
     return (temporal,)
 
 
@@ -1473,7 +1473,7 @@ def _(mo, steps):
         label="step",
         show_value=True,
     )
-    step_slider
+    step_slider  # noqa: B018
     return (step_slider,)
 
 

@@ -1,0 +1,11 @@
+_target_: alpasim_metric.datasets.IRTSyntheticDataset
+
+# 1PL Beta-IRT draws with no zero spike and no one spike. Every cell
+# stays strictly in (0, 1) thanks to bounded latents and a moderate
+# phi in the underlying ``draw_beta`` helper. Same 30 x 120 dimensions
+# as ``synthetic_zero_one_inflated.yaml`` so 04's clean-data sanity
+# check stays apples-to-apples with 03's inflated stress test.
+n_subjects: 30
+n_items: 120
+seed: 0
+mode: beta

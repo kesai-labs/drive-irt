@@ -229,7 +229,7 @@ def _(
         },
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 

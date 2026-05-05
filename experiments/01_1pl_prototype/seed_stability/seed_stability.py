@@ -140,7 +140,7 @@ def _(mo):
 
 @app.cell
 def _(results):
-    results
+    results  # noqa: B018
     return
 
 

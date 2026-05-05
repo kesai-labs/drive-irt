@@ -150,7 +150,7 @@ def _(mo):
 
 @app.cell
 def _(summary):
-    summary
+    summary  # noqa: B018
     return
 
 
@@ -233,7 +233,7 @@ def _(np, plt, scores, team_rank_summary):
         },
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 

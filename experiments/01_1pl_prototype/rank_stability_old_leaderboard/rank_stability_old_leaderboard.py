@@ -154,7 +154,7 @@ def _(mo):
 
 @app.cell
 def _(subject_summary):
-    subject_summary
+    subject_summary  # noqa: B018
     return
 
 
@@ -168,7 +168,7 @@ def _(mo):
 
 @app.cell
 def _(route_summary):
-    route_summary
+    route_summary  # noqa: B018
     return
 
 
@@ -228,7 +228,7 @@ def _(n_seeds, np, plt, subject_summary):
         },
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -283,7 +283,7 @@ def _(n_seeds, np, plt, route_summary):
         },
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -311,7 +311,7 @@ def _(plt, route_summary, subject_summary):
     _axes[1].set_xlabel("Rank Spread")
     _axes[1].set_ylabel("Count of Routes")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 

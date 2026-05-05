@@ -173,7 +173,7 @@ def _(
             ],
         }
     ).set_index("metric")
-    metrics
+    metrics  # noqa: B018
     return
 
 
@@ -203,7 +203,7 @@ def _(Y_obs, plt, prob):
     _ax.set_title("Predicted Probability by Binarized Target")
     _ax.legend()
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -245,7 +245,7 @@ def _(Y_obs, np, plt, prob):
     _ax.set_title("Reliability Diagram")
     _ax.legend(loc="lower right")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -293,7 +293,7 @@ def _(gt_theta, np, plt, spearmanr, subject_ids, theta):
         },
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -339,7 +339,7 @@ def _(b, gt_beta, item_ids, np, plt, spearmanr):
         },
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 

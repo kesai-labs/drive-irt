@@ -212,7 +212,7 @@ def _(is_zero, log_lik, np, pd, pi0, residuals):
             ],
         }
     ).set_index("metric")
-    metrics
+    metrics  # noqa: B018
     return
 
 
@@ -236,7 +236,7 @@ def _(X_pred, plt, residuals):
     _ax.set_title("Residual Versus Predicted")
     _fig.colorbar(_hb, ax=_ax, label="Cell Count")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -263,7 +263,7 @@ def _(pit, plt):
     _ax.set_title("Randomized PIT Histogram")
     _ax.legend()
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -299,7 +299,7 @@ def _(X_obs, X_pred, np, plt, spearmanr):
     )
     _ax.legend(loc="lower right")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -330,7 +330,7 @@ def _(gamma, np, plt):
         _out = _fig
     else:
         _out = f"Global gamma = {float(gamma):.4f}"
-    _out
+    _out  # noqa: B018
     return
 
 
@@ -362,7 +362,7 @@ def _(np, pi0, pi0_scale, plt):
         _out = _fig
     else:
         _out = f"Global pi0 = {float(pi0):.4f} (posterior std {float(pi0_scale):.4f})"
-    _out
+    _out  # noqa: B018
     return
 
 
@@ -392,7 +392,7 @@ def _(gt_theta, np, plt, spearmanr, subject_ids, theta):
               "edgecolor": "gray", "alpha": 0.9},
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -422,7 +422,7 @@ def _(delta, gt_beta, item_ids, np, plt, spearmanr):
               "edgecolor": "gray", "alpha": 0.9},
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 

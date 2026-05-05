@@ -226,7 +226,7 @@ def _(board, np, plt, subjects, uncertainty_mode):
         },
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 

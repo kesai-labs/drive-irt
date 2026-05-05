@@ -36,9 +36,7 @@ def _():
     from alpasim_metric.common.help import setup_plot_style
 
     setup_plot_style()
-    DATASET_CFG_DIR = (
-        Path(alpasim_metric.__file__).parent / "configs" / "datasets"
-    )
+    DATASET_CFG_DIR = Path(alpasim_metric.__file__).parent / "configs" / "datasets"
     return DATASET_CFG_DIR, OmegaConf, instantiate, np, pd, plt
 
 
@@ -47,8 +45,6 @@ def _(DATASET_CFG_DIR, OmegaConf, instantiate, np):
     nav = instantiate(OmegaConf.load(DATASET_CFG_DIR / "navhard_leaderboard.yaml"))
     nav.load()
     X = nav.response_matrix.astype(np.float64)
-    subject_ids = list(nav.subject_ids)
-    item_ids = list(nav.item_ids)
     print(f"NavHard: shape={X.shape}, mean={X.mean():.3f}, std={X.std():.3f}")
     return (X,)
 
@@ -124,7 +120,7 @@ def _(X, plt):
     _ax.set_ylabel("Cell Count")
     _ax.set_title("NavHard Response Distribution (All Cells)")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -153,7 +149,7 @@ def _(X, np, plt):
     _ax.set_title("NavHard Response Matrix (Sorted)")
     _fig.colorbar(_im, ax=_ax, label="Response Value")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -181,7 +177,7 @@ def _(X, is_zero, np, plt):
     _ax.set_ylabel("Subjects (Sorted by Row Mean, Strong to Weak)")
     _ax.set_title("Cells at Exactly 0 (Black) on Sorted Axes")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -209,7 +205,7 @@ def _(X, is_one, np, plt):
     _ax.set_ylabel("Subjects (Sorted by Row Mean, Strong to Weak)")
     _ax.set_title("Cells at Exactly 1 (Black) on Sorted Axes")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -242,7 +238,7 @@ def _(per_item_one, per_item_zero, plt):
         f"Per-Item One Rate (Mean={per_item_one.mean():.3f}, Std={per_item_one.std():.3f})"
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -262,7 +258,7 @@ def _(np, per_item_one, per_item_zero, plt):
     _axes[1].set_ylabel("Per-Item One Rate")
     _axes[1].set_title("Per-Item One Rate, Sorted")
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -276,7 +272,7 @@ def _(per_item_one, per_item_zero, plt):
     _ax.set_xlim(left=-0.02)
     _ax.set_ylim(bottom=-0.02)
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -308,7 +304,7 @@ def _(per_subj_one, per_subj_zero, plt):
         f"Per-Subject One Rate (Mean={per_subj_one.mean():.3f}, Std={per_subj_one.std():.3f})"
     )
     _fig.tight_layout()
-    _fig
+    _fig  # noqa: B018
     return
 
 
@@ -328,7 +324,6 @@ def _(np, per_subj_one, per_subj_zero, plt):
     _axes[1].set_ylabel("Per-Subject One Rate")
     _axes[1].set_title("Per-Subject One Rate, Sorted")
     _fig.tight_layout()
-    _fig
     return
 
 
@@ -342,7 +337,6 @@ def _(per_subj_one, per_subj_zero, plt):
     _ax.set_xlim(left=-0.02)
     _ax.set_ylim(bottom=-0.02)
     _fig.tight_layout()
-    _fig
     return
 
 
@@ -381,14 +375,15 @@ def _(np, per_item_one, per_item_zero, per_subj_one, per_subj_zero, plt):
         axis.plot(_x_item, item_curve, lw=2, label="Items", color="C0")
         axis.plot(_x_subj, subj_curve, lw=2, label="Subjects", color="C2")
         axis.plot([0, 1], [0, 1], "k--", lw=1, alpha=0.5, label="Uniform")
-        axis.set_xlabel(f"Cumulative Fraction of {'Items' if axis_label else 'Subjects'} (Sorted)")
+        axis.set_xlabel(
+            f"Cumulative Fraction of {'Items' if axis_label else 'Subjects'} (Sorted)"
+        )
         axis.set_ylabel(f"Cumulative Share of Total {axis_label.capitalize()}-Cells")
         axis.set_title(f"Concentration of {axis_label.capitalize()}-Cells")
         axis.legend(loc="lower right")
         axis.set_xlim(0, 1)
         axis.set_ylim(0, 1.02)
     _fig.tight_layout()
-    _fig
     return
 
 

@@ -9,11 +9,11 @@
   - [3.6. distribution\_compare](#36-distribution_compare)
   - [3.7. Recovery Summary](#37-recovery-summary)
 
-How well do the off-the-shelf IRT recipes (1PL Rasch, Beta3-IRT) and the inflated variants (BetaBernoulli, Beta3Bernoulli) cope when the response matrix has both a zero spike and a one spike? This experiment fits each model on a synthetic Beta3-style matrix where 15% of cells are stamped to exactly 0 and 1% are stamped to exactly 1 after the base draw, then reports headline diagnostics and ability-recovery against the synthetic ground truth.
+How well do the off-the-shelf IRT recipes (1PL Rasch, Beta3-IRT) and the inflated variants (BetaBernoulli, Beta3Bernoulli) cope when the response matrix has both a zero spike and a one spike? This experiment fits each model on a synthetic 1PL-Beta matrix where 15% of cells are stamped to exactly 0 and 1% are stamped to exactly 1 after the base draw, then reports headline diagnostics and ability-recovery against the synthetic ground truth.
 
 ## 3.1. The Dataset
 
-Hydra config [synthetic_zero_one_inflated.yaml](../../alpasim_metric/configs/datasets/synthetic_zero_one_inflated.yaml) instantiates [ZeroOneInflatedSyntheticDataset](../../alpasim_metric/datasets/synthetic/zero_one_inflated.py) at `n_subjects=30, n_items=120, seed=0`. Each cell is drawn from the Beta3 generator (boundary-hugging shape, `Beta(theta/beta, (1-theta)/(1-beta))`); a single uniform partition then stamps `zero_inflation_rate=0.15` of the cells to exactly 0 and `one_inflation_rate=0.01` to exactly 1, mutually exclusive. Ground-truth `theta` and `beta` (the pre-stamping latents) are saved on `metas_dict["ground_truth"]` so each fit_diagnostics notebook can run an apples-to-apples Spearman recovery check.
+Hydra config [synthetic_zero_one_inflated.yaml](../../alpasim_metric/configs/datasets/synthetic_zero_one_inflated.yaml) instantiates [ZeroOneInflatedSyntheticDataset](../../alpasim_metric/datasets/synthetic/zero_one_inflated.py) at `n_subjects=30, n_items=120, seed=0`. Each cell is drawn from the 1PL Beta generator (`theta_s, b_n ~ Uniform(-1, 1)`, `mu = sigmoid(theta - b)`, `obs ~ Beta(mu * 30, (1 - mu) * 30)`, smooth bell with thin tails strictly in (0, 1)); a single uniform partition then stamps `zero_inflation_rate=0.15` of the cells to exactly 0 and `one_inflation_rate=0.01` to exactly 1, mutually exclusive. Because the base distribution has essentially no natural mass near 0 / 1, the inflation is fully out-of-support for non-inflated Beta likelihoods, which makes this a clean stress test for the Bernoulli-branch variants. Ground-truth `theta` and `b` (the pre-stamping latents) are saved on `metas_dict["ground_truth"]` so each fit_diagnostics notebook can run an apples-to-apples Spearman recovery check.
 
 ## 3.2. 1pl_fit_diagnostics
 
@@ -37,13 +37,13 @@ A standalone marimo notebook ([distribution_compare.py](distribution_compare/dis
 
 ## 3.7. Recovery Summary
 
-Single-seed (seed=0) at the baked-in HP, on the 30 × 120 zero-and-one-inflated Beta3 dataset (15% zero spike, 1% one spike).
+Single-seed (seed=0) at the baked-in HP, on the 30 × 120 zero-and-one-inflated 1PL-Beta dataset (15% zero spike, 1% one spike on a smooth base draw with no natural boundary mass).
 
 | model                 | theta Spearman ρ | difficulty Spearman ρ |
 | --------------------- | ---------------: | --------------------: |
-| 1PL                   |           0.9849 |                0.9566 |
-| Beta3                 |           0.9604 |                0.9356 |
-| BetaBernoulli (ZIB)   |           0.9875 |                0.9775 |
-| Beta3Bernoulli (ZOIB) |           0.9902 |                0.9781 |
+| 1PL                   |           0.9595 |                0.9232 |
+| Beta3                 |           0.4434 |                0.8457 |
+| BetaBernoulli (ZIB)   |           0.9920 |                0.9908 |
+| Beta3Bernoulli (ZOIB) |           0.9907 |                0.9902 |
 
-ZOIB tops both axes. BetaBernoulli (zero-spike only, no one-branch) is within noise of ZOIB on this dataset: the one-spike at 1% is small enough that the Beta tail can absorb it without much harm to ranking. Beta3 without an inflation branch is the worst on both axes, the expected pattern of $\gamma$ collapsing to fit the boundary mass. 1PL with threshold=0.7 stays competitive on the binary signal but trails the inflated-Beta variants on difficulty recovery.
+The Bernoulli-branch variants (ZIB, ZOIB) sit at the top, both within seed noise of each other: the 1% one-spike is small enough that ZIB's lone zero branch can absorb it. Beta3 without an inflation branch collapses on theta recovery (ρ=0.44): with a smooth base distribution, the 15% zero stamp lives entirely outside the Beta3 likelihood's support, and per-item gamma cannot stretch enough to absorb that much out-of-support mass without destroying the rest of the fit. 1PL with threshold=0.7 stays competitive on the binary signal but trails the inflated-Beta variants on both axes. The headline takeaway: when the inflation is genuinely out-of-support (smooth base + boundary spikes), the dedicated Bernoulli branch is no longer just "helpful", it is essential.
