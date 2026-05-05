@@ -14,9 +14,8 @@ with separate spikes at 0 and 1:
 This is the ZOIB analogue of Beta3-IRT: the 0 and 1 spikes absorb
 boundary mass so gamma no longer has to collapse to a near-zero
 exponent flattening every Beta into a U-shape just to fit either
-boundary. ``pi0`` / ``pi1`` may be global scalars or per-item vectors,
-controlled jointly by ``inflation_per_item`` (matching the spirit of
-beta3_irt's per-item gamma).
+boundary. ``pi0`` and ``pi1`` are always per-item vectors of length N,
+matching the spirit of beta3_irt's per-item gamma.
 """
 
 from __future__ import annotations
@@ -64,7 +63,7 @@ _SURFACED = (
 )
 
 
-class Zoib3(RankingAlgorithm):
+class ZoiBeta3Irt(RankingAlgorithm):
     """Rank subjects using a zero-and-one-inflated Beta3-IRT model.
 
     Continuous scores in [0, 1] are modelled directly. Cells at or near
@@ -96,12 +95,6 @@ class Zoib3(RankingAlgorithm):
             ``gamma_posterior_scale`` on the algorithm instance.
         gamma_prior_loc: Prior mean of the discrimination exponent.
         gamma_prior_scale: Prior std of the discrimination exponent.
-        inflation_per_item: If True, fit per-item zero- and one-
-            inflation vectors pi0_n, pi1_n; with False, single global
-            scalars. The fitted posteriors are exposed on the algorithm
-            instance as ``pi0_loc`` / ``pi0_scale`` and ``pi1_loc`` /
-            ``pi1_scale`` (numpy arrays of length N under per-item, 0-d
-            arrays under global).
     """
 
     @beartype
@@ -120,7 +113,6 @@ class Zoib3(RankingAlgorithm):
         gamma_per_item: bool,
         gamma_prior_loc: float,
         gamma_prior_scale: float,
-        inflation_per_item: bool,
     ) -> None:
         if gamma_prior_scale <= 0.0:
             raise ValueError(
@@ -146,7 +138,6 @@ class Zoib3(RankingAlgorithm):
         self.gamma_per_item = gamma_per_item
         self.gamma_prior_loc = gamma_prior_loc
         self.gamma_prior_scale = gamma_prior_scale
-        self.inflation_per_item = inflation_per_item
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -199,7 +190,6 @@ class Zoib3(RankingAlgorithm):
             self.gamma_per_item,
             self.gamma_prior_loc,
             self.gamma_prior_scale,
-            self.inflation_per_item,
         )
 
         optim = pyro.optim.ClippedAdam(
@@ -239,7 +229,9 @@ class Zoib3(RankingAlgorithm):
                         sum_params[name] = p
                 tail_count += 1
             if (epoch + 1) % self.log_every == 0 or epoch == 0:
-                log.info(f"Zoib3 epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
+                log.info(
+                    f"ZoiBeta3Irt epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}"
+                )
 
         self.min_train_loss = best_loss
 
@@ -273,7 +265,7 @@ class Zoib3(RankingAlgorithm):
                 final_params["gamma_scale"].numpy().astype(np.float32)
             )
             log.info(
-                f"Zoib3 fitted per-item gamma: "
+                f"ZoiBeta3Irt fitted per-item gamma: "
                 f"mean loc={float(discriminations.mean()):.4f}, "
                 f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
             )
@@ -283,7 +275,7 @@ class Zoib3(RankingAlgorithm):
             discriminations = None
             discrimination_uncertainty = None
             log.info(
-                f"Zoib3 fitted gamma: "
+                f"ZoiBeta3Irt fitted gamma: "
                 f"loc={self.gamma_posterior_loc:.4f}, "
                 f"scale={self.gamma_posterior_scale:.4f}"
             )
@@ -302,30 +294,18 @@ class Zoib3(RankingAlgorithm):
         self.pi0_scale = pi0_scale.astype(np.float32)
         self.pi1_loc = pi1_loc.astype(np.float32)
         self.pi1_scale = pi1_scale.astype(np.float32)
-        if self.inflation_per_item:
-            log.info(
-                f"Zoib3 fitted per-item pi0: "
-                f"mean={float(self.pi0_loc.mean()):.4f}, "
-                f"min={float(self.pi0_loc.min()):.4f}, "
-                f"max={float(self.pi0_loc.max()):.4f}"
-            )
-            log.info(
-                f"Zoib3 fitted per-item pi1: "
-                f"mean={float(self.pi1_loc.mean()):.4f}, "
-                f"min={float(self.pi1_loc.min()):.4f}, "
-                f"max={float(self.pi1_loc.max()):.4f}"
-            )
-        else:
-            log.info(
-                f"Zoib3 fitted pi0: "
-                f"loc={float(self.pi0_loc):.4f}, "
-                f"scale={float(self.pi0_scale):.4f}"
-            )
-            log.info(
-                f"Zoib3 fitted pi1: "
-                f"loc={float(self.pi1_loc):.4f}, "
-                f"scale={float(self.pi1_scale):.4f}"
-            )
+        log.info(
+            f"ZoiBeta3Irt fitted per-item pi0: "
+            f"mean={float(self.pi0_loc.mean()):.4f}, "
+            f"min={float(self.pi0_loc.min()):.4f}, "
+            f"max={float(self.pi0_loc.max()):.4f}"
+        )
+        log.info(
+            f"ZoiBeta3Irt fitted per-item pi1: "
+            f"mean={float(self.pi1_loc.mean()):.4f}, "
+            f"min={float(self.pi1_loc.min()):.4f}, "
+            f"max={float(self.pi1_loc.max()):.4f}"
+        )
 
         # Point estimates: push posterior means through sigmoid back to
         # (0, 1) for theta and delta.
@@ -353,10 +333,8 @@ class Zoib3(RankingAlgorithm):
             final_params["gamma_loc"].numpy(),
             self.gamma_per_item,
         )
-        pi0_b = pi0_loc[None, :] if self.inflation_per_item else pi0_loc
-        pi1_b = pi1_loc[None, :] if self.inflation_per_item else pi1_loc
-        pi0_clipped = np.clip(pi0_b, 1e-12, 1.0 - 1e-12)
-        pi1_clipped = np.clip(pi1_b, 1e-12, 1.0 - 1e-12)
+        pi0_clipped = np.clip(pi0_loc[None, :], 1e-12, 1.0 - 1e-12)
+        pi1_clipped = np.clip(pi1_loc[None, :], 1e-12, 1.0 - 1e-12)
         log_pi0 = np.log(pi0_clipped)
         log_1m_pi0 = np.log1p(-pi0_clipped)
         log_pi1 = np.log(pi1_clipped)
@@ -420,7 +398,6 @@ def _build_model(
     gamma_per_item: bool,
     gamma_prior_loc: float,
     gamma_prior_scale: float,
-    inflation_per_item: bool,
 ) -> tuple[
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
@@ -428,10 +405,9 @@ def _build_model(
     """Beta3 ZOIB model and guide.
 
     Mirrors beta3_irt's theta/delta/gamma sampling and adds two
-    Bernoulli-at-boundary branches with per-item or global pi0 / pi1.
-    The likelihood is emitted via pyro.factor so the mixture log-prob
-    is added to the trace directly without needing a custom
-    Distribution.
+    Bernoulli-at-boundary branches with per-item pi0 / pi1. The
+    likelihood is emitted via pyro.factor so the mixture log-prob is
+    added to the trace directly without needing a custom Distribution.
     """
 
     def model(data: torch.Tensor, is_zero: torch.Tensor, is_one: torch.Tensor) -> None:
@@ -446,8 +422,8 @@ def _build_model(
         gamma = _sample_gamma(
             dev, gamma_per_item, N, gamma_prior_loc, gamma_prior_scale
         )
-        logit_pi0 = _sample_logit("logit_pi0", dev, inflation_per_item, N)
-        logit_pi1 = _sample_logit("logit_pi1", dev, inflation_per_item, N)
+        logit_pi0 = _sample_logit("logit_pi0", dev, N)
+        logit_pi1 = _sample_logit("logit_pi1", dev, N)
         _emit_likelihood(
             theta,
             delta,
@@ -458,14 +434,13 @@ def _build_model(
             is_zero,
             is_one,
             gamma_per_item,
-            inflation_per_item,
         )
 
     def guide(data: torch.Tensor, is_zero: torch.Tensor, is_one: torch.Tensor) -> None:
         _logit_normal_guide(S, N, dev)
         _gamma_guide(dev, gamma_per_item, N, gamma_prior_loc)
-        _inflation_logit_guide("logit_pi0", N, dev, inflation_per_item)
-        _inflation_logit_guide("logit_pi1", N, dev, inflation_per_item)
+        _inflation_logit_guide("logit_pi0", N, dev)
+        _inflation_logit_guide("logit_pi1", N, dev)
 
     return model, guide
 
@@ -488,15 +463,11 @@ def _sample_gamma(
     return pyro.sample("gamma", dist.Normal(loc, scale))
 
 
-def _sample_logit(
-    site_name: str, dev: torch.device, per_item: bool, N: int
-) -> torch.Tensor:
-    """Sample logit_pi0 / logit_pi1 under a fixed Normal(0, 1) prior."""
+def _sample_logit(site_name: str, dev: torch.device, N: int) -> torch.Tensor:
+    """Sample logit_pi0 / logit_pi1 [N] under a fixed Normal(0, 1) prior."""
     loc = torch.tensor(0.0, device=dev)
     scale = torch.tensor(1.0, device=dev)
-    if per_item:
-        return pyro.sample(site_name, dist.Normal(loc, scale).expand([N]).to_event(1))
-    return pyro.sample(site_name, dist.Normal(loc, scale))
+    return pyro.sample(site_name, dist.Normal(loc, scale).expand([N]).to_event(1))
 
 
 def _gamma_guide(
@@ -524,28 +495,17 @@ def _gamma_guide(
     pyro.sample("gamma", dist.Normal(gamma_loc, gamma_scale))
 
 
-def _inflation_logit_guide(
-    site_name: str, N: int, dev: torch.device, per_item: bool
-) -> None:
-    """Mean-field Normal posterior on logit_pi0 / logit_pi1 (scalar or [N])."""
+def _inflation_logit_guide(site_name: str, N: int, dev: torch.device) -> None:
+    """Mean-field Normal posterior on logit_pi0 / logit_pi1 [N]."""
     loc_name = f"{site_name}_loc"
     scale_name = f"{site_name}_scale"
-    if per_item:
-        loc = pyro.param(loc_name, torch.zeros(N, device=dev))
-        scale = pyro.param(
-            scale_name,
-            torch.full((N,), 0.1, device=dev),
-            constraint=dist.constraints.positive,
-        )
-        pyro.sample(site_name, dist.Normal(loc, scale).to_event(1))
-        return
-    loc = pyro.param(loc_name, torch.tensor(0.0, device=dev))
+    loc = pyro.param(loc_name, torch.zeros(N, device=dev))
     scale = pyro.param(
         scale_name,
-        torch.tensor(0.1, device=dev),
+        torch.full((N,), 0.1, device=dev),
         constraint=dist.constraints.positive,
     )
-    pyro.sample(site_name, dist.Normal(loc, scale))
+    pyro.sample(site_name, dist.Normal(loc, scale).to_event(1))
 
 
 def _emit_likelihood(
@@ -558,7 +518,6 @@ def _emit_likelihood(
     is_zero: torch.Tensor,
     is_one: torch.Tensor,
     gamma_per_item: bool,
-    inflation_per_item: bool,
 ) -> None:
     """Zero-and-one-inflated Beta3 likelihood emitted via pyro.factor.
 
@@ -581,12 +540,8 @@ def _emit_likelihood(
     alpha = (t / d).pow(g).clamp(min=_EPS)
     beta_param = ((1 - t) / (1 - d)).pow(g).clamp(min=_EPS)
 
-    if inflation_per_item:
-        logit_pi0_b = logit_pi0.unsqueeze(-2)
-        logit_pi1_b = logit_pi1.unsqueeze(-2)
-    else:
-        logit_pi0_b = logit_pi0[..., None, None]
-        logit_pi1_b = logit_pi1[..., None, None]
+    logit_pi0_b = logit_pi0.unsqueeze(-2)
+    logit_pi1_b = logit_pi1.unsqueeze(-2)
     log_pi0 = F.logsigmoid(logit_pi0_b)
     log_1m_pi0 = F.logsigmoid(-logit_pi0_b)
     log_pi1 = F.logsigmoid(logit_pi1_b)

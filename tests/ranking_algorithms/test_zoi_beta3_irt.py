@@ -1,4 +1,4 @@
-"""Tests for ``alpasim_metric.ranking_algorithms.zoib3``."""
+"""Tests for ``alpasim_metric.ranking_algorithms.zoi_beta3_irt``."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from alpasim_metric.datasets.synthetic import (
     IRTSyntheticDataset,
     ZeroOneInflatedSyntheticDataset,
 )
-from alpasim_metric.ranking_algorithms import Zoib3
+from alpasim_metric.ranking_algorithms import ZoiBeta3Irt
 from tests.ranking_algorithms.helpers import (
     IRT_OVERRIDES,
     build_algo,
@@ -25,9 +25,9 @@ class TestZoib3:
     """Zero-and-one-inflated Beta3-IRT: structural checks and recovery on CPU."""
 
     @staticmethod
-    def _build(**overrides: Any) -> Zoib3:
-        algo = build_algo("zoib3", **IRT_OVERRIDES, **overrides)
-        assert isinstance(algo, Zoib3)
+    def _build(**overrides: Any) -> ZoiBeta3Irt:
+        algo = build_algo("zoi_beta3_irt", **IRT_OVERRIDES, **overrides)
+        assert isinstance(algo, ZoiBeta3Irt)
         return algo
 
     @staticmethod
@@ -55,7 +55,7 @@ class TestZoib3:
     @staticmethod
     def _fit_small(
         epochs: int = 20,
-    ) -> tuple[Any, list[str], list[str], Zoib3]:
+    ) -> tuple[Any, list[str], list[str], ZoiBeta3Irt]:
         rm, sids, iids = TestZoib3._inflated_matrix(
             seed=0, n_subjects=10, n_items=25, zero_frac=0.15, one_frac=0.10
         )
@@ -146,7 +146,7 @@ class TestZoib3:
         r = self._build().fit(rm, sids, iids)
         theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
         rho, _ = spearmanr(theta, r.scores)
-        assert rho > 0.95, f"Zoib3 recovery rho={rho:.4f} below 0.95"
+        assert rho > 0.95, f"ZoiBeta3Irt recovery rho={rho:.4f} below 0.95"
 
     def test_shape_mismatch_raises(self) -> None:
         rm, sids, iids = self._inflated_matrix(

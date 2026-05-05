@@ -9,7 +9,7 @@ def _(mo):
     mo.md(r"""
     # Beta3Bernoulli (ZIB) Fit Diagnostics on NavHard-Like Synthetic Data
 
-    **Question:** at the default `zoib3.yaml` config, how
+    **Question:** at the default `zoi_beta3_irt.yaml` config, how
     well does the ZIB-Beta3 likelihood fit the synthetic response
     matrix and recover the ground-truth ability / difficulty?
 

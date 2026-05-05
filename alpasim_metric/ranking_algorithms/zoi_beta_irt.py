@@ -19,10 +19,9 @@ everywhere) or fitting the interior (smooth, but mis-fits the spikes);
 separating both spikes removes that conflict and removes the downstream
 inflation bias on theta and b.
 
-``phi``, ``pi0``, and ``pi1`` may each be a global scalar or a per-item
-vector. ``inflation_per_item`` controls both pi0 and pi1 jointly. The
-defaults are per-item for both flags, matching the spirit of Beta3-IRT's
-per-item gamma.
+``phi`` may be a global scalar or a per-item vector. ``pi0`` and
+``pi1`` are always per-item vectors of length N, matching the spirit
+of Beta3-IRT's per-item gamma.
 """
 
 from __future__ import annotations
@@ -78,7 +77,7 @@ _SURFACED = (
 )
 
 
-class Zoib(RankingAlgorithm):
+class ZoiBetaIrt(RankingAlgorithm):
     @beartype
     def __init__(
         self,
@@ -97,17 +96,16 @@ class Zoib(RankingAlgorithm):
         num_samples: int,
         warmup_steps: int,
         phi_per_item: bool,
-        inflation_per_item: bool,
     ) -> None:
         """Rank subjects using a zero-and-one-inflated Beta IRT model.
 
-        Args mirror ``beta_irt.BetaIrt`` plus per-item inflation flags.
-        The Beta branch's mean is sigmoid(theta - b); two boundary
-        branches carry per-item or global zero / one inflation
-        probabilities (``pi0``, ``pi1``) sampled in logit space under
-        fixed Normal(0, 1) priors. The mixture follows Ospina-Ferrari:
-        pi1 is conditional on not being a zero, so pi0 and pi1 are each
-        free in (0, 1) without a joint simplex constraint.
+        Args mirror ``beta_irt.BetaIrt``. The Beta branch's mean is
+        sigmoid(theta - b); two boundary branches carry per-item zero
+        and one inflation probabilities (``pi0``, ``pi1``) sampled in
+        logit space under fixed Normal(0, 1) priors. The mixture
+        follows Ospina-Ferrari: pi1 is conditional on not being a zero,
+        so pi0 and pi1 are each free in (0, 1) without a joint simplex
+        constraint.
 
         Args:
             epochs: SVI iterations. Ignored under inference="mcmc".
@@ -137,12 +135,6 @@ class Zoib(RankingAlgorithm):
                 ``discriminations`` / ``discrimination_uncertainty``;
                 with False, the global scalar lands on
                 ``phi_posterior_loc`` / ``phi_posterior_scale``.
-            inflation_per_item: If True, fit per-item zero- and one-
-                inflation vectors pi0_n, pi1_n; with False, single
-                global scalars. The fitted posteriors are exposed on
-                the algorithm instance as ``pi0_loc`` / ``pi0_scale``
-                and ``pi1_loc`` / ``pi1_scale`` (numpy arrays of length
-                N under per-item, 0-d arrays under global).
         """
         if priors not in _PRIORS:
             raise ValueError(f"priors must be one of {_PRIORS}, got {priors!r}")
@@ -172,7 +164,6 @@ class Zoib(RankingAlgorithm):
         self.num_samples = num_samples
         self.warmup_steps = warmup_steps
         self.phi_per_item = phi_per_item
-        self.inflation_per_item = inflation_per_item
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -289,7 +280,7 @@ class Zoib(RankingAlgorithm):
             discriminations = phi_loc.astype(np.float32)
             discrimination_uncertainty = phi_scale.astype(np.float32)
             log.info(
-                f"Zoib fitted per-item phi: "
+                f"ZoiBetaIrt fitted per-item phi: "
                 f"mean loc={float(discriminations.mean()):.4f}, "
                 f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
             )
@@ -299,7 +290,7 @@ class Zoib(RankingAlgorithm):
             discriminations = None
             discrimination_uncertainty = None
             log.info(
-                f"Zoib fitted phi: "
+                f"ZoiBetaIrt fitted phi: "
                 f"loc={self.phi_posterior_loc:.4f}, "
                 f"scale={self.phi_posterior_scale:.4f}"
             )
@@ -314,25 +305,25 @@ class Zoib(RankingAlgorithm):
         self.pi1_scale = pi1_scale.astype(np.float32)
         if self.inflation_per_item:
             log.info(
-                f"Zoib fitted per-item pi0: "
+                f"ZoiBetaIrt fitted per-item pi0: "
                 f"mean={float(self.pi0_loc.mean()):.4f}, "
                 f"min={float(self.pi0_loc.min()):.4f}, "
                 f"max={float(self.pi0_loc.max()):.4f}"
             )
             log.info(
-                f"Zoib fitted per-item pi1: "
+                f"ZoiBetaIrt fitted per-item pi1: "
                 f"mean={float(self.pi1_loc.mean()):.4f}, "
                 f"min={float(self.pi1_loc.min()):.4f}, "
                 f"max={float(self.pi1_loc.max()):.4f}"
             )
         else:
             log.info(
-                f"Zoib fitted pi0: "
+                f"ZoiBetaIrt fitted pi0: "
                 f"loc={float(self.pi0_loc):.4f}, "
                 f"scale={float(self.pi0_scale):.4f}"
             )
             log.info(
-                f"Zoib fitted pi1: "
+                f"ZoiBetaIrt fitted pi1: "
                 f"loc={float(self.pi1_loc):.4f}, "
                 f"scale={float(self.pi1_scale):.4f}"
             )
@@ -412,7 +403,9 @@ class Zoib(RankingAlgorithm):
                 for name in _SURFACED:
                     best_params[name] = pyro.param(name).detach().cpu().clone()
             if (epoch + 1) % self.log_every == 0 or epoch == 0:
-                log.info(f"Zoib epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
+                log.info(
+                    f"ZoiBetaIrt epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}"
+                )
 
         if tail_start is not None:
             final_params = {name: sum_params[name] / tail_count for name in _SURFACED}

@@ -25,11 +25,11 @@ Single-seed [beta3_irt](../../alpasim_metric/ranking_algorithms/beta3_irt.py) fi
 
 ## 3.4. betabernoulli_fit_diagnostics
 
-Single-seed [BetaBernoulli (ZIB)](../../alpasim_metric/ranking_algorithms/zoib.py) fit. The notebook ([fit_diagnostics.py](betabernoulli_fit_diagnostics/fit_diagnostics.py)) reports the same diagnostics as Beta3's plus per-route `phi_n`, `pi0_n`, and `pi1_n` histograms, and ends on the apples-to-apples Spearman recovery against the synthetic ground truth.
+Single-seed [BetaBernoulli (ZIB)](../../alpasim_metric/ranking_algorithms/zoi_beta_irt.py) fit. The notebook ([fit_diagnostics.py](betabernoulli_fit_diagnostics/fit_diagnostics.py)) reports the same diagnostics as Beta3's plus per-route `phi_n`, `pi0_n`, and `pi1_n` histograms, and ends on the apples-to-apples Spearman recovery against the synthetic ground truth.
 
 ## 3.5. beta3bernoulli_fit_diagnostics
 
-Single-seed [Zoib3](../../alpasim_metric/ranking_algorithms/zoib3.py) fit. The notebook ([fit_diagnostics.py](beta3bernoulli_fit_diagnostics/fit_diagnostics.py)) is the Beta3-equivalent of `betabernoulli_fit_diagnostics`: residuals against the ZOIB mean `(1 - pi0) * (pi1 + (1 - pi1) * α/(α+β))`, randomized PIT, predicted-vs-real, per-route `gamma_n`, `pi0_n`, and `pi1_n` histograms, and ability + difficulty recovery against the synthetic ground truth.
+Single-seed [ZoiBeta3Irt](../../alpasim_metric/ranking_algorithms/zoi_beta3_irt.py) fit. The notebook ([fit_diagnostics.py](beta3bernoulli_fit_diagnostics/fit_diagnostics.py)) is the Beta3-equivalent of `betabernoulli_fit_diagnostics`: residuals against the ZOIB mean `(1 - pi0) * (pi1 + (1 - pi1) * α/(α+β))`, randomized PIT, predicted-vs-real, per-route `gamma_n`, `pi0_n`, and `pi1_n` histograms, and ability + difficulty recovery against the synthetic ground truth.
 
 ## 3.6. distribution_compare
 
@@ -37,11 +37,13 @@ A standalone marimo notebook ([distribution_compare.py](distribution_compare/dis
 
 ## 3.7. Recovery Summary
 
-Recovery numbers are pending: the previous numbers in this slot were measured on a NavHard-shaped Beta-1PL dataset with a zero spike only. The dataset has since been switched to the boundary-hugging Beta3 generator with both zero (15%) and one (1%) spikes, and the four fit_diagnostics notebooks need to be re-run before the table can be repopulated. Run each `fit_diagnostics_sweep.sh` for one seed, then read `theta` and `b` Spearman ρ off the diagnostics notebook.
+Single-seed (seed=0) at the baked-in HP, on the 30 × 120 zero-and-one-inflated Beta3 dataset (15% zero spike, 1% one spike).
 
 | model                 | theta Spearman ρ | difficulty Spearman ρ |
 | --------------------- | ---------------: | --------------------: |
-| 1PL                   |              TBD |                   TBD |
-| Beta3                 |              TBD |                   TBD |
-| BetaBernoulli (ZIB)   |              TBD |                   TBD |
-| Beta3Bernoulli (ZOIB) |              TBD |                   TBD |
+| 1PL                   |           0.9849 |                0.9566 |
+| Beta3                 |           0.9604 |                0.9356 |
+| BetaBernoulli (ZIB)   |           0.9875 |                0.9775 |
+| Beta3Bernoulli (ZOIB) |           0.9902 |                0.9781 |
+
+ZOIB tops both axes. BetaBernoulli (zero-spike only, no one-branch) is within noise of ZOIB on this dataset: the one-spike at 1% is small enough that the Beta tail can absorb it without much harm to ranking. Beta3 without an inflation branch is the worst on both axes, the expected pattern of $\gamma$ collapsing to fit the boundary mass. 1PL with threshold=0.7 stays competitive on the binary signal but trails the inflated-Beta variants on difficulty recovery.

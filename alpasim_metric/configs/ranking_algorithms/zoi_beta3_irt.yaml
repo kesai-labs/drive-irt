@@ -1,4 +1,4 @@
-_target_: alpasim_metric.ranking_algorithms.Zoib3
+_target_: alpasim_metric.ranking_algorithms.ZoiBeta3Irt
 epochs: 1000
 lr: 0.01
 lr_decay: 0.995

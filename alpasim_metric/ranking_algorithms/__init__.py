@@ -10,8 +10,8 @@ from alpasim_metric.ranking_algorithms.beta_irt import BetaIrt
 from alpasim_metric.ranking_algorithms.one_pl_irt import OnePLIrt
 from alpasim_metric.ranking_algorithms.poisson_irt import PoissonIrt
 from alpasim_metric.ranking_algorithms.two_pl_irt import TwoPLIrt
-from alpasim_metric.ranking_algorithms.zoib import Zoib
-from alpasim_metric.ranking_algorithms.zoib3 import Zoib3
+from alpasim_metric.ranking_algorithms.zoi_beta3_irt import ZoiBeta3Irt
+from alpasim_metric.ranking_algorithms.zoi_beta_irt import ZoiBetaIrt
 
 __all__ = [
     "RankingAlgorithm",
@@ -22,6 +22,6 @@ __all__ = [
     "OnePLIrt",
     "PoissonIrt",
     "TwoPLIrt",
-    "Zoib",
-    "Zoib3",
+    "ZoiBetaIrt",
+    "ZoiBeta3Irt",
 ]

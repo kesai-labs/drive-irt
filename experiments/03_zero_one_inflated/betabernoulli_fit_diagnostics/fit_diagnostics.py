@@ -9,7 +9,7 @@ def _(mo):
     mo.md(r"""
     # BetaBernoulli (ZIB) Fit Diagnostics on NavHard-Like Synthetic Data
 
-    **Question:** at the default `zoib.yaml` config, how well
+    **Question:** at the default `zoi_beta_irt.yaml` config, how well
     does the zero-inflated Beta-1PL likelihood fit the synthetic
     response matrix and recover the ground-truth ability?
 
