@@ -14,11 +14,9 @@ Multidimensional IRT (MIRT) {cite}`Reckase2009Book` addresses this by lifting th
 
 The smallest change is to let $\theta_s$ become $\vec\theta_s \in \mathbb{R}^D$ and the per-item discrimination $\alpha_n$ become a non-negative vector $\vec\alpha_n \in \mathbb{R}^D_+$. The 2PL link generalises to
 
-$$P(X_{s,n} = 1 \mid \vec\theta_s, \beta_n, \vec\alpha_n) = \sigma\!\bigl(\vec\alpha_n^\top \vec\theta_s - \beta_n\bigr).$$
+$$P(X_{s,n} = 1 \mid \vec\theta_s, \beta_n, \vec\alpha_n) = \sigma\!\bigl(\vec\alpha_n^\top (\vec\theta_s - \beta_n)\bigr).$$
 
-Strength on one skill compensates for weakness on another. A planner with high lane-keeping ability and low intersection ability still gets credit on an intersection route through whatever lane-keeping component the route exercises. The Beta-IRT and $\beta^3$-IRT generalisations follow the same pattern: replace the scalar inner product $\theta_s - \beta_n$ with $\vec\alpha_n^\top \vec\theta_s - \beta_n$ inside the same likelihood shell.
-
-This is what tinyBenchmarks {cite}`Polo2024ICML` already runs at LLM scale: the per-item discrimination $\vec\alpha_i$ and per-model ability $\vec\theta_j$ are fit as multidim vectors before any anchor selection step. The fitting machinery is the same SVI used for the scalar case, with $D$ times more parameters per row and per column.
+Strength on one skill compensates for weakness on another. A planner with high lane-keeping ability and low intersection ability still gets credit on an intersection route through whatever lane-keeping component the route exercises. The Beta-IRT and $\beta^3$-IRT generalisations follow the same pattern.
 
 ## Non-Compensatory MIRT
 
@@ -34,28 +32,9 @@ $$P(X_{s,n} = 1 \mid \vec\theta_s, \vec\beta_n, \vec\alpha_n) = \prod_{d=1}^D \s
 
 Each route now carries a per-skill difficulty $\beta_{n,d}$, and the route is passed only when every required skill clears its own threshold. The cost is a per-route, per-skill difficulty vector instead of a single $\beta_n$, which is harder to identify when the per-route subject count is small.
 
-| Variant | Link | Geometry | Use when |
-| --- | --- | --- | --- |
-| Compensatory | $\sigma(\vec\alpha_n^\top \vec\theta_s - \beta_n)$ | Weighted sum across skills | Skills trade off and average performance is the right summary of a route |
-| Non-compensatory | $\prod_d \sigma(\alpha_{n,d}(\theta_{s,d} - \beta_{n,d}))$ | AND across skills | A weakest-link skill determines the outcome (safety-critical) |
-
-## Q-Matrix and Identifiability
-
-```{margin}
-**Why a rotation matters.** Without constraints, $\vec\theta_s$ and $\vec\alpha_n$ can be replaced by $R \vec\theta_s$ and $R^{-\top}\vec\alpha_n$ for any invertible $D \times D$ matrix $R$ and the likelihood is unchanged. The likelihood has no preferred basis, so the loadings are only as named as the constraints make them.
-```
-
-MIRT loadings are identified only up to an invertible $D \times D$ rotation. Two standard fixes:
-
-**Confirmatory MIRT.** A binary $Q \in \{0, 1\}^{N \times D}$ matrix encodes which skills each route exercises, set by domain knowledge: $Q_{n,d} = 1$ if route $n$ requires skill $d$. The corresponding $\alpha_{n,d}$ is forced to zero whenever $Q_{n,d} = 0$. The construction goes back to Tatsuoka's rule-space framework {cite}`Tatsuoka1983JEM`. Sufficient sparsity in $Q$ pins the rotation, and the surviving axes mean what they say.
-
-**Exploratory MIRT.** Free loadings, then resolve the rotation post-hoc (varimax, promax) or impose a sparsity prior on $\vec\alpha_n$. The resulting axes are statistical artefacts until a labeling step assigns interpretation.
-
-Confirmatory MIRT is the more useful default for a driving leaderboard. NavHard route metadata already labels intersection / highway / parking / cut-in / lane-change scenarios, so $Q$ is essentially a one-hot or few-hot encoding of scenario type, and "the intersection axis" is genuinely the intersection axis.
-
 ## How Many Skills?
 
-Picking $D$ matters because both too-small and too-large $D$ degrade the fit (an under-specified $D$ collapses the precision of $\hat\theta_s$, an over-specified $D$ adds rotation symmetries that are hard to break with a sparse $Q$). Three diagnostics:
+Both compensatory and non-compensatory MIRT need a choice of $D$ before anything else, and both ends of the range hurt: an under-specified $D$ collapses the precision of $\hat\theta_s$, an over-specified $D$ adds rotation symmetries that no naming convention can easily resolve. Three diagnostics:
 
 | Method | Reads as |
 | --- | --- |
@@ -77,14 +56,19 @@ With $\vec\theta_s \in \mathbb{R}^D$, no total order is canonical. The leaderboa
 
 **Posterior probabilistic dominance.** Use the joint posterior $p(\vec\theta_s, \vec\theta_{s'} \mid X)$ and report $\Pr(\vec\theta_s \succeq \vec\theta_{s'})$ over Pareto draws, computed as the fraction of joint posterior samples in which $s$ dominates $s'$ {cite}`RojasGonzalez2021TELO`. The leaderboard declares a tie when no candidate dominates with high posterior mass, which is the same disjoint-interval logic that produces ties under a scalar ability, applied to a partial order.
 
-## Conclusions
+## Interpretability and the Q-Matrix
 
-- Reach for MIRT when residual correlation eigenvalues, parallel analysis, or domain knowledge points to multiple skills. Crișan, Tendeiro, and Meijer {cite}`Crisan2017APM` show that the unidimensional fit looks fine on point estimates while precision quietly collapses, so "the diagnostics passed" is not evidence that one skill is enough.
-- Compensatory MIRT (vector $\vec\alpha_n$, vector $\vec\theta_s$) is the smallest change to 2PL and reuses the existing SVI machinery. Non-compensatory MIRT matches the AND geometry of safety-critical driving better but multiplies the per-route parameter count and is harder to identify at NavHard scale. Default to compensatory and only switch to non-compensatory when residual analysis on the compensatory fit shows the AND structure leaking through.
-- Use a confirmatory $Q$-matrix built from route metadata (one-hot or few-hot scenario tags). It pins the rotation symmetry, keeps axes interpretable, and lets domain experts read the per-skill leaderboards directly.
-- Per-skill leaderboards are the default presentation. They cost a single headline number but report the underlying structure honestly.
-- For a single ranked list, publish the scalarisation weights $\vec w$ alongside it. Hidden weights are not neutral: they encode editorial choices that the loss-dependence result of Lin, Louis, Paddock, and Ridgeway already names as ambiguous.
-- Pareto-front summaries fed by the joint posterior extend the disjoint-interval tie rule from a total order to a partial one. The front collapses to a single planner only when the posterior strongly identifies a dominant point.
+```{margin}
+**Why a rotation matters.** Without constraints, $\vec\theta_s$ and $\vec\alpha_n$ can be replaced by $R \vec\theta_s$ and $R^{-\top}\vec\alpha_n$ for any invertible $D \times D$ matrix $R$ and the likelihood is unchanged. The model is rotation-invariant, only the constraints make the axes named.
+```
+
+Three of the five strategies above (per-skill leaderboards, linear scalarisation, lexicographic order) presume that "axis 1 is intersection skill, axis 2 is highway skill" is a meaningful statement. By default it is not: stacking the per-item discrimination vectors $\vec\alpha_n$ across all $N$ items gives an $N \times D$ matrix (the *loading matrix* in factor-analysis language) that fits the data equally well under any invertible rotation, so the unconstrained axes are statistical artefacts until something pins them. Two standard fixes:
+
+**Confirmatory MIRT.** A binary $Q \in \{0, 1\}^{N \times D}$ matrix encodes which skills each route exercises, set by domain knowledge: $Q_{n,d} = 1$ if route $n$ requires skill $d$. The corresponding $\alpha_{n,d}$ is forced to zero whenever $Q_{n,d} = 0$. The construction goes back to Tatsuoka's rule-space framework {cite}`Tatsuoka1983JEM`. Sufficient sparsity in $Q$ pins the rotation, and each surviving axis means what its column of $Q$ says it means.
+
+**Exploratory MIRT.** Leave the discriminations free, then resolve the rotation post-hoc (varimax, promax) or impose a sparsity prior on $\vec\alpha_n$. The labels come from a separate inspection step, with no guarantee that an "intersection" cluster of items will appear.
+
+Confirmatory MIRT is the more useful default for a driving leaderboard. NavHard route metadata already labels intersection / highway / parking / cut-in / lane-change scenarios, so $Q$ is essentially a one-hot or few-hot encoding of scenario type, and "the intersection axis" is genuinely the intersection axis. Pareto dominance and posterior probabilistic dominance never name an axis, so they survive without $Q$; every leaderboard that does name a skill needs it.
 
 ## References
 
