@@ -48,11 +48,6 @@ Variable scene lengths enter the likelihood as exposure: a longer scene is more 
 
 An additional observable per cell is required: the integer count of infractions and (when scene lengths vary) the scene length $L_n$.
 
-## Conclusions
-
-- Poisson IRT is the more general fit for AV infraction data. It models the count directly, zero infractions is a regular Poisson outcome (no censoring machinery), and variable scene lengths fold in as exposure. Reach for it whenever capable planners routinely drive scenes clean, since those zeros are otherwise discarded or imputed and bias ability downward for the best planners.
-- Log-normal IRT is a sufficient drop-in when the route set is hard enough that most planners incur at least one infraction per scene. The no-infraction case is rare, log km/infraction is approximately Gaussian, and the model reuses the SVI machinery from 1PL with only a change of input variable.
-
 ## References
 
 ```{bibliography}
