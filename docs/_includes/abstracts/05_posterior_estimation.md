@@ -1,1 +1,1 @@
-The IRT posterior has no closed form, so numerical methods were developed to approximate it. Two prominent options are variational inference, which fits a tractable distribution to the posterior, and MCMC, which samples from the posterior directly.
+The IRT posterior has no closed form, so numerical methods approximate it. The two prominent options are stochastic variational inference (SVI), which fits a tractable distribution to the posterior, and Markov chain Monte Carlo (MCMC), which samples from it directly.

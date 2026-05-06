@@ -35,12 +35,14 @@ $$\underbrace{p(\theta, \beta, \alpha \mid X)}_{\text{posterior}} \;\propto\; \u
 
 The two right-hand factors pull in different directions. The likelihood pulls the latents toward whatever makes the observed scores most probable; the prior pulls them toward whatever was plausible before any data arrived, making the optimization a well-posed problem. Two types of priors show up in practice:
 
+```{margin}
+**Why hierarchical?** Three effects worth the extra parameters. (1) Sparse-data subjects shrink toward a group mean the data itself estimates, instead of toward a hand-picked $0$. (2) The prior strength $1/u_\theta$ self-calibrates from data, so no variance to guess. (3) $\mu_\theta, u_\theta$ themselves become quantities you can read off the posterior, useful when the population is what you care about.
+```
+
 | Family       | Idea                                                                                         | Example                                                                                                                                   |
 | ------------ | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Vague        | Hyperparameters are fixed and deliberately wide; every latent stands on its own a priori     | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, 10^3)$                                                                    |
 | Hierarchical | Hyperparameters are themselves random variables; latents in the same group pool through them | $\theta_s \sim \mathcal{N}(\mu_\theta, 1/u_\theta)$, with $\mu_\theta \sim \mathcal{N}(0, 10^6)$ and $u_\theta \sim \mathrm{Gamma}(1, 1)$ |
-
-Why structure the hierarchical prior this way? Subjects in a real pool are rarely arbitrary. They share a typical scale and a typical mean, but we don't know either upfront. A vague prior commits to those numbers by hand and absorbs whatever mismatch follows. A hierarchical prior pushes that choice one level up: the population mean $\mu_\theta$ and precision $u_\theta$ become parameters the data can speak to, and individual $\theta_s$ are then anchored to whatever pool the data implies. The practical effect is partial pooling. Subjects with many responses dominate their own posterior, while subjects with sparse data get pulled toward the population mean, which is exactly the behaviour we want when the subject pool is structured (e.g. two clusters of planners) or when coverage across items is uneven.
 
 Once we had a reasonable estimation of posterior, following quantities can be read-off:
 
