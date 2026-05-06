@@ -6,7 +6,7 @@
 
 ## Overview
 
-The starting point of IRT is a response matrix $X$ of shape $S \times N$, with $X_{s,n}$ the score subject $s$ got on item $n$. Every model in this section, 1PL, 2PL, Beta-IRT, $\beta^3$-IRT, builds on that same picture. Two axes separate them: (1) the latent parameters they model, and  (2) the link function ties those latents to the observed score. The two tables below lay out both axes side by side.
+The starting point of IRT is a response matrix $X$ of shape $S \times N$, with $X_{s,n}$ the score subject $s$ got on item $n$. Every model in this section builds on that same picture, only two axes separate them: (1) the latent parameters they model, and  (2) the link function ties those latents to the observed score. The two tables below lay out both axes side by side.
 
 Latent parameters describe the underlying quantities that we try to fit from the response matrix:
 
@@ -27,7 +27,7 @@ Noise model $p(X_{s,n} \mid \text{latents})$, which links the latents to the res
 | $\beta^3$ | $(0, 1)$         | Beta        | shape params $(\theta_s / \beta_n)^{\alpha_n}$ and $((1-\theta_s)/(1-\beta_n))^{\alpha_n}$ |
 
 
-Maximum likelihood is the obvious first try: pick the parameters that make the observed answers most probable. This approach however breaks on IRT. Take 1PL for example, a perfect scorer pushes $\hat\theta$ to infinity. Furthermore, shifting all $\theta$ and $\beta$ up by the same constant leaves the likelihood unchanged, so the scale floats.
+To fit the latents to the data, maximum likelihood is the obvious first try: pick the parameters that make the observed answers most probable. This approach however breaks on IRT. Take 1PL for example, a perfect scorer pushes $\hat\theta$ to infinity. Furthermore, shifting all $\theta$ and $\beta$ up by the same constant leaves the likelihood unchanged.
 
 The bayesian approach fix this issue by providing a prior distributions that the latents should respect, in particular, it treat the latents $(\theta, \beta, \alpha)$ as random variables and combine a likelihood with priors on through Bayes' rule to find the posterior:
 
