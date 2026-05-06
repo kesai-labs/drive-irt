@@ -133,7 +133,6 @@ The expected response is the Beta mean $p/(p+q)$ rewritten in logit form,
 $$\mathbb{E}[X_{s,n}] = \sigma\!\left(\alpha_n \left(\log\frac{\theta_s}{1 - \theta_s} - \log\frac{\beta_n}{1 - \beta_n}\right)\right),$$
 
 which makes the link to 2PL transparent: latents differ in logit space, $\alpha_n$ scales that gap, and a sigmoid maps the result back to $(0, 1)$.
-
 | Component             | $\beta^3$-IRT                                                                                                                                                                                                                                                          |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Priors                | $\theta_s \sim \mathrm{Beta}(1, 1)$<br>$\beta_n \sim \mathrm{Beta}\bigl(\sum_s (1 - X_{s,n}),\; \sum_s X_{s,n}\bigr)$ (data-informed empirical Bayes)<br>$\alpha_n \sim \mathcal{N}(1, 1)$ |
