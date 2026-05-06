@@ -15,7 +15,7 @@ Two archetypes illustrate how the field approaches anchor selection and score pr
 **tinyBenchmarks.** tinyBenchmarks {cite}`Polo2024ICML` uses IRT features for both selection and prediction. A 2-PL IRT model is fit on a calibration pool of prior model evaluations to obtain per-item parameters $(\alpha_i, \beta_i)$, where $\alpha_i$ is the discrimination vector and $\beta_i$ the difficulty. K-Means clusters the items in this feature space, and around 100 cluster medoids are retained as anchors. For a new model $j$, its correctness on the anchors is used to solve a logistic regression for the ability vector $\theta_j$. Each remaining item $i$ is then predicted by an IRT forward pass,
 
 $$
-P_{ij} = \sigma\!\left(\alpha_i^\top \theta_j - \beta_i\right),
+P_{ij} = \sigma\!\left(\alpha_i^\top (\theta_j - \beta_i)\right),
 $$
 
 the probability that model $j$ passes item $i$. A gp-IRT step blends this IRT estimate with the empirical anchor mean for the final score.
@@ -28,19 +28,15 @@ $$
 
 High PDS items are those where different source models confidently disagree. The top-$K$ items form the anchor set. For a new model $j$, its full probability vector $f^j(x_i)$ over the anchors (around 3,100 numbers for typical $K$) is reduced to 256 dimensions by PCA and passed through a Random Forest trained to predict the full-benchmark score.
 
-## Open Problems
+## Open Problems and Conclusions
+
+The headline savings are real and the underlying methods are sound, but two caveats temper how far they generalize: a fundamental extrapolation gap, and a structural risk that small subsets amplify rather than average out.
 
 **Extrapolation Frontier.** All current methods break when evaluating models stronger than the calibration pool {cite}`Zhang2025NeurIPS`. A very simple linear model often matches the fancier estimators, and subset quality decays as the frontier moves. This is the central open question of the subfield.
 
-**Calibration Pool Dependence.** Most methods require hundreds to thousands of prior model evaluations to fit their selectors {cite}`Polo2024ICML,Kipnis2024arXiv`. New benchmarks and new domains have no such history. Only Scales++ {cite}`Bean2025arXiv` and SubLIME {cite}`Xu2024arXiv` sidestep the dependence.
-
 **Contamination Blind Spot.** If the selected subset contains training-leaked items, the compressed benchmark amplifies the bias rather than averaging it out.
 
-**Modality Gap.** Almost all work is on NLP. Driving, robotics, and embodied AI benchmarks remain untouched.
-
-## Conclusions
-
-Efficient evaluation targets benchmarks of $10^3$ to $10^5$ items. Driving leaderboards in our scope sit well below that range. At this scale, the ultra-compression regime does not apply, especially since extrapolation properly stays a fundamentally unsolved problem. However, modest savings in range of 40-60% are still plausible. Stratified sampling or IRT-weighted selection could recover full scores within a small error while saving meaningful compute.
+Overall, efficient evaluation targets benchmarks of $10^3$ to $10^5$ items and aim to compress them with a few percentage of items. Driving leaderboards in our scope sit well below that range. At this scale, the ultra-compression regime does not apply, especially since extrapolation properly stays a fundamentally unsolved problem. However, modest savings are still plausible.
 
 ## References
 
