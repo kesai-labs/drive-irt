@@ -12,7 +12,7 @@ myst:
 
 ## Preface
 
-This documentation accompanies the research process to develop a ranking scheme for Alpasim E2E closed-loop driving competition.
+This documentation is a technical appendix to the development of a new leaderboard for the NavHard benchmark and the Alpasim leaderboard. It provides the mathematics needed to understand, develop, and debug the metrics.
 
 ```{include} _includes/structure.md
 :parser: myst_parser.sphinx_
