@@ -6,7 +6,7 @@
 
 ## Overview
 
-Both 1PL and $\beta^3$-IRT assume a bounded response space: $\{0, 1\}$ and $[0, 1]$ respectively. Several AV safety metrics are unbounded. The most common example is km/infraction: the distance a planner travels between infractions. This quantity is non-negative, unbounded above, and right-skewed. More importantly, when a planner completes a scene without any infraction, the metric is undefined (or $\infty$): a right-censored observation that the current models cannot represent.
+Both 1PL and $\beta^3$-IRT assume a bounded response space: $\{0, 1\}$ and $(0, 1)$ respectively. Several AV safety metrics are unbounded. The most common example is km/infraction: the distance a planner travels between infractions. This quantity is non-negative, unbounded above, and right-skewed. More importantly, when a planner completes a scene without any infraction, the metric is undefined (or $\infty$): a right-censored observation that the current models cannot represent.
 
 ## Log-normal IRT
 
