@@ -66,14 +66,6 @@ Two parameterisations of the inflation rates appear in the literature, and they 
 
 The ability-dependent form is more expressive: it exploits the boundary mass to identify $\theta_s$, not just the interior. The cost is that the boundary process and the Beta mean both tug on the same signal, which complicates identifiability and demands an ordering constraint on the per-item thresholds. The ability-independent form gives up that source of information about $\theta_s$ in exchange for a clean separation between the boundary branches and the continuous branch. Our setting at current scale is closer to the regime where the ability-independent form pays off: per-route counts are modest, and we want the boundary branches to soak up failure-rate variance without competing with the interior for ability signal.
 
-## Conclusions
-
-- Reach for zero-inflated Beta3-IRT whenever the empirical score distribution has a visible mass at $0$, and for the zero-and-one-inflated form when the mass at $1$ is also visible. Driving scores qualify on both counts: catastrophic failures produce exact zeros and clean runs produce exact ones.
-- Standard Beta3-IRT collapses $\gamma$ to fit boundary masses, producing U-shaped per-cell densities that misrepresent the interior. The inflated variants free $\gamma$ to do its job and remove the downstream bias on $\theta_s$ and $\delta_n$.
-- The ability-independent (Ospina-Ferrari) parameterisation is the right default at our scale. Ability-dependent (graded-response) inflation is more expressive but trades off interior identifiability and threshold-ordering complexity for an extra signal source on $\theta_s$ that the interior already supplies.
-- Default to per-item $\pi^0_n$ and $\pi^1_n$. Fall back to a global scalar on either boundary when route counts are small enough that the per-item posterior is wider than the rate it estimates.
-- Validate the implementation on simulated data, evaluate on a held-out fold against an item-empirical baseline, and run posterior predictive checks at multiple aggregation levels. A single scalar fit metric is not enough.
-
 ## References
 
 ```{bibliography}

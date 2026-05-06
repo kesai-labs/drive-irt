@@ -20,9 +20,9 @@ Run synthetic recovery first: it is the only setting where the estimator is chec
 
 ## Synthetic data recovery
 
-Generate from a known $(\theta^\star, \beta^\star, \alpha^\star)$, draw $X$, refit, and ask whether the truth comes back. A scatter of $\hat\theta$ against $\theta^\star$ shows recovery directly; rank-monotonicity is the headline, summarised by Spearman $\rho$. RMSE collapses pointwise error. Coverage of the 90% posterior interval is the sharp test of the rank-CI claim: mean-field SVI is known to under-report spread by roughly a factor of two in published IRT benchmarks {cite}`Natesan2016FP`, and coverage is the diagnostic that catches it.
+Generate from a known $(\theta^\star, \beta^\star, \alpha^\star)$, draw $X$, refit, and ask whether the truth comes back. A scatter of $\hat\theta$ against $\theta^\star$ shows recovery directly; rank-monotonicity is the headline, summarised by Spearman $\rho$.
 
-Three predictive checks on the same $X$ catch likelihood-level failures the recovery scatter misses:
+Three further predictive checks on the same $X$ catch likelihood-level failures the recovery scatter misses:
 
 | Plot                                                        | Catches                                     | Failure shape                                                                  |
 | ----------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -30,15 +30,7 @@ Three predictive checks on the same $X$ catch likelihood-level failures the reco
 | Residual hexbin $X - \hat p$ vs $\hat p$                    | Heteroscedasticity (wrong dispersion model) | Trumpet fan; suggests a per-item $\phi_n$                                      |
 | PIT histogram (continuous) or reliability diagram (binary)  | Wrong distribution shape                    | U (too narrow), inverted-U (too wide), left spike (zero-inflation unmodelled) |
 
-```{margin}
-**Why synthetic alone is not enough.** Fitting the generating model on its own samples guarantees a result. tinyBenchmarks {cite}`Polo2024ICML` used IRT with no diagnostics beyond synthetic; a later reanalysis found severe misfit across all datasets {cite}`Wang2025AdaptiveLLM`.
-```
-
-Misspecification stress-tests bridge synthetic and real: fit 1PL on binarised $\beta^3$ data, fit a one-dimensional model on two correlated dimensions, fit the independence model on clustered routes. The rank-order degradation says how much the published ranking depends on each assumption being correct.
-
-## Confident-violation indicator $g_{s,n}$
-
-Predicted-vs-observed plots and PIT histograms treat the response matrix as a flat collection of cells. The IRT structure says more: $\theta_s$ and $\beta_n$ live on the same axis, and the model implies an ordering between them. The first IRT-specific diagnostic asks whether that ordering agrees with the response.
+## Fitness to a binary response matrix
 
 A cell is a *confident violation* when the CIs on $\theta_s$ and $\beta_n$ do not overlap and the outcome contradicts the implied ordering:
 
@@ -56,8 +48,6 @@ The first term flags a planner confidently below route difficulty that still pas
 **The "aberrant planner" caveat.** In psychometrics, person-fit detects invalid human responses: cheating, guessing, inattention. That framing does not transfer. A planner with high $\sum_n g_{s,n}$ is not cheating; it has either a corrupted submission (discard) or a specialisation the one-dimensional model cannot represent. $g$ alone cannot tell the two apart.
 ```
 
-## Classification view
-
 $g_{s,n}$ keeps only cells with confidently-disjoint CIs and discards the rest. Under 1PL, every cell carries a binary prediction $\hat X_{s,n} = \mathbb{1}[\hat p_{s,n} > 0.5]$ with $\hat p_{s,n} = \sigma(\hat\theta_s - \hat\beta_n)$, so the matrix recovery can be scored as a classification problem against the observed binary outcomes. Treating $X_{s,n} = 1$ as the positive class:
 
 | Quantity  | Formula                                                                                   |
@@ -69,11 +59,16 @@ $g_{s,n}$ keeps only cells with confidently-disjoint CIs and discards the rest. 
 
 Per-subject and per-item versions restrict the sums to a single row or column. A planner with low row-accuracy is aberrant; a route with low column-accuracy is misfitting. These flag the same contradiction $g$ does (model said one thing, outcome the other) but without the disjoint-CI gate, so they pick up label noise alongside systematic misfit. Use them alongside $g$, not in place of it: $g$ isolates confident violations, classification metrics summarise how well the binarised mean matches the matrix overall.
 
-## Continuous violation magnitude
+## Fitness to a continuous response matrix
 
 For $\beta^3$-IRT, $X_{s,n} \in [0, 1]$ and the indicator $\mathbb{1}[X_{s,n} > 0.5]$ in $g$ collapses most of the signal into one bit. Replace each indicator with the gap between the observation and the model's expected response $\hat p_{s,n} = \sigma(\hat\alpha_n(\text{logit}\,\hat\theta_s - \text{logit}\,\hat\beta_n))$:
 
-$$\tilde g_{s,n} = \mathbb{1}\!\left[q_{97.5}(\theta_s) < q_{2.5}(\beta_n)\right] \cdot \max(X_{s,n} - \hat p_{s,n}, 0) + \mathbb{1}\!\left[q_{2.5}(\theta_s) > q_{97.5}(\beta_n)\right] \cdot \max(\hat p_{s,n} - X_{s,n}, 0).$$
+$$
+\begin{aligned}
+\tilde g_{s,n} = \;& \mathbb{1}\!\left[q_{97.5}(\theta_s) < q_{2.5}(\beta_n)\right] \cdot \max(X_{s,n} - \hat p_{s,n}, 0) \\
+                 + & \mathbb{1}\!\left[q_{2.5}(\theta_s) > q_{97.5}(\beta_n)\right] \cdot \max(\hat p_{s,n} - X_{s,n}, 0).
+\end{aligned}
+$$
 
 A confident-ordering cell is now contradicted in proportion to how much the score over- or under-shoots the prediction, instead of by a single bit. Per-subject and per-item sums carry the same interpretation as for $g$: aberrant planners and misfitting routes, now graded rather than counted.
 

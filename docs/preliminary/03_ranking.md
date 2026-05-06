@@ -10,10 +10,10 @@ Joint ranking targets two linked problems on the same data. Given many subjects 
 
 Across fields, each generation picked a different slice of the design space:
 
-- **Response type.** Pairwise match outcomes (chess, LLM arenas) versus per-item continuous or graded scores (educational tests, driving leaderboards).
-- **Update mode.** Online ratings that refresh after every game (Elo, TrueSkill) versus offline batch fits over a fixed matrix (IRT, Bradley-Terry MLE).
-- **Item modelling.** Subjects only (FIFA Elo, ATP points) versus joint subject-and-item (Rasch, 2PL).
-- **Tournament structure.** When subjects do meet head-to-head, how those matches get scheduled: round-robin (everyone faces everyone) versus knockout brackets (lose once, you are out).
+- **Response type.** Pairwise match outcomes (chess, LLM arenas) versus per-item continuous or graded scores (educational tests).
+- **Update mode.** Online ratings that refresh after every game (Elo, TrueSkill) versus offline batch fits over a fixed matrix (IRT, Bradley-Terry).
+- **Item modelling.** Subjects only (chess) versus joint subject-and-item (educational tests).
+- **Tournament structure.** When subjects do meet head-to-head, how those matches get scheduled: round-robin (everyone faces everyone) versus knockout brackets.
 
 Two branches dominate the history, sitting at opposite corners of those four axes. **Educational testing** picked offline, joint, and per-item. Thurstone {cite}`Thurstone1927PsychRev` and Rasch {cite}`Rasch1960Book` had to compare students who answered different items on a fixed test with no head-to-head matches, and identifiability of ability versus item difficulty became the foundational question. The joint subject-and-item structure they built is the direct ancestor of every IRT model used today. **Chess and competitive sport** picked the opposite slice: outcomes are pairwise, subject-only, and arrive one game at a time. Arpad Elo's 1960 chess rating set the template, and almost every later online-rating scheme has been a variation on it, including Microsoft's TrueSkill for online matchmaking and FIFA's football rankings.
 
