@@ -78,7 +78,9 @@ def main(cfg: DictConfig) -> None:
     # ZOIB inflation posteriors: per-item arrays go to pi{0,1}.csv
     # with the dataset's item ids; global scalars collapse to a 1-row
     # CSV with an "__global__" sentinel id so downstream loaders can
-    # reuse the same path.
+    # reuse the same path. When inflation_per_subject is on, the
+    # per-subject perturbation goes to pi{0,1}_subject.csv keyed by
+    # subject_id.
     if hasattr(ranking_algorithm, "pi0_loc"):
         import pandas as pd  # noqa: PLC0415  -- local import keeps __main__ light
 
@@ -105,6 +107,24 @@ def main(cfg: DictConfig) -> None:
                         scale_attr: scale,
                     }
                 )
+            df.to_csv(output_dir / f"{name}.csv", index=False)
+
+        for name in ("pi0_subject", "pi1_subject"):
+            loc_attr = f"{name}_loc"
+            scale_attr = f"{name}_scale"
+            if not hasattr(ranking_algorithm, loc_attr):
+                continue
+            loc = getattr(ranking_algorithm, loc_attr)
+            scale = getattr(ranking_algorithm, scale_attr)
+            if loc is None:
+                continue
+            df = pd.DataFrame(
+                {
+                    "subject_id": list(dataset.subject_ids),
+                    loc_attr: loc,
+                    scale_attr: scale,
+                }
+            )
             df.to_csv(output_dir / f"{name}.csv", index=False)
 
 

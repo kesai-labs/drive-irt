@@ -51,3 +51,8 @@ The Preliminary part motivates a new ranking scheme, surveys prior work on effic
 ```{include} /_includes/abstracts/10_zero_inflated_model.md
 :parser: myst_parser.sphinx_
 ```
+
+**[11 Extension: Multi-Dimensional Skills.](/preliminary/11_multidimensional_skills.md)**
+```{include} /_includes/abstracts/11_multidimensional_skills.md
+:parser: myst_parser.sphinx_
+```
