@@ -29,7 +29,7 @@ export MKL_NUM_THREADS=4
 python -m alpasim_metric --multirun \
     experiment_name=01_training_stability_num_particles/zoi_beta3/sweep \
     hydra/launcher=joblib \
-    hydra.launcher.n_jobs=150 \
+    hydra.launcher.n_jobs=64 \
     datasets=navhard_leaderboard \
     ranking_algorithms=zoi_beta3_irt \
     ranking_algorithms.num_particles=1,2,4,8,16 \

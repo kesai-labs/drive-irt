@@ -60,13 +60,13 @@ NavHard scores live in $[0, 1]$ and are not smoothly distributed across that ran
    fig.tight_layout()
 ```
 
-Recall how Beta3-IRT shapes each cell. A subject-route cell is Beta-distributed on $(0, 1)$ with shapes
+Recall the Beta3-IRT shape. Each cell is $\mathrm{Beta}(a_{s,n}, b_{s,n})$ on $(0, 1)$ with
 
-$$\alpha_{s,n} = \left(\tfrac{\theta_s}{\delta_n}\right)^{\gamma_n}, \qquad \beta_{s,n} = \left(\tfrac{1 - \theta_s}{1 - \delta_n}\right)^{\gamma_n},$$
+$$a_{s,n} = \left(\tfrac{\theta_s}{\beta_n}\right)^{\alpha_n}, \qquad b_{s,n} = \left(\tfrac{1 - \theta_s}{1 - \beta_n}\right)^{\alpha_n},$$
 
-where $\theta_s$ is subject ability, $\delta_n$ is route difficulty, and $\gamma_n$ is route discrimination. When both shapes are at least one, the density vanishes at the endpoints. Push a shape below one and the density blows up there, but as a continuous U-shape, not a point mass.
+where $\theta_s$ is subject ability, $\beta_n$ is route difficulty, and $\alpha_n$ is route discrimination. With both shapes at least one, the density vanishes at the endpoints; push a shape below one and it blows up there as a continuous U-shape, never a point mass.
 
-Either way, a Beta cannot place finite mass on the single point $\{0\}$. The only knob Beta3-IRT has for chasing the zero spike is shrinking $\gamma_n$ toward zero, which collapses every per-cell Beta into a U-shape and ruins the interior fit. The fix is to peel each spike into its own mixture branch, leaving $\gamma_n$ free to shape the interior {cite}`Lambert1992Technometrics,Ospina2010CSDA`.
+So a Beta cannot place finite mass on $\{0\}$. The only Beta3 knob for chasing the zero spike is shrinking $\alpha_n$, which collapses each per-cell Beta into a U-shape and ruins the interior fit. The fix is to peel each spike into its own mixture branch, leaving $\alpha_n$ free to shape the interior {cite}`Lambert1992Technometrics,Ospina2010CSDA`.
 
 ## Mixture Likelihood
 
@@ -74,42 +74,25 @@ The model decides the score by asking two yes/no questions per cell, then sampli
 
 1. With probability $\pi^0_n$, the score is exactly $0$ (catastrophic failure).
 2. Otherwise, with probability $\pi^1_n$, the score is exactly $1$ (clean pass).
-3. Otherwise, the score is interior and drawn from $\mathrm{Beta}(\alpha_{s,n}, \beta_{s,n})$ with the standard Beta3-IRT shapes above.
+3. Otherwise, the score is interior and drawn from $\mathrm{Beta}(a_{s,n}, b_{s,n})$ with the standard Beta3-IRT shapes above.
 
 This nested-Bernoulli formulation {cite}`Ospina2010CSDA` keeps each rate $\pi^0_n, \pi^1_n \in (0, 1)$ unconstrained, so independent Beta priors and an SVI guide factorize cleanly:
 
 $$
-\Pr(X_{s,n} = 0) = \pi^0_n, \qquad
-\Pr(X_{s,n} = 1 \mid X_{s,n} > 0) = \pi^1_n, \qquad
-\Pr(X_{s,n} = x \mid 0 < X_{s,n} < 1) = \mathrm{Beta}(x;\, \alpha_{s,n},\, \beta_{s,n}).
+\begin{aligned}
+\Pr(X_{s,n} = 0) &= \pi^0_n, \\
+\Pr(X_{s,n} = 1 \mid X_{s,n} > 0) &= \pi^1_n, \\
+\Pr(X_{s,n} = x \mid 0 < X_{s,n} < 1) &= \mathrm{Beta}(x;\, a_{s,n},\, b_{s,n}).
+\end{aligned}
 $$
 
-Per-cell log-likelihood splits into the same three branches:
+Weighting each branch by its probability and using $\mathbb{E}[\mathrm{Beta}(a, b)] = a / (a + b)$ gives the expected score:
 
 $$
-\ell_{s,n} =
-\begin{cases}
-\log \pi^0_n & X_{s,n} = 0, \\
-\log(1 - \pi^0_n) + \log \pi^1_n & X_{s,n} = 1, \\
-\log(1 - \pi^0_n) + \log(1 - \pi^1_n) + \log\mathrm{Beta}(X_{s,n};\, \alpha_{s,n},\, \beta_{s,n}) & 0 < X_{s,n} < 1.
-\end{cases}
+\mathbb{E}[X_{s,n}] = (1 - \pi^0_n)\!\left[\pi^1_n + (1 - \pi^1_n)\,\frac{a_{s,n}}{a_{s,n} + b_{s,n}}\right].
 $$
 
-Three things are worth noting:
-
-- The interior branch ranks subjects through $\theta_s$ exactly as in plain Beta3-IRT. The mixture only pulls the boundary mass off, it does not change what the interior fit is doing.
-- Setting $\pi^1_n \equiv 0$ recovers the zero-only form (ZIB) for scoring variants without an upper spike. NavHard's upper-spike share is small but nonzero, so we keep both branches.
-- The boundary rates are per route, not per subject. Two routes with identical interior difficulty can still differ in how often they trigger a hard failure.
-
-## Reparameterisations
-
-Several formulations of the boundary process co-exist in the literature. They define the same likelihood and differ only in priors and identifiability. The two that matter here:
-
-**Nested conditional (used here).** Two unconstrained per-route rates $\pi^0_n, \pi^1_n \in (0, 1)$. Independent Beta priors are simple and SVI guides factorize.
-
-**Ability-dependent {cite}`Molenaar2022PMET,ZopluogluLockwood2024JOI`.** The boundary indicator becomes its own IRT response: a graded response model on the three-category variable $\{0, \text{interior}, 1\}$, with per-route thresholds and a discrimination tied to the interior Beta. Strong subjects are explicitly less likely to crash and more likely to top out, so the boundary mass also identifies $\theta_s$.
-
-Two more forms appear in the literature for completeness: a mixed discrete-continuous reparametrisation in $(\alpha_n, \nu_n)$ {cite}`Ospina2010CSDA` that is convenient when only the total boundary mass is informative, and a regression link $\pi^0_n = \mathrm{logit}^{-1}(z_n^\top \beta^0)$ that lets route-level covariates drive the spike rates. The same link-based template appears for one-inflated zero-truncated count responses {cite}`Godwin2024arxiv`.
+The interior branch ranks subjects through $\theta_s$ exactly as in plain Beta3-IRT. The mixture only pulls the boundary mass off, it does not change what the interior fit is doing. Also, note that the boundary rates are per route, not per subject.
 
 ## References
 
