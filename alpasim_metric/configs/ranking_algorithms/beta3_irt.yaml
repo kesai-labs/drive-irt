@@ -9,5 +9,3 @@ num_particles: 8
 vectorize_particles: true
 clip_norm: 10.0
 average_iterate_tail_percentage: 0.025
-gamma_prior_loc: 1.0
-gamma_prior_scale: 1.0

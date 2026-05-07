@@ -56,10 +56,10 @@ log = logging.getLogger(__name__)
 class ZoiBetaIrtResult(BetaIrtResult):
     """Result for ZOIB-Beta-1PL: BetaIrtResult plus per-item pi0 / pi1.
 
-    pi0 and pi1 cannot share ``discriminations`` with phi, so they are
-    always carried as length-N arrays (one probability per item) on the
-    result. They are persisted as ``pi0.csv`` / ``pi1.csv`` keyed by
-    item_id.
+    pi0 and pi1 are always carried as length-N arrays (one probability
+    per item) on the result. They are persisted as ``pi0.csv`` /
+    ``pi1.csv`` keyed by item_id. phi rides on ``precision``, inherited
+    from BetaIrtResult.
     """
 
     pi0_loc: jt.Float[npt.NDArray, " N"] | None = None
@@ -206,9 +206,9 @@ class ZoiBetaIrt(RankingAlgorithm):
         """Fit zero-and-one-inflated Beta-1PL and rank subjects by latent ability.
 
         Returns subjects best-first. Difficulties are in caller-provided
-        item order. Per-item phi rides on
-        ``ZoiBetaIrtResult.discriminations``; pi0 and pi1 land on
-        ``pi0_loc`` / ``pi0_scale`` / ``pi1_loc`` / ``pi1_scale``.
+        item order. Per-item phi rides on ``ZoiBetaIrtResult.precision``;
+        pi0 and pi1 land on ``pi0_loc`` / ``pi0_scale`` / ``pi1_loc`` /
+        ``pi1_scale``.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -284,18 +284,17 @@ class ZoiBetaIrt(RankingAlgorithm):
         )
         best_loss = -float(log_lik.sum())
 
-        # Surface the per-item phi posterior on discriminations
-        # (matches Beta3 / BetaIrt convention).
-        discriminations = phi_loc.astype(np.float32)
-        discrimination_uncertainty = phi_scale.astype(np.float32)
+        # Surface the per-item phi posterior on RankingResult.precision
+        # (matches BetaIrt).
+        precision = phi_loc.astype(np.float32)
+        precision_uncertainty = phi_scale.astype(np.float32)
         log.info(
             f"ZoiBetaIrt fitted per-item phi: "
-            f"mean loc={float(discriminations.mean()):.4f}, "
-            f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
+            f"mean loc={float(precision.mean()):.4f}, "
+            f"mean scale={float(precision_uncertainty.mean()):.4f}"
         )
 
-        # pi0 / pi1 cannot share the discriminations slot, so always
-        # surface them as length-N arrays on the typed result.
+        # pi0 / pi1 are surfaced as length-N arrays on the typed result.
         pi0_loc_out = pi0_loc.astype(np.float32)
         pi0_scale_out = pi0_scale.astype(np.float32)
         pi1_loc_out = pi1_loc.astype(np.float32)
@@ -320,8 +319,8 @@ class ZoiBetaIrt(RankingAlgorithm):
             difficulties=diff.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
             difficulty_uncertainty=diff_std.astype(np.float32),
-            discriminations=discriminations,
-            discrimination_uncertainty=discrimination_uncertainty,
+            precision=precision,
+            precision_uncertainty=precision_uncertainty,
             best_loss=best_loss,
             pi0_loc=pi0_loc_out,
             pi0_scale=pi0_scale_out,

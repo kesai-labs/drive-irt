@@ -87,20 +87,21 @@ class TestZoib:
         r, _, _, _ = self._fit_small()
         assert np.isfinite(r.best_loss)
 
-    def test_per_item_phi_surfaced_as_discriminations(self) -> None:
+    def test_per_item_phi_surfaced_as_precision(self) -> None:
         # Per-item phi: the fitted posterior surfaces on the result as
-        # discriminations.
+        # precision (Beta concentration, not a discrimination slope).
         r, _, _, _ = self._fit_small()
-        assert r.discriminations is not None
-        assert r.discriminations.shape == (25,)
-        assert (r.discriminations > 0).all()
-        assert r.discrimination_uncertainty is not None
-        assert (r.discrimination_uncertainty > 0).all()
+        assert r.precision is not None
+        assert r.precision.shape == (25,)
+        assert (r.precision > 0).all()
+        assert r.precision_uncertainty is not None
+        assert (r.precision_uncertainty > 0).all()
+        assert r.discriminations is None
+        assert r.discrimination_uncertainty is None
 
     def test_per_item_pi0_pi1_surfaced_on_result(self) -> None:
-        # pi0 and pi1 cannot share the discriminations slot with phi,
-        # so they always ride on the result. Per-item arrays are
-        # length-N probabilities in (0, 1).
+        # pi0 and pi1 always ride on the result as length-N probability
+        # arrays in (0, 1).
         r, _, _, _ = self._fit_small()
         assert r.pi0_loc.shape == (25,)
         assert (r.pi0_loc > 0).all()

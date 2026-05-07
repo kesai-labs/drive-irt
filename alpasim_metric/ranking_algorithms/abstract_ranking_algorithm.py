@@ -44,11 +44,11 @@ class RankingResult:
             Persisted as ``loss.txt``.
 
     Subclasses (one per IRT-family algorithm) extend ``save`` / ``load``
-    to round-trip extra posterior parameters (phi, gamma, pi0, pi1, ...)
-    that do not fit on the common subject / item grid. The base
-    ``load`` classmethod uses ``cls(**cls._base_kwargs(directory))`` so
-    a subclass that overrides ``_base_kwargs`` to add its extras gets
-    typed loading for free.
+    to round-trip extra posterior parameters (precision, pi0, pi1, ...)
+    that do not fit on the common subject / item grid. The base ``load``
+    classmethod uses ``cls(**cls._base_kwargs(directory))`` so a subclass
+    that overrides ``_base_kwargs`` to add its extras gets typed loading
+    for free.
     """
 
     subject_ids: list[str]

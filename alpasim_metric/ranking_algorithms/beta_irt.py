@@ -22,10 +22,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 import pyro
 import pyro.distributions as dist
 import torch
@@ -47,12 +50,44 @@ log = logging.getLogger(__name__)
 class BetaIrtResult(RankingResult):
     """RankingResult specialization for Beta-1PL IRT.
 
-    Empty subclass: per-item phi_n rides on
-    ``RankingResult.discriminations`` (matching Beta3-IRT's convention
-    for per-item shape parameters), so no extra fields are needed. Kept
-    as a named type so typed loaders can dispatch via
-    ``BetaIrtResult.load(dir)``.
+    Adds the per-item Beta precision posterior (``phi_n``), which controls
+    how concentrated each item's response is around its predicted mean.
+    Precision is a Beta-likelihood concept (not a 2PL-style slope), so it
+    lives here rather than on the base ``RankingResult``. Persisted as
+    ``precision.csv`` keyed by item_id.
     """
+
+    precision: jt.Float[npt.NDArray, " N"] | None = None
+    precision_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
+
+    def save(self, directory: Path) -> None:
+        super().save(directory)
+        if self.precision is None:
+            return
+        directory = Path(directory)
+        cols: dict[str, object] = {
+            "item_id": list(self.item_ids),
+            "precision": self.precision,
+        }
+        if self.precision_uncertainty is not None:
+            cols["precision_std"] = self.precision_uncertainty
+        pd.DataFrame(cols).to_csv(directory / "precision.csv", index=False)
+
+    @classmethod
+    def _base_kwargs(cls, directory: Path) -> dict[str, Any]:
+        kwargs = super()._base_kwargs(directory)
+        directory = Path(directory)
+        path = directory / "precision.csv"
+        if path.exists():
+            df = pd.read_csv(path)
+            df = df.set_index(df["item_id"].astype(str)).reindex(kwargs["item_ids"])
+            kwargs["precision"] = df["precision"].to_numpy(dtype=np.float32)
+            kwargs["precision_uncertainty"] = (
+                df["precision_std"].to_numpy(dtype=np.float32)
+                if "precision_std" in df.columns
+                else None
+            )
+        return kwargs
 
 
 _PRIORS = ("vague", "hierarchical")
@@ -158,7 +193,7 @@ class BetaIrt(RankingAlgorithm):
         Returns subjects in best-first order. Difficulties are in the
         caller's item_ids order. Uncertainty fields hold the variational
         guide's posterior std. The per-item precision posterior rides on
-        ``BetaIrtResult.discriminations``.
+        ``BetaIrtResult.precision``.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -211,14 +246,15 @@ class BetaIrt(RankingAlgorithm):
         )
         best_loss = -float(log_lik.sum())
 
-        # Surface the per-item precision posterior on discriminations
-        # (matches Beta3-IRT's convention for per-item shape parameters).
-        discriminations = phi_loc.astype(np.float32)
-        discrimination_uncertainty = phi_scale.astype(np.float32)
+        # Surface the per-item precision posterior on RankingResult.precision.
+        # phi controls Beta concentration, not slope, so it lives on its own
+        # field rather than borrowing the discrimination slot.
+        precision = phi_loc.astype(np.float32)
+        precision_uncertainty = phi_scale.astype(np.float32)
         log.info(
             f"Beta IRT fitted per-item phi: "
-            f"mean loc={float(discriminations.mean()):.4f}, "
-            f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
+            f"mean loc={float(precision.mean()):.4f}, "
+            f"mean scale={float(precision_uncertainty.mean()):.4f}"
         )
 
         return BetaIrtResult(
@@ -228,8 +264,8 @@ class BetaIrt(RankingAlgorithm):
             difficulties=diff.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
             difficulty_uncertainty=diff_std.astype(np.float32),
-            discriminations=discriminations,
-            discrimination_uncertainty=discrimination_uncertainty,
+            precision=precision,
+            precision_uncertainty=precision_uncertainty,
             best_loss=best_loss,
         )
 

@@ -1,18 +1,18 @@
 """Zero-and-one-inflated Beta3-IRT for continuous responses with 0/1 spikes.
 
 Same latent ranking structure as ``beta3_irt.py`` (per-subject ability
-``theta_s`` and per-item difficulty ``delta_n`` both in (0, 1), per-item
-discrimination exponent ``gamma_n``, mean
-``alpha = (theta/delta)**gamma`` / ``beta = ((1-theta)/(1-delta))**gamma``),
-but the likelihood is a hierarchical Ospina-Ferrari (2010) ZOIB mixture
-with separate spikes at 0 and 1:
+``theta_s`` and per-item difficulty ``beta_n`` both in (0, 1), per-item
+discrimination exponent ``alpha_n``, Beta likelihood with shape params
+``(theta/beta)**alpha`` and ``((1-theta)/(1-beta))**alpha``), but the
+likelihood is a hierarchical Ospina-Ferrari (2010) ZOIB mixture with
+separate spikes at 0 and 1:
 
     P(X = 0)              = pi0_n
     P(X = 1 | X > 0)       = pi1_n
-    P(X = x | 0 < x < 1)   = (1 - pi0_n) * (1 - pi1_n) * Beta(x; alpha, beta)
+    P(X = x | 0 < x < 1)   = (1 - pi0_n) * (1 - pi1_n) * Beta(x; c1, c0)
 
 This is the ZOIB analogue of Beta3-IRT: the 0 and 1 spikes absorb
-boundary mass so gamma no longer has to collapse to a near-zero
+boundary mass so alpha no longer has to collapse to a near-zero
 exponent flattening every Beta into a U-shape just to fit either
 boundary. ``pi0`` and ``pi1`` are per-item vectors of length N.
 """
@@ -50,7 +50,7 @@ log = logging.getLogger(__name__)
 class ZoiBeta3IrtResult(Beta3IrtResult):
     """Result for ZOIB-Beta3-IRT: Beta3IrtResult plus per-item pi0 / pi1.
 
-    pi0 and pi1 cannot share ``discriminations`` with gamma_n, so they
+    pi0 and pi1 cannot share ``discriminations`` with alpha_n, so they
     are always carried as length-N arrays (one probability per item) on
     the result. They are persisted as ``pi0.csv`` / ``pi1.csv`` keyed by
     item_id.
@@ -103,13 +103,17 @@ _EPS = 1e-6
 # spike side; raw 0s and 1s are exact and well below / above it.
 _ZERO_CUTOFF = 1e-4
 _ONE_CUTOFF = 1.0 - _ZERO_CUTOFF
+# Paper-faithful Normal(1, 1) prior on the per-item discrimination
+# exponent alpha_n. Hardcoded for the same reasons as in beta3_irt.py.
+_ALPHA_PRIOR_LOC = 1.0
+_ALPHA_PRIOR_SCALE = 1.0
 _SURFACED = (
     "theta_loc",
     "theta_scale",
-    "delta_loc",
-    "delta_scale",
-    "gamma_loc",
-    "gamma_scale",
+    "beta_loc",
+    "beta_scale",
+    "alpha_loc",
+    "alpha_scale",
     "logit_pi0_loc",
     "logit_pi0_scale",
     "logit_pi1_loc",
@@ -126,7 +130,7 @@ class ZoiBeta3Irt(RankingAlgorithm):
     probability ``pi1_n`` (conditional on not being a zero,
     Ospina-Ferrari hierarchical parameterization); the rest route
     through Beta3-IRT's
-    ``Beta((theta/delta)**gamma, ((1-theta)/(1-delta))**gamma)``.
+    ``Beta((theta/beta)**alpha, ((1-theta)/(1-beta))**alpha)``.
 
     Attributes:
         RESULT_CLS: Typed result class returned by ``fit`` and used by
@@ -145,8 +149,9 @@ class ZoiBeta3Irt(RankingAlgorithm):
         average_iterate_tail_percentage: If set in (0, 1], iterate
             average of surfaced guide params over the last fraction of
             epochs instead of the lowest-ELBO snapshot.
-        gamma_prior_loc: Prior mean of the discrimination exponent.
-        gamma_prior_scale: Prior std of the discrimination exponent.
+
+    The discrimination exponent alpha_n carries a fixed Normal(1, 1)
+    prior (paper recipe); see _ALPHA_PRIOR_* if you ever need to ablate.
     """
 
     RESULT_CLS = ZoiBeta3IrtResult
@@ -164,13 +169,7 @@ class ZoiBeta3Irt(RankingAlgorithm):
         vectorize_particles: bool,
         clip_norm: float,
         average_iterate_tail_percentage: float | None,
-        gamma_prior_loc: float,
-        gamma_prior_scale: float,
     ) -> None:
-        if gamma_prior_scale <= 0.0:
-            raise ValueError(
-                f"gamma_prior_scale must be > 0, got {gamma_prior_scale!r}"
-            )
         if average_iterate_tail_percentage is not None and not (
             0.0 < average_iterate_tail_percentage <= 1.0
         ):
@@ -188,8 +187,6 @@ class ZoiBeta3Irt(RankingAlgorithm):
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
-        self.gamma_prior_loc = gamma_prior_loc
-        self.gamma_prior_scale = gamma_prior_scale
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -200,8 +197,8 @@ class ZoiBeta3Irt(RankingAlgorithm):
     ) -> ZoiBeta3IrtResult:
         """Fit zero-and-one-inflated Beta3-IRT and rank subjects by latent ability.
 
-        Returns subjects best-first. theta and delta land in (0, 1) (via
-        sigmoid of the logit-space guide), per-item gamma_n rides on
+        Returns subjects best-first. theta and beta land in (0, 1) (via
+        sigmoid of the logit-space guide), per-item alpha_n rides on
         ``discriminations``, and pi0 / pi1 land on ``pi0_loc`` /
         ``pi1_loc``.
         """
@@ -225,22 +222,20 @@ class ZoiBeta3Irt(RankingAlgorithm):
         is_zero = torch.tensor(is_zero_np, dtype=torch.float32, device=dev)
         is_one = torch.tensor(is_one_np, dtype=torch.float32, device=dev)
 
-        # Data-informed Beta prior on delta_n, computed on INTERIOR cells
-        # only so neither spike leaks into the difficulty prior. A
+        # Data-informed Beta prior on beta_n (difficulty), computed on
+        # INTERIOR cells only so neither spike leaks into the prior. A
         # min-clamp keeps the Beta non-degenerate on routes that are
         # 100% boundary in this dataset (rare but possible).
         is_cont = 1.0 - is_zero - is_one
-        delta_prior_alpha = ((1.0 - data) * is_cont).sum(dim=0).clamp(min=1.0)
-        delta_prior_beta = (data * is_cont).sum(dim=0).clamp(min=1.0)
+        beta_prior_c1 = ((1.0 - data) * is_cont).sum(dim=0).clamp(min=1.0)
+        beta_prior_c0 = (data * is_cont).sum(dim=0).clamp(min=1.0)
 
         model_fn, guide_fn = _build_model(
             S,
             N,
             dev,
-            delta_prior_alpha,
-            delta_prior_beta,
-            self.gamma_prior_loc,
-            self.gamma_prior_scale,
+            beta_prior_c1,
+            beta_prior_c0,
         )
 
         optim = pyro.optim.ClippedAdam(
@@ -307,20 +302,20 @@ class ZoiBeta3Irt(RankingAlgorithm):
         else:
             final_params = best_params
 
-        # Surface the per-item gamma_n posterior on
+        # Surface the per-item alpha_n posterior on
         # discriminations (matching 2PL's convention).
-        discriminations = final_params["gamma_loc"].numpy().astype(np.float32)
+        discriminations = final_params["alpha_loc"].numpy().astype(np.float32)
         discrimination_uncertainty = (
-            final_params["gamma_scale"].numpy().astype(np.float32)
+            final_params["alpha_scale"].numpy().astype(np.float32)
         )
         log.info(
-            f"ZoiBeta3Irt fitted per-item gamma: "
+            f"ZoiBeta3Irt fitted per-item alpha: "
             f"mean loc={float(discriminations.mean()):.4f}, "
             f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
         )
 
         # pi0 / pi1 posteriors: per-item arrays surfaced on the result
-        # (cannot share discriminations with gamma_n).
+        # (cannot share discriminations with alpha_n).
         loc_logit_pi0 = final_params["logit_pi0_loc"].numpy()
         scale_logit_pi0 = final_params["logit_pi0_scale"].numpy()
         pi0_loc = expit(loc_logit_pi0)
@@ -347,16 +342,16 @@ class ZoiBeta3Irt(RankingAlgorithm):
         )
 
         # Point estimates: push posterior means through sigmoid back to
-        # (0, 1) for theta and delta.
+        # (0, 1) for theta and beta.
         theta_loc = final_params["theta_loc"]
-        delta_loc = final_params["delta_loc"]
+        beta_loc = final_params["beta_loc"]
         abilities = torch.sigmoid(theta_loc).numpy()
-        difficulty = torch.sigmoid(delta_loc).numpy()
-        # Delta-method on theta / delta std (logit-space Normal) to (0, 1).
+        difficulty = torch.sigmoid(beta_loc).numpy()
+        # Delta-method on theta / beta std (logit-space Normal) to (0, 1).
         theta_scale = final_params["theta_scale"].numpy()
-        delta_scale = final_params["delta_scale"].numpy()
+        beta_scale = final_params["beta_scale"].numpy()
         ability_std = (abilities * (1.0 - abilities) * theta_scale).astype(np.float32)
-        difficulty_std = (difficulty * (1.0 - difficulty) * delta_scale).astype(
+        difficulty_std = (difficulty * (1.0 - difficulty) * beta_scale).astype(
             np.float32
         )
 
@@ -366,10 +361,10 @@ class ZoiBeta3Irt(RankingAlgorithm):
         # Recompute total NLL under fitted point estimates so best_loss
         # is a proper sum-of-cells number comparable across runs even
         # under the JIT-fudged SVI ELBO.
-        mu_alpha, mu_beta = _build_natural_alpha_beta(
+        c1_natural, c0_natural = _build_natural_concentrations(
             abilities,
             difficulty,
-            final_params["gamma_loc"].numpy(),
+            final_params["alpha_loc"].numpy(),
         )
         pi0_clipped = np.clip(pi0_loc[None, :], 1e-12, 1.0 - 1e-12)
         pi1_clipped = np.clip(pi1_loc[None, :], 1e-12, 1.0 - 1e-12)
@@ -378,9 +373,9 @@ class ZoiBeta3Irt(RankingAlgorithm):
         log_pi1 = np.log(pi1_clipped)
         log_1m_pi1 = np.log1p(-pi1_clipped)
         beta_log_pdf = (
-            (mu_alpha - 1.0) * np.log(clipped)
-            + (mu_beta - 1.0) * np.log(1.0 - clipped)
-            - betaln(mu_alpha, mu_beta)
+            (c1_natural - 1.0) * np.log(clipped)
+            + (c0_natural - 1.0) * np.log(1.0 - clipped)
+            - betaln(c1_natural, c0_natural)
         )
         is_cont_np = 1.0 - is_zero_np - is_one_np
         log_lik = (
@@ -410,38 +405,36 @@ class ZoiBeta3Irt(RankingAlgorithm):
         )
 
 
-def _build_natural_alpha_beta(
+def _build_natural_concentrations(
     theta: np.ndarray,
-    delta: np.ndarray,
-    gamma_loc: np.ndarray,
+    beta: np.ndarray,
+    alpha_loc: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Beta3 alpha/beta on the natural scale, used for the post-hoc NLL.
+    """Beta3 concentrations on the natural scale, used for the post-hoc NLL.
 
-    gamma_loc is a length-N vector of per-item gamma_n.
+    alpha_loc is a length-N vector of per-item alpha_n.
     """
     t = np.clip(theta, _EPS, 1 - _EPS)[:, None]
-    d = np.clip(delta, _EPS, 1 - _EPS)[None, :]
-    g = np.asarray(gamma_loc)[None, :]
-    alpha = np.maximum((t / d) ** g, _EPS)
-    beta = np.maximum(((1 - t) / (1 - d)) ** g, _EPS)
-    return alpha, beta
+    b = np.clip(beta, _EPS, 1 - _EPS)[None, :]
+    a = np.asarray(alpha_loc)[None, :]
+    c1 = np.maximum((t / b) ** a, _EPS)
+    c0 = np.maximum(((1 - t) / (1 - b)) ** a, _EPS)
+    return c1, c0
 
 
 def _build_model(
     S: int,
     N: int,
     dev: torch.device,
-    delta_prior_alpha: torch.Tensor,
-    delta_prior_beta: torch.Tensor,
-    gamma_prior_loc: float,
-    gamma_prior_scale: float,
+    beta_prior_c1: torch.Tensor,
+    beta_prior_c0: torch.Tensor,
 ) -> tuple[
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
 ]:
     """Beta3 ZOIB model and guide.
 
-    Mirrors beta3_irt's theta/delta/gamma sampling and adds two
+    Mirrors beta3_irt's theta/beta/alpha sampling and adds two
     Bernoulli-at-boundary branches with per-item pi0 / pi1. The
     likelihood is emitted via pyro.factor so the mixture log-prob is
     added to the trace directly without needing a custom Distribution.
@@ -452,17 +445,17 @@ def _build_model(
             "theta",
             dist.Beta(torch.ones(S, device=dev), torch.ones(S, device=dev)).to_event(1),
         )
-        delta = pyro.sample(
-            "delta",
-            dist.Beta(delta_prior_alpha, delta_prior_beta).to_event(1),
+        beta = pyro.sample(
+            "beta",
+            dist.Beta(beta_prior_c1, beta_prior_c0).to_event(1),
         )
-        gamma = _sample_gamma(dev, N, gamma_prior_loc, gamma_prior_scale)
+        alpha = _sample_alpha(dev, N)
         logit_pi0 = _sample_logit("logit_pi0", dev, N)
         logit_pi1 = _sample_logit("logit_pi1", dev, N)
         _emit_likelihood(
             theta,
-            delta,
-            gamma,
+            beta,
+            alpha,
             logit_pi0,
             logit_pi1,
             data,
@@ -472,24 +465,19 @@ def _build_model(
 
     def guide(data: torch.Tensor, is_zero: torch.Tensor, is_one: torch.Tensor) -> None:
         _logit_normal_guide(S, N, dev)
-        _gamma_guide(dev, N, gamma_prior_loc)
+        _alpha_guide(dev, N)
         _inflation_logit_guide("logit_pi0", N, dev)
         _inflation_logit_guide("logit_pi1", N, dev)
 
     return model, guide
 
 
-def _sample_gamma(
-    dev: torch.device,
-    N: int,
-    gamma_prior_loc: float,
-    gamma_prior_scale: float,
-) -> torch.Tensor:
-    """Sample a length-N iid Normal vector gamma_n under the prior."""
-    loc = torch.tensor(gamma_prior_loc, device=dev)
-    scale = torch.tensor(gamma_prior_scale, device=dev)
+def _sample_alpha(dev: torch.device, N: int) -> torch.Tensor:
+    """Sample a length-N iid Normal vector alpha_n under the fixed prior."""
+    loc = torch.tensor(_ALPHA_PRIOR_LOC, device=dev)
+    scale = torch.tensor(_ALPHA_PRIOR_SCALE, device=dev)
     return pyro.sample(
-        "gamma",
+        "alpha",
         dist.Normal(loc, scale).expand([N]).to_event(1),
     )
 
@@ -501,16 +489,16 @@ def _sample_logit(site_name: str, dev: torch.device, N: int) -> torch.Tensor:
     return pyro.sample(site_name, dist.Normal(loc, scale).expand([N]).to_event(1))
 
 
-def _gamma_guide(dev: torch.device, N: int, gamma_prior_loc: float) -> None:
+def _alpha_guide(dev: torch.device, N: int) -> None:
     """Mean-field Normal posterior on the per-item discrimination vector."""
     init_scale = float(F.softplus(torch.tensor(0.5)))
-    gamma_loc = pyro.param("gamma_loc", torch.full((N,), gamma_prior_loc, device=dev))
-    gamma_scale = pyro.param(
-        "gamma_scale",
+    alpha_loc = pyro.param("alpha_loc", torch.full((N,), _ALPHA_PRIOR_LOC, device=dev))
+    alpha_scale = pyro.param(
+        "alpha_scale",
         torch.full((N,), init_scale, device=dev),
         constraint=dist.constraints.positive,
     )
-    pyro.sample("gamma", dist.Normal(gamma_loc, gamma_scale).to_event(1))
+    pyro.sample("alpha", dist.Normal(alpha_loc, alpha_scale).to_event(1))
 
 
 def _inflation_logit_guide(site_name: str, N: int, dev: torch.device) -> None:
@@ -528,8 +516,8 @@ def _inflation_logit_guide(site_name: str, N: int, dev: torch.device) -> None:
 
 def _emit_likelihood(
     theta: torch.Tensor,
-    delta: torch.Tensor,
-    gamma: torch.Tensor,
+    beta: torch.Tensor,
+    alpha: torch.Tensor,
     logit_pi0: torch.Tensor,
     logit_pi1: torch.Tensor,
     data: torch.Tensor,
@@ -541,18 +529,18 @@ def _emit_likelihood(
     Per-cell log-lik (Ospina-Ferrari ZOIB):
         z0 * log(pi0)                            (zero-spike branch)
       + z1 * (log(1 - pi0) + log(pi1))            (one-spike branch)
-      + (1 - z0 - z1) * (log(1 - pi0) + log(1 - pi1) + log Beta(x; alpha, beta))
+      + (1 - z0 - z1) * (log(1 - pi0) + log(1 - pi1) + log Beta(x; c1, c0))
                                                   (continuous branch)
-    where alpha = (theta/delta)**gamma and beta = ((1-theta)/(1-delta))**gamma.
-    Lower-clamps the post-power concentrations strictly positive; the
-    (_EPS, 1 - _EPS) clipping on theta and delta caps the pre-power
-    ratio at (1 - _EPS) / _EPS.
+    where c1 = (theta/beta)**alpha and c0 = ((1-theta)/(1-beta))**alpha
+    are the Beta likelihood concentrations. Lower-clamps the post-power
+    concentrations strictly positive; the (_EPS, 1 - _EPS) clipping on
+    theta and beta caps the pre-power ratio at (1 - _EPS) / _EPS.
     """
     t = theta.unsqueeze(-1).clamp(_EPS, 1 - _EPS)
-    d = delta.unsqueeze(-2).clamp(_EPS, 1 - _EPS)
-    g = gamma.unsqueeze(-2)
-    alpha = (t / d).pow(g).clamp(min=_EPS)
-    beta_param = ((1 - t) / (1 - d)).pow(g).clamp(min=_EPS)
+    b = beta.unsqueeze(-2).clamp(_EPS, 1 - _EPS)
+    a = alpha.unsqueeze(-2)
+    c1 = (t / b).pow(a).clamp(min=_EPS)
+    c0 = ((1 - t) / (1 - b)).pow(a).clamp(min=_EPS)
 
     logit_pi0_b = logit_pi0.unsqueeze(-2)
     logit_pi1_b = logit_pi1.unsqueeze(-2)
@@ -561,7 +549,7 @@ def _emit_likelihood(
     log_pi1 = F.logsigmoid(logit_pi1_b)
     log_1m_pi1 = F.logsigmoid(-logit_pi1_b)
 
-    log_beta = dist.Beta(alpha, beta_param).log_prob(data)
+    log_beta = dist.Beta(c1, c0).log_prob(data)
     is_cont = 1.0 - is_zero - is_one
     log_lik = (
         is_zero * log_pi0
@@ -572,7 +560,7 @@ def _emit_likelihood(
 
 
 def _logit_normal_guide(S: int, N: int, dev: torch.device) -> None:
-    """Mean-field logit-Normal posterior on theta and delta.
+    """Mean-field logit-Normal posterior on theta and beta.
 
     Same recipe as beta3_irt: small random init on the logit-space loc
     and softplus(1) on the scale, both surfaced for tail averaging.
@@ -590,16 +578,16 @@ def _logit_normal_guide(S: int, N: int, dev: torch.device) -> None:
             [dist.transforms.SigmoidTransform()],
         ),
     )
-    delta_loc = pyro.param("delta_loc", torch.randn(N, device=dev) * 0.01)
-    delta_scale = pyro.param(
-        "delta_scale",
+    beta_loc = pyro.param("beta_loc", torch.randn(N, device=dev) * 0.01)
+    beta_scale = pyro.param(
+        "beta_scale",
         F.softplus(torch.ones(N, device=dev)),
         constraint=dist.constraints.positive,
     )
     pyro.sample(
-        "delta",
+        "beta",
         dist.TransformedDistribution(
-            dist.Normal(delta_loc, delta_scale).to_event(1),
+            dist.Normal(beta_loc, beta_scale).to_event(1),
             [dist.transforms.SigmoidTransform()],
         ),
     )

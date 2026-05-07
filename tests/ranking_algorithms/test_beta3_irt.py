@@ -59,7 +59,7 @@ class TestBeta3Irt:
         assert (r.difficulty_uncertainty > 0).all()
 
     def test_scores_and_difficulties_in_unit_interval(self) -> None:
-        # Beta3-IRT puts theta and delta through a sigmoid, so they must
+        # Beta3-IRT puts theta and beta through a sigmoid, so they must
         # land strictly in (0, 1).
         r, _, _ = self._fit_small()
         assert (r.scores > 0).all() and (r.scores < 1).all()
@@ -73,11 +73,11 @@ class TestBeta3Irt:
         r, _, _ = self._fit_small()
         assert np.isfinite(r.best_loss)
 
-    def test_per_item_gamma_surfaced_as_discriminations(self) -> None:
-        # Each item gets its own gamma_n (paper-faithful AISTATS recipe).
-        # The fit surfaces it on the result as discriminations, matching
-        # 2PL's convention. gamma lives on the real line, so we do not
-        # assert positivity, only positive std.
+    def test_per_item_alpha_surfaced_as_discriminations(self) -> None:
+        # Each item gets its own discrimination alpha_n (paper-faithful
+        # AISTATS recipe). The fit surfaces it on the result as
+        # discriminations, matching 2PL's convention. alpha lives on the
+        # real line, so we do not assert positivity, only positive std.
         r, _, _ = self._fit_small()
         assert r.discriminations is not None
         assert r.discriminations.shape == (25,)
@@ -90,7 +90,7 @@ class TestBeta3Irt:
 
         On 30 subjects x 120 items at the YAML default epochs=1000, seed=0
         gives Spearman rho ~= 0.99 under the paper-faithful recipe
-        (per-item gamma_n + data-informed delta prior). The threshold
+        (per-item alpha_n + data-informed beta_n prior). The threshold
         leaves a small margin for cross-platform float-point variation
         under ``torch.use_deterministic_algorithms(warn_only=True)``.
         """

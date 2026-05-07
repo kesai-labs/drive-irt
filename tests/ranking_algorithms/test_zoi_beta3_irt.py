@@ -74,7 +74,7 @@ class TestZoib3:
         assert (np.diff(r.scores) <= 0).all()
 
     def test_scores_and_difficulties_in_unit_interval(self) -> None:
-        # Beta3 puts theta and delta through a sigmoid, so they must
+        # Beta3 puts theta and beta through a sigmoid, so they must
         # land strictly in (0, 1).
         r, _, _, _ = self._fit_small()
         assert (r.scores > 0).all() and (r.scores < 1).all()
@@ -91,7 +91,7 @@ class TestZoib3:
         r, _, _, _ = self._fit_small()
         assert np.isfinite(r.best_loss)
 
-    def test_per_item_gamma_surfaced_as_discriminations(self) -> None:
+    def test_per_item_alpha_surfaced_as_discriminations(self) -> None:
         r, _, _, _ = self._fit_small()
         assert r.discriminations is not None
         assert r.discriminations.shape == (25,)
@@ -100,7 +100,7 @@ class TestZoib3:
 
     def test_per_item_pi0_pi1_surfaced_on_result(self) -> None:
         # pi0 / pi1 always ride on the result (discriminations is taken
-        # by gamma); per-item arrays are length-N in (0, 1).
+        # by alpha); per-item arrays are length-N in (0, 1).
         r, _, _, _ = self._fit_small()
         assert r.pi0_loc.shape == (25,)
         assert (r.pi0_loc > 0).all()
