@@ -36,16 +36,16 @@ A cell is a *confident violation* when the CIs on $\theta_s$ and $\beta_n$ do no
 
 $$g_{s,n} = \mathbb{1}\!\left[q_{97.5}(\theta_s) < q_{2.5}(\beta_n)\right] \cdot \mathbb{1}\!\left[X_{s,n} > 0.5\right] + \mathbb{1}\!\left[q_{2.5}(\theta_s) > q_{97.5}(\beta_n)\right] \cdot \mathbb{1}\!\left[X_{s,n} < 0.5\right].$$
 
-The first term flags a planner confidently below route difficulty that still passes; the second flags the mirror case. The disjoint-CI gate is what makes $g$ stricter than a plain accuracy: it only triggers when the model is sure about the ordering, so a hit is a real contradiction rather than ambiguity.
+The first term flags a driving policy confidently below route difficulty that still passes; the second flags the mirror case. The disjoint-CI gate is what makes $g$ stricter than a plain accuracy: it only triggers when the model is sure about the ordering, so a hit is a real contradiction rather than ambiguity.
 
 | Readout       | Formula                            | Reads as                                            |
 | ------------- | ---------------------------------- | --------------------------------------------------- |
 | Global misfit | $\frac{1}{SN}\sum_{s,n} g_{s,n}$  | Single goodness-of-fit number; lower is better      |
-| Per-subject   | $\sum_n g_{s,n}$                  | Aberrant planners                                   |
+| Per-subject   | $\sum_n g_{s,n}$                  | Aberrant driving policies                                   |
 | Per-item      | $\sum_s g_{s,n}$                  | Routes systematically misfitting                    |
 
 ```{margin}
-**The "aberrant planner" caveat.** In psychometrics, person-fit detects invalid human responses: cheating, guessing, inattention. That framing does not transfer. A planner with high $\sum_n g_{s,n}$ is not cheating; it has either a corrupted submission (discard) or a specialisation the one-dimensional model cannot represent. $g$ alone cannot tell the two apart.
+**The "aberrant driving policy" caveat.** In psychometrics, person-fit detects invalid human responses: cheating, guessing, inattention. That framing does not transfer. A driving policy with high $\sum_n g_{s,n}$ is not cheating; it has either a corrupted submission (discard) or a specialisation the one-dimensional model cannot represent. $g$ alone cannot tell the two apart.
 ```
 
 $g_{s,n}$ keeps only cells with confidently-disjoint CIs and discards the rest. Under 1PL, every cell carries a binary prediction $\hat X_{s,n} = \mathbb{1}[\hat p_{s,n} > 0.5]$ with $\hat p_{s,n} = \sigma(\hat\theta_s - \hat\beta_n)$, so the matrix recovery can be scored as a classification problem against the observed binary outcomes. Treating $X_{s,n} = 1$ as the positive class:
@@ -57,7 +57,7 @@ $g_{s,n}$ keeps only cells with confidently-disjoint CIs and discards the rest. 
 | Recall    | $\sum_{s,n} \hat X_{s,n}\, X_{s,n} \,\big/\, \sum_{s,n} X_{s,n}$                         |
 | F1        | $2 \cdot \text{Precision} \cdot \text{Recall} \,/\, (\text{Precision} + \text{Recall})$  |
 
-Per-subject and per-item versions restrict the sums to a single row or column. A planner with low row-accuracy is aberrant; a route with low column-accuracy is misfitting. These flag the same contradiction $g$ does (model said one thing, outcome the other) but without the disjoint-CI gate, so they pick up label noise alongside systematic misfit. Use them alongside $g$, not in place of it: $g$ isolates confident violations, classification metrics summarise how well the binarised mean matches the matrix overall.
+Per-subject and per-item versions restrict the sums to a single row or column. A driving policy with low row-accuracy is aberrant; a route with low column-accuracy is misfitting. These flag the same contradiction $g$ does (model said one thing, outcome the other) but without the disjoint-CI gate, so they pick up label noise alongside systematic misfit. Use them alongside $g$, not in place of it: $g$ isolates confident violations, classification metrics summarise how well the binarised mean matches the matrix overall.
 
 ## Fitness to a continuous response matrix
 
@@ -70,7 +70,7 @@ $$
 \end{aligned}
 $$
 
-A confident-ordering cell is now contradicted in proportion to how much the score over- or under-shoots the prediction, instead of by a single bit. Per-subject and per-item sums carry the same interpretation as for $g$: aberrant planners and misfitting routes, now graded rather than counted.
+A confident-ordering cell is now contradicted in proportion to how much the score over- or under-shoots the prediction, instead of by a single bit. Per-subject and per-item sums carry the same interpretation as for $g$: aberrant driving policies and misfitting routes, now graded rather than counted.
 
 ## Outfit and Infit
 

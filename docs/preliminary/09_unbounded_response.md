@@ -6,13 +6,13 @@
 
 ## Kilometers per Infraction: Log-normal IRT
 
-One of the most common self-driving metrics is km/infraction: the distance a planner travels between infractions. This quantity is non-negative, unbounded above, and right-skewed. To encounter thise issue, we model the likelihood as:
+One of the most common self-driving metrics is km/infraction: the distance a driving policy travels between infractions. This quantity is non-negative, unbounded above, and right-skewed. To encounter thise issue, we model the likelihood as:
 
 $$\log X_{s,n} \sim \mathcal{N}(\theta_s - \beta_n, \sigma^2)$$
 
-where $\theta_s$ is planner ability, $\beta_n$ is route difficulty on the log scale, and $\sigma^2$ captures residual noise. This is the log-normal IRT model, developed for response time modeling in educational testing {cite}`VanDerLinden2006JEBS`.
+where $\theta_s$ is driving policy ability, $\beta_n$ is route difficulty on the log scale, and $\sigma^2$ captures residual noise. This is the log-normal IRT model, developed for response time modeling in educational testing {cite}`VanDerLinden2006JEBS`.
 
-The expected response is $\mathbb{E}[X_{s,n}] = e^{\theta_s - \beta_n + \sigma^2/2}$, so ability and difficulty appear as a log-ratio. A planner with $\theta_s = 2$ on a route with $\beta_n = 1$ is expected to drive about $e^1 \approx 2.7\times$ farther between infractions than a planner who matches the route difficulty exactly.
+The expected response is $\mathbb{E}[X_{s,n}] = e^{\theta_s - \beta_n + \sigma^2/2}$, so ability and difficulty appear as a log-ratio. A driving policy with $\theta_s = 2$ on a route with $\beta_n = 1$ is expected to drive about $e^1 \approx 2.7\times$ farther between infractions than a driving policy who matches the route difficulty exactly.
 
 Fitting is straightforward: the log-likelihood is Gaussian, so SVI with Normal guides extends directly from 1PL. No bespoke likelihood is needed, just a change of input variable. There is one limitation: log-normal IRT has answer for the no-infraction case, making the $X_{s,n}$ undefined or $\infty$.
 

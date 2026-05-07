@@ -27,7 +27,7 @@ $$
 + \mathbb{1}[0 < X_{s,n} < 1]\, \bigl(\log(1 - \pi^0_n) + \log(1 - \pi^1_n) + \log\mathrm{Beta}(X_{s,n}; \alpha_{s,n}, \beta_{s,n})\bigr).
 $$
 
-Setting $\pi^1_n \equiv 0$ recovers the zero-only form for scoring variants with no upper spike. The three branches separate three failure modes: did the planner crash, did it land cleanly at the upper boundary, and given an interior score how well did it do. The interior branch still ranks planners through $\theta_s$ exactly as in plain Beta3-IRT.
+Setting $\pi^1_n \equiv 0$ recovers the zero-only form for scoring variants with no upper spike. The three branches separate three failure modes: did the driving policy crash, did it land cleanly at the upper boundary, and given an interior score how well did it do. The interior branch still ranks driving policies through $\theta_s$ exactly as in plain Beta3-IRT.
 
 ## Reparametrizations
 
@@ -39,7 +39,7 @@ How the boundary process is parametrized is a modelling choice, and several form
 
 **Three-way simplex.** Direct mixture weights $(p^0_n, p^1_n, 1 - p^0_n - p^1_n)$ on a 2-simplex with a Dirichlet prior. Symmetric in the two spikes but introduces a simplex constraint that complicates SVI guides.
 
-**Ability-dependent {cite}`Molenaar2022PMET,ZopluogluLockwood2024JOI`.** The boundary indicator is itself an IRT response: a graded response model on the three-category variable {0, interior, 1}, with per-item thresholds and a discrimination tied to the interior Beta. Stronger planners are explicitly less likely to crash and more likely to top out, so the boundary mass identifies $\theta_s$ as well as the interior does.
+**Ability-dependent {cite}`Molenaar2022PMET,ZopluogluLockwood2024JOI`.** The boundary indicator is itself an IRT response: a graded response model on the three-category variable {0, interior, 1}, with per-item thresholds and a discrimination tied to the interior Beta. Stronger driving policies are explicitly less likely to crash and more likely to top out, so the boundary mass identifies $\theta_s$ as well as the interior does.
 
 **Regression links.** Each inflation rate carries a linear predictor through the inverse logit, $\pi^0_n = \mathrm{logit}^{-1}(z_n^\top \beta^0)$, so route-level covariates (length, curvature, infraction proneness) drive the spike rates. The cousin construction for unbounded count responses, one-inflated zero-truncated Poisson and negative binomial {cite}`Godwin2024arxiv`, uses the same link-based template at the upper rather than the lower boundary.
 

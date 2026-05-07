@@ -119,6 +119,25 @@ _SURFACED = (
     "logit_pi1_loc",
     "logit_pi1_scale",
 )
+# Local / global parameter split mirroring the reference Hierarchy_SVI
+# protocol in yc14600/beta3_IRT, extended to ZOIB. Per-cell expectation
+# E[X | theta, beta, pi0, pi1] depends on theta and beta (via the Beta
+# core) and on pi0 / pi1 (via the spike rates), so all of them are
+# updated together as `local`. The per-item discrimination block is
+# `global` and gets one update per `local_iter` local updates, matching
+# the reference's treatment of alpha as a slowly-converging slope
+# parameter.
+_LOCAL_PARAMS = (
+    "theta_loc",
+    "theta_scale",
+    "beta_loc",
+    "beta_scale",
+    "logit_pi0_loc",
+    "logit_pi0_scale",
+    "logit_pi1_loc",
+    "logit_pi1_scale",
+)
+_GLOBAL_PARAMS = ("alpha_loc", "alpha_scale")
 
 
 class ZoiBeta3Irt(RankingAlgorithm):
@@ -149,6 +168,14 @@ class ZoiBeta3Irt(RankingAlgorithm):
         average_iterate_tail_percentage: If set in (0, 1], iterate
             average of surfaced guide params over the last fraction of
             epochs instead of the lowest-ELBO snapshot.
+        local_iter: Per outer epoch, run this many SVI steps that update
+            only `_LOCAL_PARAMS` (theta, beta, logit_pi0, logit_pi1)
+            before running one step that updates only `_GLOBAL_PARAMS`
+            (alpha). Mirrors yc14600/beta3_IRT's Hierarchy_SVI protocol;
+            the location-like blocks need many updates to converge from
+            their near-uniform init while alpha settles fast from its
+            prior mean of 1, so joint SVI under-trains them. Set to 1
+            for plain joint SVI.
 
     The discrimination exponent alpha_n carries a fixed Normal(1, 1)
     prior (paper recipe); see _ALPHA_PRIOR_* if you ever need to ablate.
@@ -169,6 +196,7 @@ class ZoiBeta3Irt(RankingAlgorithm):
         vectorize_particles: bool,
         clip_norm: float,
         average_iterate_tail_percentage: float | None,
+        local_iter: int,
     ) -> None:
         if average_iterate_tail_percentage is not None and not (
             0.0 < average_iterate_tail_percentage <= 1.0
@@ -177,6 +205,8 @@ class ZoiBeta3Irt(RankingAlgorithm):
                 "average_iterate_tail_percentage must be in (0, 1] or None, "
                 f"got {average_iterate_tail_percentage!r}"
             )
+        if local_iter < 1:
+            raise ValueError(f"local_iter must be >= 1, got {local_iter}")
         self.epochs = epochs
         self.lr = lr
         self.lr_decay = lr_decay
@@ -187,6 +217,7 @@ class ZoiBeta3Irt(RankingAlgorithm):
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
+        self.local_iter = local_iter
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -260,7 +291,20 @@ class ZoiBeta3Irt(RankingAlgorithm):
         sum_params: dict[str, torch.Tensor] = {}
         tail_count = 0
         for epoch in range(self.epochs):
+            # Reference (yc14600/beta3_IRT, Beta_IRT.fit): per outer
+            # iteration, run local_iter SVI updates with alpha frozen,
+            # then one update with theta / beta / pi0 / pi1 frozen.
+            # Toggling requires_grad on the underlying leaf tensor stops
+            # Adam from stepping that parameter while keeping it in the
+            # model and guide forward pass, so the ELBO stays
+            # well-defined.
+            _set_grad_enabled(_GLOBAL_PARAMS, False)
+            for _ in range(self.local_iter):
+                svi.step(data, is_zero, is_one)
+            _set_grad_enabled(_GLOBAL_PARAMS, True)
+            _set_grad_enabled(_LOCAL_PARAMS, False)
             loss = svi.step(data, is_zero, is_one)
+            _set_grad_enabled(_LOCAL_PARAMS, True)
             if loss < best_loss:
                 best_loss = loss
                 if tail_start is None:
@@ -403,6 +447,23 @@ class ZoiBeta3Irt(RankingAlgorithm):
             pi1_loc=pi1_loc_out,
             pi1_scale=pi1_scale_out,
         )
+
+
+def _set_grad_enabled(names: tuple[str, ...], enabled: bool) -> None:
+    """Toggle requires_grad on the underlying unconstrained leaf tensors.
+
+    `pyro.param(name)` returns a (possibly non-leaf) constrained tensor
+    when `constraint=` is set; the actual leaf that the optimizer steps
+    is exposed via `pyro.get_param_store().named_parameters()`. Touching
+    requires_grad on that leaf is enough to make Adam skip the parameter
+    on backward (param.grad stays None, optimizer ignores it) while
+    leaving the parameter in the model and guide forward pass.
+    """
+    store = pyro.get_param_store()
+    targets = set(names)
+    for name, param in store.named_parameters():
+        if name in targets:
+            param.requires_grad_(enabled)
 
 
 def _build_natural_concentrations(

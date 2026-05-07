@@ -9,3 +9,5 @@ num_particles: 8
 vectorize_particles: true
 clip_norm: 10.0
 average_iterate_tail_percentage: 0.025
+# yc14600/beta3_IRT default; theta/beta/pi0/pi1 updates per alpha update.
+local_iter: 10
