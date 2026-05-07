@@ -60,13 +60,13 @@ NavHard scores live in $[0, 1]$ and are not smoothly distributed across that ran
    fig.tight_layout()
 ```
 
-A short reminder of how Beta3-IRT shapes the per-cell density. Each subject-route cell gets a Beta distribution on $(0, 1)$ with shapes
+Recall how Beta3-IRT shapes each cell. A subject-route cell is Beta-distributed on $(0, 1)$ with shapes
 
 $$\alpha_{s,n} = \left(\tfrac{\theta_s}{\delta_n}\right)^{\gamma_n}, \qquad \beta_{s,n} = \left(\tfrac{1 - \theta_s}{1 - \delta_n}\right)^{\gamma_n},$$
 
-where $\theta_s$ is subject ability, $\delta_n$ is route difficulty, and $\gamma_n$ is route discrimination. The Beta density is zero at both endpoints whenever its shape parameters are at least one. Push a shape below one and the density blows up at that endpoint, but the resulting Beta is U-shaped, not point-mass-shaped.
+where $\theta_s$ is subject ability, $\delta_n$ is route difficulty, and $\gamma_n$ is route discrimination. When both shapes are at least one, the density vanishes at the endpoints. Push a shape below one and the density blows up there, but as a continuous U-shape, not a point mass.
 
-Either way, a Beta cannot put finite mass on the single point $\{0\}$. The only knob Beta3-IRT can turn to chase the zero spike is $\gamma_n$ collapsing toward zero, which forces every per-cell Beta into a U-shape and corrupts the interior fit. The fix is to peel each spike off into its own mixture branch, leaving $\gamma_n$ free to shape the interior {cite}`Lambert1992Technometrics,Ospina2010CSDA`.
+Either way, a Beta cannot place finite mass on the single point $\{0\}$. The only knob Beta3-IRT has for chasing the zero spike is shrinking $\gamma_n$ toward zero, which collapses every per-cell Beta into a U-shape and ruins the interior fit. The fix is to peel each spike into its own mixture branch, leaving $\gamma_n$ free to shape the interior {cite}`Lambert1992Technometrics,Ospina2010CSDA`.
 
 ## Mixture Likelihood
 
@@ -110,12 +110,6 @@ Several formulations of the boundary process co-exist in the literature. They de
 **Ability-dependent {cite}`Molenaar2022PMET,ZopluogluLockwood2024JOI`.** The boundary indicator becomes its own IRT response: a graded response model on the three-category variable $\{0, \text{interior}, 1\}$, with per-route thresholds and a discrimination tied to the interior Beta. Strong subjects are explicitly less likely to crash and more likely to top out, so the boundary mass also identifies $\theta_s$.
 
 Two more forms appear in the literature for completeness: a mixed discrete-continuous reparametrisation in $(\alpha_n, \nu_n)$ {cite}`Ospina2010CSDA` that is convenient when only the total boundary mass is informative, and a regression link $\pi^0_n = \mathrm{logit}^{-1}(z_n^\top \beta^0)$ that lets route-level covariates drive the spike rates. The same link-based template appears for one-inflated zero-truncated count responses {cite}`Godwin2024arxiv`.
-
-## Choice for Alpasim
-
-The ability-dependent form extracts more signal: the boundary mass itself helps identify $\theta_s$ instead of being consumed by an unrelated nuisance rate. The cost is that the boundary process and the interior Beta now compete for the same $\theta_s$ signal, identifiability tightens, and the per-route thresholds need an ordering constraint.
-
-Per-route subject counts at NavHard scale are modest (95 subjects, 225 routes), so we use the ability-independent nested-Bernoulli form. It gives the boundary branches enough room to absorb failure-rate variance without letting them tug on the interior ranking.
 
 ## References
 
