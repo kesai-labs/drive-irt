@@ -14,7 +14,7 @@ myst:
 
 This documentation is a technical appendix to the development of a new leaderboard for the NavHard benchmark and the Alpasim competition. It provides the basics needed to understand, develop, and debug the ranking pipeline.
 
-Two research questions are the start point of this project:
+Two research questions form the starting point of this project:
 
 ::::{grid} 1 2 2 2
 :gutter: 3

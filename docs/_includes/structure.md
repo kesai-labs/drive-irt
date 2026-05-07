@@ -1,6 +1,6 @@
 ## Structure of this documentation
 
-This document is organized in three parts. The first part is a meta analysis of the two questions above: Section 2 surveys efficient evaluation strategies, and Section 3 surveys ranking methods. Together they motivate Item Response Theory (IRT) as a unified framework for both. The second part, sections 4-7, develops the basic IRT machinery. The third part, sections 8-11, extends the basic models to address shortcomings specific to driving benchmarks.
+This document is organized in three parts. The first part is a meta analysis of the two questions above: Section 2 surveys efficient evaluation strategies, and Section 3 surveys ranking methods. Together they motivate Item Response Theory (IRT) as a unified framework for both. The second part, Sections 4-7, develops the basic IRT machinery. The third part, Sections 8-11, extends the basic models to address shortcomings specific to driving benchmarks.
 
 ---
 
