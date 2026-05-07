@@ -99,21 +99,16 @@ def _(OmegaConf, PROJECT_ROOT, ZoiBetaIrtResult, instantiate, np, pd):
         .to_numpy(dtype=np.float64)
     )
 
-    # Per-item phi rides on result.discriminations; under global phi
-    # it lands on result.phi_loc.
-    if result.discriminations is not None:
-        phi = (
-            pd.Series(result.discriminations, index=result.item_ids)
-            .reindex(item_ids)
-            .to_numpy(dtype=np.float64)
-        )
-        phi_summary = (
-            f"phi_n: mean={phi.mean():.3f}, range=[{phi.min():.3f}, "
-            f"{phi.max():.3f}]"
-        )
-    else:
-        phi = float(result.phi_loc)
-        phi_summary = f"phi={phi:.4f}"
+    # Per-item phi rides on result.discriminations.
+    phi = (
+        pd.Series(result.discriminations, index=result.item_ids)
+        .reindex(item_ids)
+        .to_numpy(dtype=np.float64)
+    )
+    phi_summary = (
+        f"phi_n: mean={phi.mean():.3f}, range=[{phi.min():.3f}, "
+        f"{phi.max():.3f}]"
+    )
 
     # pi0 is per-item by construction; reindex by item_ids.
     pi0 = (
@@ -162,8 +157,8 @@ def _(X_obs, b, expit, np, phi, pi0, scipy_beta, theta):
     is_zero = (X_obs <= ZERO_CUTOFF).astype(np.float64)
 
     mu = expit(theta[:, None] - b[None, :])
-    _phi_b = np.asarray(phi)[None, :] if np.ndim(phi) == 1 else phi
-    _pi0_b = np.asarray(pi0)[None, :] if np.ndim(pi0) == 1 else pi0
+    _phi_b = phi[None, :]
+    _pi0_b = pi0[None, :]
     alpha = np.maximum(mu * _phi_b, EPS)
     beta_param = np.maximum((1.0 - mu) * _phi_b, EPS)
 
@@ -201,7 +196,7 @@ def _(mo):
 
 @app.cell
 def _(is_zero, log_lik, np, pd, pi0, residuals):
-    _pi0_b = np.asarray(pi0)[None, :] if np.ndim(pi0) == 1 else pi0
+    _pi0_b = pi0[None, :]
     metrics = pd.DataFrame(
         {
             "metric": [
@@ -387,24 +382,19 @@ def _(mo):
 
 
 @app.cell
-def _(np, phi, plt):
-    if np.ndim(phi) == 1:
-        _p = np.asarray(phi)
-        _fig, _ax = plt.subplots(1, 1, figsize=(7, 4))
-        _ax.hist(_p, bins=20, color="C0", edgecolor="white")
-        _ax.axvline(float(_p.mean()), color="C3", linewidth=1.2,
-                    label=f"Mean {_p.mean():.3f}")
-        _ax.set_xlabel("Phi_n")
-        _ax.set_ylabel("Count")
-        _ax.set_title(
-            f"Per-Route Phi (Min {_p.min():.3f}, Max {_p.max():.3f})"
-        )
-        _ax.legend()
-        _fig.tight_layout()
-        _out = _fig
-    else:
-        _out = f"Global phi = {float(phi):.4f}"
-    _out  # noqa: B018
+def _(phi, plt):
+    _fig, _ax = plt.subplots(1, 1, figsize=(7, 4))
+    _ax.hist(phi, bins=20, color="C0", edgecolor="white")
+    _ax.axvline(float(phi.mean()), color="C3", linewidth=1.2,
+                label=f"Mean {phi.mean():.3f}")
+    _ax.set_xlabel("Phi_n")
+    _ax.set_ylabel("Count")
+    _ax.set_title(
+        f"Per-Route Phi (Min {phi.min():.3f}, Max {phi.max():.3f})"
+    )
+    _ax.legend()
+    _fig.tight_layout()
+    _fig  # noqa: B018
     return
 
 

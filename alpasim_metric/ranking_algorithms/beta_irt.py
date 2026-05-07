@@ -11,11 +11,10 @@ around its mean and is sampled in log space for stability.
     mu_{s, n} = sigmoid(theta_s - b_n)
     obs_{s, n} ~ Beta(alpha = mu * phi, beta = (1 - mu) * phi)
 
-``phi`` may be a single global scalar shared across all cells (the
-parsimonious 1PL flavour) or a per-item vector ``phi_n`` so each route
-gets its own dispersion shape (analogous to how Beta3-IRT uses a
-per-item ``gamma_n`` exponent). Per-item phi is the better fit on data
-with item-specific dispersion, e.g. zero-inflated routes.
+``phi`` is a per-item vector ``phi_n`` so each route gets its own
+dispersion shape (analogous to how Beta3-IRT uses a per-item ``gamma_n``
+exponent). This handles data with item-specific dispersion, e.g.
+zero-inflated routes.
 """
 
 from __future__ import annotations
@@ -23,8 +22,6 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
 
 import jaxtyping as jt
 import numpy as np
@@ -50,38 +47,12 @@ log = logging.getLogger(__name__)
 class BetaIrtResult(RankingResult):
     """RankingResult specialization for Beta-1PL IRT.
 
-    Adds the global precision posterior. Both ``phi_loc`` and
-    ``phi_scale`` are None when the fit ran with ``phi_per_item=True``,
-    in which case the per-item phi vector rides on
-    ``RankingResult.discriminations``. They are floats on the natural
-    (post-exp) scale when phi was a single shared scalar; persisted as
-    ``phi.txt``.
+    Empty subclass: per-item phi_n rides on
+    ``RankingResult.discriminations`` (matching Beta3-IRT's convention
+    for per-item shape parameters), so no extra fields are needed. Kept
+    as a named type so typed loaders can dispatch via
+    ``BetaIrtResult.load(dir)``.
     """
-
-    phi_loc: float | None = None
-    phi_scale: float | None = None
-
-    def save(self, directory: Path) -> None:
-        super().save(directory)
-        directory = Path(directory)
-        if self.phi_loc is not None:
-            (directory / "phi.txt").write_text(
-                f"loc={self.phi_loc:.6f}\nscale={self.phi_scale:.6f}\n"
-            )
-
-    @classmethod
-    def _base_kwargs(cls, directory: Path) -> dict[str, Any]:
-        kwargs = super()._base_kwargs(directory)
-        phi_path = Path(directory) / "phi.txt"
-        if phi_path.exists():
-            kv = dict(
-                line.strip().split("=")
-                for line in phi_path.read_text().splitlines()
-                if "=" in line
-            )
-            kwargs["phi_loc"] = float(kv["loc"])
-            kwargs["phi_scale"] = float(kv["scale"])
-        return kwargs
 
 
 _PRIORS = ("vague", "hierarchical")
@@ -90,7 +61,7 @@ _PRIORS = ("vague", "hierarchical")
 _EPS = 1e-6
 # Surfaced guide params eligible for tail averaging. Same names as the
 # 1PL guide for the latent axes so external code that reads them does
-# not need to change; phi rides along as a scalar.
+# not need to change.
 _SURFACED = (
     "loc_ability",
     "scale_ability",
@@ -118,14 +89,12 @@ class BetaIrt(RankingAlgorithm):
         vectorize_particles: bool,
         clip_norm: float,
         average_iterate_tail_percentage: float | None,
-        phi_per_item: bool,
     ) -> None:
         """Rank subjects using a 1PL IRT model with a Beta likelihood.
 
         Continuous responses in [0, 1] are modelled directly: the mean of
         the Beta is sigmoid(theta - b), exactly the 1PL probability, and
-        a precision phi (global scalar or per-item vector) controls
-        dispersion.
+        a per-item precision vector phi_n controls dispersion.
 
         Args:
             epochs: Number of variational inference iterations.
@@ -155,14 +124,6 @@ class BetaIrt(RankingAlgorithm):
                 step. Tail averaging cancels SVI gradient noise. Typical
                 values: 0.1-0.2. None preserves py-irt's best-loss
                 snapshot.
-            phi_per_item: If True, fit a per-item phi_n vector so each
-                route gets its own dispersion shape. The fitted posterior
-                surfaces on the result as ``discriminations`` /
-                ``discrimination_uncertainty`` (matching Beta3-IRT's
-                convention for per-item shape parameters). If False, fit
-                a single global phi scalar shared across items; the
-                posterior is carried on the result as ``phi_loc`` /
-                ``phi_scale`` (persisted as ``phi.txt``).
         """
         if priors not in _PRIORS:
             raise ValueError(f"priors must be one of {_PRIORS}, got {priors!r}")
@@ -184,7 +145,6 @@ class BetaIrt(RankingAlgorithm):
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
-        self.phi_per_item = phi_per_item
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -197,9 +157,8 @@ class BetaIrt(RankingAlgorithm):
 
         Returns subjects in best-first order. Difficulties are in the
         caller's item_ids order. Uncertainty fields hold the variational
-        guide's posterior std. Under per-item phi, the precision posterior
-        rides on ``BetaIrtResult.discriminations``; under the global
-        scalar, it lands on ``BetaIrtResult.phi_loc`` / ``phi_scale``.
+        guide's posterior std. The per-item precision posterior rides on
+        ``BetaIrtResult.discriminations``.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -222,9 +181,9 @@ class BetaIrt(RankingAlgorithm):
         data = torch.tensor(clipped, dtype=torch.float32, device=dev)
 
         if self.priors == "vague":
-            model_fn, guide_fn = _build_vague(S, N, dev, self.phi_per_item)
+            model_fn, guide_fn = _build_vague(S, N, dev)
         else:
-            model_fn, guide_fn = _build_hierarchical(S, N, dev, self.phi_per_item)
+            model_fn, guide_fn = _build_hierarchical(S, N, dev)
 
         (
             abilities,
@@ -240,10 +199,9 @@ class BetaIrt(RankingAlgorithm):
 
         # Negative log-likelihood under the fitted means:
         # mu = sigmoid(theta - b), Beta(mu * phi, (1 - mu) * phi). phi
-        # is broadcast across rows whether it is a scalar (global) or a
-        # length-N vector (per-item).
+        # is broadcast across rows as a length-N vector.
         mu = expit(abilities[:, None] - diff[None, :])
-        phi_broadcast = phi_loc[None, :] if self.phi_per_item else phi_loc
+        phi_broadcast = phi_loc[None, :]
         alpha = mu * phi_broadcast
         beta_param = (1.0 - mu) * phi_broadcast
         log_lik = (
@@ -253,28 +211,15 @@ class BetaIrt(RankingAlgorithm):
         )
         best_loss = -float(log_lik.sum())
 
-        # Surface the precision posterior. With per-item phi, ride the
-        # discriminations field (matches Beta3-IRT's convention for
-        # per-item shape parameters); with global phi, expose the scalar
-        # on the typed result as phi_loc / phi_scale.
-        if self.phi_per_item:
-            discriminations = phi_loc.astype(np.float32)
-            discrimination_uncertainty = phi_scale.astype(np.float32)
-            phi_loc_out: float | None = None
-            phi_scale_out: float | None = None
-            log.info(
-                f"Beta IRT fitted per-item phi: "
-                f"mean loc={float(discriminations.mean()):.4f}, "
-                f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
-            )
-        else:
-            phi_loc_out = float(phi_loc)
-            phi_scale_out = float(phi_scale)
-            discriminations = None
-            discrimination_uncertainty = None
-            log.info(
-                f"Beta IRT fitted phi: loc={phi_loc_out:.4f}, scale={phi_scale_out:.4f}"
-            )
+        # Surface the per-item precision posterior on discriminations
+        # (matches Beta3-IRT's convention for per-item shape parameters).
+        discriminations = phi_loc.astype(np.float32)
+        discrimination_uncertainty = phi_scale.astype(np.float32)
+        log.info(
+            f"Beta IRT fitted per-item phi: "
+            f"mean loc={float(discriminations.mean()):.4f}, "
+            f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
+        )
 
         return BetaIrtResult(
             subject_ids=[subject_ids[i] for i in order],
@@ -286,8 +231,6 @@ class BetaIrt(RankingAlgorithm):
             discriminations=discriminations,
             discrimination_uncertainty=discrimination_uncertainty,
             best_loss=best_loss,
-            phi_loc=phi_loc_out,
-            phi_scale=phi_scale_out,
         )
 
     def _fit_svi(
@@ -302,9 +245,8 @@ class BetaIrt(RankingAlgorithm):
 
         Returns (ability, ability_std, diff, diff_std, phi_loc, phi_scale)
         where phi_loc is on the natural (post-exp) scale and phi_scale is
-        the delta-method-propagated std on that scale. phi_loc / phi_scale
-        are 0-d arrays under global phi and length-N arrays under
-        ``phi_per_item=True``.
+        the delta-method-propagated std on that scale. Both are length-N
+        arrays of per-item phi_n.
         """
         # ClippedAdam: plain Adam plus per-step gradient-norm clipping.
         # lrd handles per-step lr decay (lr_t = lr * lrd**t) internally,
@@ -362,9 +304,7 @@ class BetaIrt(RankingAlgorithm):
 
         # phi lives in log space inside the guide. Push the loc through
         # exp to land on the natural scale; propagate the std via the
-        # delta method (std(exp(x)) ~= exp(x) * std(x)). Both branches
-        # return numpy arrays so downstream code does not need to fork
-        # on phi shape: a scalar comes back as a 0-d array.
+        # delta method (std(exp(x)) ~= exp(x) * std(x)).
         loc_log_phi = final_params["loc_log_phi"].numpy()
         scale_log_phi = final_params["scale_log_phi"].numpy()
         phi_loc = np.exp(loc_log_phi)
@@ -380,15 +320,13 @@ class BetaIrt(RankingAlgorithm):
 
 
 def _build_vague(
-    S: int, N: int, dev: torch.device, phi_per_item: bool
+    S: int, N: int, dev: torch.device
 ) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
     """Vague-prior 1PL Beta: Normal(0, 1) ability, Normal(0, 1e3) difficulty.
 
     Mirrors one_pl_irt._build_vague but emits a Beta likelihood whose mean
     is sigmoid(theta - b). The precision is sampled in log space under a
-    fixed Normal(0, 1) prior, either as a single global scalar
-    (``phi_per_item=False``) or as an iid length-N vector
-    (``phi_per_item=True``).
+    fixed Normal(0, 1) prior as an iid length-N vector.
     """
 
     def model(data: torch.Tensor) -> None:
@@ -405,17 +343,17 @@ def _build_vague(
                 torch.full((N,), 1.0e3, device=dev),
             ).to_event(1),
         )
-        log_phi = _sample_log_phi(dev, phi_per_item, N)
-        _emit_likelihood(ability, diff, log_phi, data, phi_per_item)
+        log_phi = _sample_log_phi(dev, N)
+        _emit_likelihood(ability, diff, log_phi, data)
 
     def guide(data: torch.Tensor) -> None:
-        _logits_guide(S, N, dev, init_diff_scale=1.0e3, phi_per_item=phi_per_item)
+        _logits_guide(S, N, dev, init_diff_scale=1.0e3)
 
     return model, guide
 
 
 def _build_hierarchical(
-    S: int, N: int, dev: torch.device, phi_per_item: bool
+    S: int, N: int, dev: torch.device
 ) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
     """Hierarchical 1PL Beta: Normal-Gamma hyperprior on theta and b.
 
@@ -423,8 +361,7 @@ def _build_hierarchical(
     the population means, Gamma(1, 1) on the precisions, and 1/u as the
     Normal std on theta and b (kept this way for parity with py-irt). The
     log-precision phi keeps a fixed Normal(0, 1) prior (no hyperprior on
-    phi itself even when per-item, matching how Beta3-IRT handles
-    per-item gamma).
+    phi itself, matching how Beta3-IRT handles per-item gamma).
     """
 
     def model(data: torch.Tensor) -> None:
@@ -461,8 +398,8 @@ def _build_hierarchical(
             "b",
             dist.Normal(mu_b_b, sigma_b_b).expand(mu_b.shape + (N,)).to_event(1),
         )
-        log_phi = _sample_log_phi(dev, phi_per_item, N)
-        _emit_likelihood(ability, diff, log_phi, data, phi_per_item)
+        log_phi = _sample_log_phi(dev, N)
+        _emit_likelihood(ability, diff, log_phi, data)
 
     def guide(data: torch.Tensor) -> None:
         loc_mu_b = pyro.param("loc_mu_b", torch.tensor(0.0, device=dev))
@@ -503,25 +440,19 @@ def _build_hierarchical(
         pyro.sample("mu_theta", dist.Normal(loc_mu_theta, scale_mu_theta))
         pyro.sample("u_theta", dist.Gamma(alpha_theta, beta_theta))
 
-        _logits_guide(S, N, dev, init_diff_scale=1.0, phi_per_item=phi_per_item)
+        _logits_guide(S, N, dev, init_diff_scale=1.0)
 
     return model, guide
 
 
-def _sample_log_phi(dev: torch.device, phi_per_item: bool, N: int) -> torch.Tensor:
-    """Sample log_phi under a fixed Normal(0, 1) prior.
-
-    Returns a scalar when ``phi_per_item`` is False, or a length-N iid
-    Normal vector (one phi_n per item) otherwise.
-    """
+def _sample_log_phi(dev: torch.device, N: int) -> torch.Tensor:
+    """Sample a length-N iid log_phi vector under a Normal(0, 1) prior."""
     loc = torch.tensor(0.0, device=dev)
     scale = torch.tensor(1.0, device=dev)
-    if phi_per_item:
-        return pyro.sample(
-            "log_phi",
-            dist.Normal(loc, scale).expand([N]).to_event(1),
-        )
-    return pyro.sample("log_phi", dist.Normal(loc, scale))
+    return pyro.sample(
+        "log_phi",
+        dist.Normal(loc, scale).expand([N]).to_event(1),
+    )
 
 
 def _emit_likelihood(
@@ -529,41 +460,32 @@ def _emit_likelihood(
     diff: torch.Tensor,
     log_phi: torch.Tensor,
     data: torch.Tensor,
-    phi_per_item: bool,
 ) -> None:
-    """Beta likelihood with mean sigmoid(theta - b) and precision phi.
+    """Beta likelihood with mean sigmoid(theta - b) and per-item precision.
 
     Operates on the dense [S, N] grid via to_event(2). All parameter
     tensors may carry a leading particle batch under
-    vectorize_particles=True; the broadcast preserves it. ``phi`` is
-    broadcast to match the (..., S, N) cell grid: a scalar gets two
-    trailing 1s appended, and a per-item [..., N] vector is unsqueezed
-    once to a [1, N] tail so each item contributes its own dispersion.
-    Concentrations are lower-clamped to keep the Beta non-degenerate
-    even when mu is near 0 or 1 on extreme (theta - b) draws.
+    vectorize_particles=True; the broadcast preserves it. The per-item
+    [..., N] phi vector is unsqueezed once to a [1, N] tail so each item
+    contributes its own dispersion. Concentrations are lower-clamped to
+    keep the Beta non-degenerate even when mu is near 0 or 1 on extreme
+    (theta - b) draws.
     """
     mu = torch.sigmoid(theta.unsqueeze(-1) - diff.unsqueeze(-2))
-    phi = log_phi.exp()
-    if phi_per_item:
-        phi = phi.unsqueeze(-2)  # [..., N] -> [..., 1, N]
-    else:
-        phi = phi[..., None, None]
+    phi = log_phi.exp().unsqueeze(-2)  # [..., N] -> [..., 1, N]
     alpha = (mu * phi).clamp(min=_EPS)
     beta_param = ((1.0 - mu) * phi).clamp(min=_EPS)
     pyro.sample("obs", dist.Beta(alpha, beta_param).to_event(2), obs=data)
 
 
-def _logits_guide(
-    S: int, N: int, dev: torch.device, init_diff_scale: float, phi_per_item: bool
-) -> None:
+def _logits_guide(S: int, N: int, dev: torch.device, init_diff_scale: float) -> None:
     """Mean-field Normal posterior on theta, b, and log_phi.
 
     init_diff_scale matches the prior's diff scale: 1e3 under vague priors,
     1.0 under the hierarchical recipe. log_phi starts centered at 0 (phi
     = 1) with a tight unit-scale guide so the precision does not blow up
-    before theta and b have settled. With ``phi_per_item=True`` the
-    log_phi posterior is a length-N vector with the same per-item shape
-    as the model's prior; with False it is a scalar.
+    before theta and b have settled. The log_phi posterior is a length-N
+    vector matching the model's per-item prior.
     """
     loc_ability = pyro.param("loc_ability", torch.zeros(S, device=dev))
     scale_ability = pyro.param(
@@ -579,19 +501,10 @@ def _logits_guide(
     )
     pyro.sample("theta", dist.Normal(loc_ability, scale_ability).to_event(1))
     pyro.sample("b", dist.Normal(loc_diff, scale_diff).to_event(1))
-    if phi_per_item:
-        loc_log_phi = pyro.param("loc_log_phi", torch.zeros(N, device=dev))
-        scale_log_phi = pyro.param(
-            "scale_log_phi",
-            torch.full((N,), 0.1, device=dev),
-            constraint=dist.constraints.positive,
-        )
-        pyro.sample("log_phi", dist.Normal(loc_log_phi, scale_log_phi).to_event(1))
-        return
-    loc_log_phi = pyro.param("loc_log_phi", torch.tensor(0.0, device=dev))
+    loc_log_phi = pyro.param("loc_log_phi", torch.zeros(N, device=dev))
     scale_log_phi = pyro.param(
         "scale_log_phi",
-        torch.tensor(0.1, device=dev),
+        torch.full((N,), 0.1, device=dev),
         constraint=dist.constraints.positive,
     )
-    pyro.sample("log_phi", dist.Normal(loc_log_phi, scale_log_phi))
+    pyro.sample("log_phi", dist.Normal(loc_log_phi, scale_log_phi).to_event(1))

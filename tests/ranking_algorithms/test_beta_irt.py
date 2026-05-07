@@ -67,10 +67,9 @@ class TestBetaIrt:
         assert np.isfinite(r.best_loss)
 
     def test_per_item_phi_surfaced_as_discriminations(self) -> None:
-        # The default YAML uses per-item phi: the fitted posterior surfaces
-        # on the result as discriminations (matching Beta3's convention)
-        # and leaves phi_loc / phi_scale unset. phi is on the natural
-        # (post-exp) scale and must be strictly positive.
+        # Per-item phi: the fitted posterior surfaces on the result as
+        # discriminations (matching Beta3's convention). phi is on the
+        # natural (post-exp) scale and must be strictly positive.
         r, _, _ = self._fit_small()
         assert r.discriminations is not None
         assert r.discriminations.shape == (25,)
@@ -78,38 +77,20 @@ class TestBetaIrt:
         assert r.discrimination_uncertainty is not None
         assert r.discrimination_uncertainty.shape == (25,)
         assert (r.discrimination_uncertainty > 0).all()
-        assert r.phi_loc is None
-        assert r.phi_scale is None
-
-    def test_global_phi_override_is_scalar(self) -> None:
-        # phi_per_item=False collapses phi to a single shared scalar
-        # carried on the result as phi_loc / phi_scale (persisted as
-        # phi.txt); discriminations is None in this mode.
-        d = IRTSyntheticDataset(n_subjects=10, n_items=25, seed=0)
-        d.load()
-        algo = self._build(epochs=20, phi_per_item=False)
-        r = algo.fit(d.response_matrix, d.subject_ids, d.item_ids)
-        assert isinstance(r.phi_loc, float)
-        assert isinstance(r.phi_scale, float)
-        assert r.phi_loc > 0
-        assert r.phi_scale > 0
-        assert r.discriminations is None
-        assert r.discrimination_uncertainty is None
 
     def test_recovers_synthetic_ability_ranking(self) -> None:
         """Latent ability estimates rank-correlate with ground truth.
 
         Same recipe as the 1PL recovery test (30 subjects x 120 items at
-        epochs=800, seed=0). The Beta likelihood adds one global nuisance
-        scalar phi but no per-item discrimination, so the bar stays at
-        rho > 0.98.
+        epochs=800, seed=0). Per-item phi gives the model enough slack
+        to absorb dispersion noise, so the bar stays at rho > 0.99.
         """
         d = IRTSyntheticDataset(n_subjects=30, n_items=120, seed=0)
         d.load()
         r = self._build(epochs=800).fit(d.response_matrix, d.subject_ids, d.item_ids)
         theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
         rho, _ = spearmanr(theta, r.scores)
-        assert rho > 0.98, f"BetaIrt recovery rho={rho:.4f} below 0.98"
+        assert rho > 0.99, f"BetaIrt recovery rho={rho:.4f} below 0.99"
 
     def test_shape_mismatch_raises(self) -> None:
         d = IRTSyntheticDataset(n_subjects=5, n_items=10, seed=0)

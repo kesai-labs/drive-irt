@@ -19,5 +19,4 @@ python -m alpasim_metric --multirun \
     ranking_algorithms.epochs=1000 \
     ranking_algorithms.lr=0.01 \
     ranking_algorithms.lr_decay=0.999 \
-    ranking_algorithms.gamma_per_item=false \
     ranking_algorithms.seed="range(0,1)"

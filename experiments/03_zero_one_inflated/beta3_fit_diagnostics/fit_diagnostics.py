@@ -16,9 +16,8 @@ def _(mo):
 
     Per-cell predicted distribution is `Beta(alpha_{s,n}, beta_{s,n})`
     where `alpha = (theta_s / delta_n) ** gamma_n`,
-    `beta = ((1 - theta_s) / (1 - delta_n)) ** gamma_n`. With the
-    global gamma override (`gamma_per_item: false`), `gamma_n`
-    collapses to a single shared scalar.
+    `beta = ((1 - theta_s) / (1 - delta_n)) ** gamma_n`, with one
+    `gamma_n` per item (paper-faithful AISTATS recipe).
 
     Diagnostics: headline error metrics, residual versus predicted
     (heteroscedasticity), probability integral transform, predicted-
@@ -96,20 +95,12 @@ def _(Beta3IrtResult, OmegaConf, PROJECT_ROOT, instantiate, np, pd):
         .reindex(item_ids)
         .to_numpy(dtype=np.float64)
     )
-    if result.discriminations is not None:
-        gamma = (
-            pd.Series(result.discriminations, index=result.item_ids)
-            .reindex(item_ids)
-            .to_numpy(dtype=np.float64)
-        )
-        _gamma_summary = (
-            f"gamma_n: mean={gamma.mean():.3f}, std={gamma.std():.3f}"
-        )
-    else:
-        # Older runs without gamma.txt fall back to the model's prior
-        # mean of 1.0 (Beta3 default).
-        gamma = float(result.gamma_loc) if result.gamma_loc is not None else 1.0
-        _gamma_summary = f"gamma={gamma:.4f}"
+    gamma = (
+        pd.Series(result.discriminations, index=result.item_ids)
+        .reindex(item_ids)
+        .to_numpy(dtype=np.float64)
+    )
+    _gamma_summary = f"gamma_n: mean={gamma.mean():.3f}, std={gamma.std():.3f}"
 
     X_obs = dataset.response_matrix.astype(np.float64)
     print(
@@ -126,7 +117,7 @@ def _(X_obs, delta, gamma, np, scipy_beta, theta):
     EPS = 1e-6
     t = np.clip(theta, EPS, 1 - EPS)[:, None]
     d = np.clip(delta, EPS, 1 - EPS)[None, :]
-    g = np.asarray(gamma)[None, :] if np.ndim(gamma) == 1 else gamma
+    g = gamma[None, :]
     alpha = np.maximum((t / d) ** g, EPS)
     beta = np.maximum(((1 - t) / (1 - d)) ** g, EPS)
     X_pred = alpha / (alpha + beta)

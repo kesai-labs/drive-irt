@@ -74,33 +74,16 @@ class TestBeta3Irt:
         assert np.isfinite(r.best_loss)
 
     def test_per_item_gamma_surfaced_as_discriminations(self) -> None:
-        # The default YAML follows the AISTATS paper: each item gets its
-        # own gamma_n. The fit surfaces it on the result as discriminations
-        # (matching 2PL's convention) and leaves gamma_loc / gamma_scale
-        # unset. gamma lives on the real line, so we do not assert
-        # positivity, only positive std.
+        # Each item gets its own gamma_n (paper-faithful AISTATS recipe).
+        # The fit surfaces it on the result as discriminations, matching
+        # 2PL's convention. gamma lives on the real line, so we do not
+        # assert positivity, only positive std.
         r, _, _ = self._fit_small()
         assert r.discriminations is not None
         assert r.discriminations.shape == (25,)
         assert r.discrimination_uncertainty is not None
         assert r.discrimination_uncertainty.shape == (25,)
         assert (r.discrimination_uncertainty > 0).all()
-        assert r.gamma_loc is None
-        assert r.gamma_scale is None
-
-    def test_global_gamma_override_is_scalar(self) -> None:
-        # gamma_per_item=False collapses gamma to a single shared scalar
-        # carried on the result as gamma_loc / gamma_scale (persisted as
-        # gamma.txt); discriminations is None in this mode.
-        d = IRTSyntheticDataset(n_subjects=10, n_items=25, seed=0)
-        d.load()
-        algo = self._build(epochs=20, gamma_per_item=False)
-        r = algo.fit(d.response_matrix, d.subject_ids, d.item_ids)
-        assert isinstance(r.gamma_loc, float)
-        assert isinstance(r.gamma_scale, float)
-        assert r.gamma_scale > 0
-        assert r.discriminations is None
-        assert r.discrimination_uncertainty is None
 
     def test_recovers_synthetic_ability_ranking(self) -> None:
         """Latent ability estimates rank-correlate with ground truth.
@@ -117,7 +100,7 @@ class TestBeta3Irt:
         r = self._build().fit(d.response_matrix, d.subject_ids, d.item_ids)
         theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
         rho, _ = spearmanr(theta, r.scores)
-        assert rho > 0.98, f"Beta3Irt recovery rho={rho:.4f} below 0.98"
+        assert rho > 0.99, f"Beta3Irt recovery rho={rho:.4f} below 0.99"
 
     def test_shape_mismatch_raises(self) -> None:
         d = IRTSyntheticDataset(n_subjects=5, n_items=10, seed=0)

@@ -19,9 +19,8 @@ everywhere) or fitting the interior (smooth, but mis-fits the spikes);
 separating both spikes removes that conflict and removes the downstream
 inflation bias on theta and b.
 
-``phi`` may be a global scalar or a per-item vector. ``pi0`` and
-``pi1`` are always per-item vectors of length N, matching the spirit
-of Beta3-IRT's per-item gamma.
+``phi``, ``pi0`` and ``pi1`` are all per-item vectors of length N,
+matching the spirit of Beta3-IRT's per-item gamma.
 """
 
 from __future__ import annotations
@@ -147,7 +146,6 @@ class ZoiBetaIrt(RankingAlgorithm):
         vectorize_particles: bool,
         clip_norm: float,
         average_iterate_tail_percentage: float | None,
-        phi_per_item: bool,
     ) -> None:
         """Rank subjects using a zero-and-one-inflated Beta IRT model.
 
@@ -176,11 +174,6 @@ class ZoiBetaIrt(RankingAlgorithm):
             average_iterate_tail_percentage: If set, replace the
                 lowest-loss snapshot with the iterate average over the
                 last fraction of epochs.
-            phi_per_item: If True, fit a per-item phi_n vector. The
-                fitted posterior surfaces on the result as
-                ``discriminations`` / ``discrimination_uncertainty``;
-                with False, the global scalar lands on the result as
-                ``phi_loc`` / ``phi_scale``.
         """
         if priors not in _PRIORS:
             raise ValueError(f"priors must be one of {_PRIORS}, got {priors!r}")
@@ -202,7 +195,6 @@ class ZoiBetaIrt(RankingAlgorithm):
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
-        self.phi_per_item = phi_per_item
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -214,10 +206,9 @@ class ZoiBetaIrt(RankingAlgorithm):
         """Fit zero-and-one-inflated Beta-1PL and rank subjects by latent ability.
 
         Returns subjects best-first. Difficulties are in caller-provided
-        item order. Per-item phi (when ``phi_per_item=True``) rides on
+        item order. Per-item phi rides on
         ``ZoiBetaIrtResult.discriminations``; pi0 and pi1 land on
-        ``pi0_loc`` / ``pi0_scale`` / ``pi1_loc`` / ``pi1_scale``
-        regardless of mode.
+        ``pi0_loc`` / ``pi0_scale`` / ``pi1_loc`` / ``pi1_scale``.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -245,9 +236,9 @@ class ZoiBetaIrt(RankingAlgorithm):
         is_one = torch.tensor(is_one_np, dtype=torch.float32, device=dev)
 
         if self.priors == "vague":
-            model_fn, guide_fn = _build_vague(S, N, dev, self.phi_per_item)
+            model_fn, guide_fn = _build_vague(S, N, dev)
         else:
-            model_fn, guide_fn = _build_hierarchical(S, N, dev, self.phi_per_item)
+            model_fn, guide_fn = _build_hierarchical(S, N, dev)
 
         (
             abilities,
@@ -271,7 +262,7 @@ class ZoiBetaIrt(RankingAlgorithm):
         # log(1 - pi0) + log(1 - pi1) + Beta log-pdf at the (clipped)
         # value.
         mu = expit(abilities[:, None] - diff[None, :])
-        phi_b = phi_loc[None, :] if self.phi_per_item else phi_loc
+        phi_b = phi_loc[None, :]
         alpha = np.maximum(mu * phi_b, _EPS)
         beta_param = np.maximum((1.0 - mu) * phi_b, _EPS)
         pi0_clipped = np.clip(pi0_loc[None, :], 1e-12, 1.0 - 1e-12)
@@ -293,28 +284,15 @@ class ZoiBetaIrt(RankingAlgorithm):
         )
         best_loss = -float(log_lik.sum())
 
-        # Surface the phi posterior. With per-item phi, ride
-        # discriminations (matches Beta3 / BetaIrt); with global, the
-        # scalar lands on phi_loc / phi_scale.
-        if self.phi_per_item:
-            discriminations = phi_loc.astype(np.float32)
-            discrimination_uncertainty = phi_scale.astype(np.float32)
-            phi_loc_out: float | None = None
-            phi_scale_out: float | None = None
-            log.info(
-                f"ZoiBetaIrt fitted per-item phi: "
-                f"mean loc={float(discriminations.mean()):.4f}, "
-                f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
-            )
-        else:
-            phi_loc_out = float(phi_loc)
-            phi_scale_out = float(phi_scale)
-            discriminations = None
-            discrimination_uncertainty = None
-            log.info(
-                f"ZoiBetaIrt fitted phi: "
-                f"loc={phi_loc_out:.4f}, scale={phi_scale_out:.4f}"
-            )
+        # Surface the per-item phi posterior on discriminations
+        # (matches Beta3 / BetaIrt convention).
+        discriminations = phi_loc.astype(np.float32)
+        discrimination_uncertainty = phi_scale.astype(np.float32)
+        log.info(
+            f"ZoiBetaIrt fitted per-item phi: "
+            f"mean loc={float(discriminations.mean()):.4f}, "
+            f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
+        )
 
         # pi0 / pi1 cannot share the discriminations slot, so always
         # surface them as length-N arrays on the typed result.
@@ -345,8 +323,6 @@ class ZoiBetaIrt(RankingAlgorithm):
             discriminations=discriminations,
             discrimination_uncertainty=discrimination_uncertainty,
             best_loss=best_loss,
-            phi_loc=phi_loc_out,
-            phi_scale=phi_scale_out,
             pi0_loc=pi0_loc_out,
             pi0_scale=pi0_scale_out,
             pi1_loc=pi1_loc_out,
@@ -376,7 +352,7 @@ class ZoiBetaIrt(RankingAlgorithm):
 
         Returns (ability, ability_std, diff, diff_std, phi_loc, phi_scale,
         pi0_loc, pi0_scale, pi1_loc, pi1_scale). phi / pi0 / pi1 are
-        0-d arrays in global mode and length-N arrays in per-item mode.
+        length-N arrays (one entry per item).
         """
         optim = pyro.optim.ClippedAdam(
             {"lr": self.lr, "lrd": self.lr_decay, "clip_norm": self.clip_norm}
@@ -456,7 +432,7 @@ class ZoiBetaIrt(RankingAlgorithm):
 
 
 def _build_vague(
-    S: int, N: int, dev: torch.device, phi_per_item: bool
+    S: int, N: int, dev: torch.device
 ) -> tuple[
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
@@ -477,7 +453,7 @@ def _build_vague(
                 torch.full((N,), 1.0e3, device=dev),
             ).to_event(1),
         )
-        log_phi = _sample_log_phi(dev, phi_per_item, N)
+        log_phi = _sample_log_phi(dev, N)
         logit_pi0 = _sample_logit("logit_pi0", dev, N)
         logit_pi1 = _sample_logit("logit_pi1", dev, N)
         _emit_likelihood(
@@ -489,23 +465,16 @@ def _build_vague(
             data,
             is_zero,
             is_one,
-            phi_per_item,
         )
 
     def guide(data: torch.Tensor, is_zero: torch.Tensor, is_one: torch.Tensor) -> None:
-        _logits_guide(
-            S,
-            N,
-            dev,
-            init_diff_scale=1.0e3,
-            phi_per_item=phi_per_item,
-        )
+        _logits_guide(S, N, dev, init_diff_scale=1.0e3)
 
     return model, guide
 
 
 def _build_hierarchical(
-    S: int, N: int, dev: torch.device, phi_per_item: bool
+    S: int, N: int, dev: torch.device
 ) -> tuple[
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
@@ -548,7 +517,7 @@ def _build_hierarchical(
             "b",
             dist.Normal(mu_b_b, sigma_b_b).expand(mu_b.shape + (N,)).to_event(1),
         )
-        log_phi = _sample_log_phi(dev, phi_per_item, N)
+        log_phi = _sample_log_phi(dev, N)
         logit_pi0 = _sample_logit("logit_pi0", dev, N)
         logit_pi1 = _sample_logit("logit_pi1", dev, N)
         _emit_likelihood(
@@ -560,7 +529,6 @@ def _build_hierarchical(
             data,
             is_zero,
             is_one,
-            phi_per_item,
         )
 
     def guide(data: torch.Tensor, is_zero: torch.Tensor, is_one: torch.Tensor) -> None:
@@ -602,24 +570,19 @@ def _build_hierarchical(
         pyro.sample("mu_theta", dist.Normal(loc_mu_theta, scale_mu_theta))
         pyro.sample("u_theta", dist.Gamma(alpha_theta, beta_theta))
 
-        _logits_guide(
-            S,
-            N,
-            dev,
-            init_diff_scale=1.0,
-            phi_per_item=phi_per_item,
-        )
+        _logits_guide(S, N, dev, init_diff_scale=1.0)
 
     return model, guide
 
 
-def _sample_log_phi(dev: torch.device, phi_per_item: bool, N: int) -> torch.Tensor:
-    """Sample log_phi under a fixed Normal(0, 1) prior (scalar or [N])."""
+def _sample_log_phi(dev: torch.device, N: int) -> torch.Tensor:
+    """Sample a length-N iid log_phi vector under a Normal(0, 1) prior."""
     loc = torch.tensor(0.0, device=dev)
     scale = torch.tensor(1.0, device=dev)
-    if phi_per_item:
-        return pyro.sample("log_phi", dist.Normal(loc, scale).expand([N]).to_event(1))
-    return pyro.sample("log_phi", dist.Normal(loc, scale))
+    return pyro.sample(
+        "log_phi",
+        dist.Normal(loc, scale).expand([N]).to_event(1),
+    )
 
 
 def _sample_logit(site_name: str, dev: torch.device, N: int) -> torch.Tensor:
@@ -644,7 +607,6 @@ def _emit_likelihood(
     data: torch.Tensor,
     is_zero: torch.Tensor,
     is_one: torch.Tensor,
-    phi_per_item: bool,
 ) -> None:
     """Zero-and-one-inflated Beta likelihood emitted via pyro.factor.
 
@@ -660,11 +622,7 @@ def _emit_likelihood(
     ``data`` is constant across SVI steps so no obs= marker is needed.
     """
     mu = torch.sigmoid(theta.unsqueeze(-1) - diff.unsqueeze(-2))
-    phi = log_phi.exp()
-    if phi_per_item:
-        phi = phi.unsqueeze(-2)
-    else:
-        phi = phi[..., None, None]
+    phi = log_phi.exp().unsqueeze(-2)  # [..., N] -> [..., 1, N]
     alpha = (mu * phi).clamp(min=_EPS)
     beta_param = ((1.0 - mu) * phi).clamp(min=_EPS)
 
@@ -692,7 +650,6 @@ def _logits_guide(
     N: int,
     dev: torch.device,
     init_diff_scale: float,
-    phi_per_item: bool,
 ) -> None:
     """Mean-field Normal posterior on theta, b, log_phi, logit_pi0, logit_pi1.
 
@@ -716,22 +673,13 @@ def _logits_guide(
     pyro.sample("theta", dist.Normal(loc_ability, scale_ability).to_event(1))
     pyro.sample("b", dist.Normal(loc_diff, scale_diff).to_event(1))
 
-    if phi_per_item:
-        loc_log_phi = pyro.param("loc_log_phi", torch.zeros(N, device=dev))
-        scale_log_phi = pyro.param(
-            "scale_log_phi",
-            torch.full((N,), 0.1, device=dev),
-            constraint=dist.constraints.positive,
-        )
-        pyro.sample("log_phi", dist.Normal(loc_log_phi, scale_log_phi).to_event(1))
-    else:
-        loc_log_phi = pyro.param("loc_log_phi", torch.tensor(0.0, device=dev))
-        scale_log_phi = pyro.param(
-            "scale_log_phi",
-            torch.tensor(0.1, device=dev),
-            constraint=dist.constraints.positive,
-        )
-        pyro.sample("log_phi", dist.Normal(loc_log_phi, scale_log_phi))
+    loc_log_phi = pyro.param("loc_log_phi", torch.zeros(N, device=dev))
+    scale_log_phi = pyro.param(
+        "scale_log_phi",
+        torch.full((N,), 0.1, device=dev),
+        constraint=dist.constraints.positive,
+    )
+    pyro.sample("log_phi", dist.Normal(loc_log_phi, scale_log_phi).to_event(1))
 
     _inflation_logit_guide("logit_pi0", N, dev)
     _inflation_logit_guide("logit_pi1", N, dev)

@@ -22,9 +22,8 @@ def _(mo):
     - `mu_{s, n} = sigmoid(theta_s - b_n)`
     - `obs_{s, n} ~ Beta(mu * phi_n, (1 - mu) * phi_n)`
 
-    With `phi_per_item: true` (the default) each route gets its own
-    `phi_n`. The Beta mean `mu` is what we compare against `X_obs` in
-    the diagnostic plots.
+    Each route gets its own `phi_n` (per-item precision). The Beta mean
+    `mu` is what we compare against `X_obs` in the diagnostic plots.
 
     ## Step 1. Run the sweep
 
@@ -100,21 +99,16 @@ def _(BetaIrtResult, OmegaConf, PROJECT_ROOT, instantiate, np, pd):
         .to_numpy(dtype=np.float64)
     )
 
-    # Per-item phi rides on result.discriminations under
-    # phi_per_item=True; under global phi it lands on result.phi_loc.
-    if result.discriminations is not None:
-        phi = (
-            pd.Series(result.discriminations, index=result.item_ids)
-            .reindex(item_ids)
-            .to_numpy(dtype=np.float64)
-        )
-        phi_summary = (
-            f"phi_n: mean={phi.mean():.3f}, range=[{phi.min():.3f}, "
-            f"{phi.max():.3f}]"
-        )
-    else:
-        phi = float(result.phi_loc)
-        phi_summary = f"phi={phi:.4f}"
+    # Per-item phi rides on result.discriminations.
+    phi = (
+        pd.Series(result.discriminations, index=result.item_ids)
+        .reindex(item_ids)
+        .to_numpy(dtype=np.float64)
+    )
+    phi_summary = (
+        f"phi_n: mean={phi.mean():.3f}, range=[{phi.min():.3f}, "
+        f"{phi.max():.3f}]"
+    )
 
     X_obs = dataset.response_matrix.astype(np.float64)
     print(
@@ -131,7 +125,7 @@ def _(BetaIrtResult, OmegaConf, PROJECT_ROOT, instantiate, np, pd):
 def _(X_obs, b, expit, np, phi, scipy_beta, theta):
     EPS = 1e-6
     mu = expit(theta[:, None] - b[None, :])
-    _phi_b = np.asarray(phi)[None, :] if np.ndim(phi) == 1 else phi
+    _phi_b = phi[None, :]
     alpha = np.maximum(mu * _phi_b, EPS)
     beta_param = np.maximum((1.0 - mu) * _phi_b, EPS)
 
@@ -332,24 +326,19 @@ def _(mo):
 
 
 @app.cell
-def _(np, phi, plt):
-    if np.ndim(phi) == 1:
-        _p = np.asarray(phi)
-        _fig, _ax = plt.subplots(1, 1, figsize=(7, 4))
-        _ax.hist(_p, bins=20, color="C0", edgecolor="white")
-        _ax.axvline(float(_p.mean()), color="C3", linewidth=1.2,
-                    label=f"Mean {_p.mean():.3f}")
-        _ax.set_xlabel("Phi_n")
-        _ax.set_ylabel("Count")
-        _ax.set_title(
-            f"Per-Route Phi (Min {_p.min():.3f}, Max {_p.max():.3f})"
-        )
-        _ax.legend()
-        _fig.tight_layout()
-        _out = _fig
-    else:
-        _out = f"Global phi = {float(phi):.4f}"
-    _out  # noqa: B018
+def _(phi, plt):
+    _fig, _ax = plt.subplots(1, 1, figsize=(7, 4))
+    _ax.hist(phi, bins=20, color="C0", edgecolor="white")
+    _ax.axvline(float(phi.mean()), color="C3", linewidth=1.2,
+                label=f"Mean {phi.mean():.3f}")
+    _ax.set_xlabel("Phi_n")
+    _ax.set_ylabel("Count")
+    _ax.set_title(
+        f"Per-Route Phi (Min {phi.min():.3f}, Max {phi.max():.3f})"
+    )
+    _ax.legend()
+    _fig.tight_layout()
+    _fig  # noqa: B018
     return
 
 

@@ -83,7 +83,7 @@ def _(Beta3Irt, BetaIrt, ZoiBeta3Irt, ZoiBetaIrt):
     # determines panel order in the predicted-vs-real grid below. Each
     # entry maps to the algo class so the loader below can dispatch via
     # ``algo_cls.RESULT_CLS.load(job_dir)`` and read typed extras
-    # (gamma_loc, pi0_loc, ...) directly off the result.
+    # (pi0_loc, pi1_loc) directly off the result.
     ALGOS = ["Beta", "Beta3", "ZIB", "ZOIB"]
     ALGO_TO_CLS = {
         "Beta": BetaIrt,
@@ -102,10 +102,10 @@ def _(np):
         # Beta3 cell mean is alpha / (alpha + beta_param) under
         # alpha = (theta/delta)^gamma, beta_param = ((1-theta)/(1-delta))^gamma.
         # Lower-clamp the latents to keep the exponentiation finite at the
-        # corners; gamma can be a scalar or a length-N vector.
+        # corners; gamma is a length-N vector of per-item gamma_n.
         t = np.clip(theta, EPS, 1 - EPS)[:, None]
         d = np.clip(delta, EPS, 1 - EPS)[None, :]
-        g = np.asarray(gamma)[None, :] if np.ndim(gamma) == 1 else gamma
+        g = gamma[None, :]
         alpha = np.maximum((t / d) ** g, EPS)
         beta_p = np.maximum(((1 - t) / (1 - d)) ** g, EPS)
         return alpha / (alpha + beta_p)
@@ -126,20 +126,15 @@ def _(np, pd):
             .to_numpy(dtype=np.float64)
         )
 
-    def _load_disc(result, item_ids, scalar_field):
-        # Per-item gamma_n / phi_n rides on result.discriminations under
-        # per-item config; under the global override it lands on the
-        # named scalar field (``gamma_loc`` for Beta3 / ZOIB,
-        # ``phi_loc`` for Beta / ZIB). Defaults to 1.0 if both are None
-        # (legacy runs without the scalar).
-        if result.discriminations is not None:
-            return (
-                pd.Series(result.discriminations, index=result.item_ids)
-                .reindex(item_ids)
-                .to_numpy(dtype=np.float64)
-            )
-        val = getattr(result, scalar_field)
-        return 1.0 if val is None else float(val)
+    def _load_disc(result, item_ids):
+        # Per-item gamma_n / phi_n rides on result.discriminations,
+        # aligned with result.item_ids. Reindexed onto the dataset's
+        # item order.
+        return (
+            pd.Series(result.discriminations, index=result.item_ids)
+            .reindex(item_ids)
+            .to_numpy(dtype=np.float64)
+        )
 
     def _result_arrays(result, subject_ids, item_ids):
         theta = (
@@ -199,20 +194,19 @@ def _(
         if _algo == "Beta":
             _x_pred = expit(_theta[:, None] - _b[None, :])
         elif _algo == "Beta3":
-            _gamma = _load_disc(_result, item_ids, "gamma_loc")
+            _gamma = _load_disc(_result, item_ids)
             _x_pred = _beta3_mean(_theta, _b, _gamma)
         elif _algo == "ZIB":
             _pi0 = _load_pi(_result, "pi0", item_ids)
             _mu = expit(_theta[:, None] - _b[None, :])
-            _pi0_b = np.asarray(_pi0)[None, :] if np.ndim(_pi0) == 1 else _pi0
-            _x_pred = (1.0 - _pi0_b) * _mu
+            _x_pred = (1.0 - _pi0[None, :]) * _mu
         elif _algo == "ZOIB":
-            _gamma = _load_disc(_result, item_ids, "gamma_loc")
+            _gamma = _load_disc(_result, item_ids)
             _pi0 = _load_pi(_result, "pi0", item_ids)
             _pi1 = _load_pi(_result, "pi1", item_ids)
             _mean_beta = _beta3_mean(_theta, _b, _gamma)
-            _pi0_b = np.asarray(_pi0)[None, :] if np.ndim(_pi0) == 1 else _pi0
-            _pi1_b = np.asarray(_pi1)[None, :] if np.ndim(_pi1) == 1 else _pi1
+            _pi0_b = _pi0[None, :]
+            _pi1_b = _pi1[None, :]
             _x_pred = (1.0 - _pi0_b) * (_pi1_b + (1.0 - _pi1_b) * _mean_beta)
         else:
             continue

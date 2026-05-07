@@ -14,8 +14,7 @@ with separate spikes at 0 and 1:
 This is the ZOIB analogue of Beta3-IRT: the 0 and 1 spikes absorb
 boundary mass so gamma no longer has to collapse to a near-zero
 exponent flattening every Beta into a U-shape just to fit either
-boundary. ``pi0`` and ``pi1`` are always per-item vectors of length N,
-matching the spirit of beta3_irt's per-item gamma.
+boundary. ``pi0`` and ``pi1`` are per-item vectors of length N.
 """
 
 from __future__ import annotations
@@ -51,11 +50,10 @@ log = logging.getLogger(__name__)
 class ZoiBeta3IrtResult(Beta3IrtResult):
     """Result for ZOIB-Beta3-IRT: Beta3IrtResult plus per-item pi0 / pi1.
 
-    Same pi0 / pi1 layout as ZoiBetaIrtResult: length-N probability
-    arrays persisted as ``pi0.csv`` / ``pi1.csv`` keyed by item_id.
-    Cannot share the discriminations slot (already taken by gamma_n
-    under the per-item gamma config), so they are always carried as
-    their own fields.
+    pi0 and pi1 cannot share ``discriminations`` with gamma_n, so they
+    are always carried as length-N arrays (one probability per item) on
+    the result. They are persisted as ``pi0.csv`` / ``pi1.csv`` keyed by
+    item_id.
     """
 
     pi0_loc: jt.Float[npt.NDArray, " N"] | None = None
@@ -147,12 +145,6 @@ class ZoiBeta3Irt(RankingAlgorithm):
         average_iterate_tail_percentage: If set in (0, 1], iterate
             average of surfaced guide params over the last fraction of
             epochs instead of the lowest-ELBO snapshot.
-        gamma_per_item: If True, fit a per-item gamma_n vector matching
-            the AISTATS paper. The fitted posterior surfaces on the
-            result as ``discriminations`` / ``discrimination_uncertainty``.
-            If False, fit a single global gamma scalar; the posterior
-            is carried on the result as ``gamma_loc`` / ``gamma_scale``
-            (persisted as ``gamma.txt``).
         gamma_prior_loc: Prior mean of the discrimination exponent.
         gamma_prior_scale: Prior std of the discrimination exponent.
     """
@@ -172,7 +164,6 @@ class ZoiBeta3Irt(RankingAlgorithm):
         vectorize_particles: bool,
         clip_norm: float,
         average_iterate_tail_percentage: float | None,
-        gamma_per_item: bool,
         gamma_prior_loc: float,
         gamma_prior_scale: float,
     ) -> None:
@@ -197,7 +188,6 @@ class ZoiBeta3Irt(RankingAlgorithm):
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
-        self.gamma_per_item = gamma_per_item
         self.gamma_prior_loc = gamma_prior_loc
         self.gamma_prior_scale = gamma_prior_scale
 
@@ -211,9 +201,9 @@ class ZoiBeta3Irt(RankingAlgorithm):
         """Fit zero-and-one-inflated Beta3-IRT and rank subjects by latent ability.
 
         Returns subjects best-first. theta and delta land in (0, 1) (via
-        sigmoid of the logit-space guide), gamma rides on
-        ``discriminations`` under per-item mode, and pi0 / pi1 always
-        land on ``pi0_loc`` / ``pi1_loc``.
+        sigmoid of the logit-space guide), per-item gamma_n rides on
+        ``discriminations``, and pi0 / pi1 land on ``pi0_loc`` /
+        ``pi1_loc``.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -249,7 +239,6 @@ class ZoiBeta3Irt(RankingAlgorithm):
             dev,
             delta_prior_alpha,
             delta_prior_beta,
-            self.gamma_per_item,
             self.gamma_prior_loc,
             self.gamma_prior_scale,
         )
@@ -318,29 +307,17 @@ class ZoiBeta3Irt(RankingAlgorithm):
         else:
             final_params = best_params
 
-        # Surface gamma posterior. With per-item gamma_n, ride the
-        # discriminations slot on the result.
-        if self.gamma_per_item:
-            discriminations = final_params["gamma_loc"].numpy().astype(np.float32)
-            discrimination_uncertainty = (
-                final_params["gamma_scale"].numpy().astype(np.float32)
-            )
-            gamma_loc_out: float | None = None
-            gamma_scale_out: float | None = None
-            log.info(
-                f"ZoiBeta3Irt fitted per-item gamma: "
-                f"mean loc={float(discriminations.mean()):.4f}, "
-                f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
-            )
-        else:
-            gamma_loc_out = float(final_params["gamma_loc"])
-            gamma_scale_out = float(final_params["gamma_scale"])
-            discriminations = None
-            discrimination_uncertainty = None
-            log.info(
-                f"ZoiBeta3Irt fitted gamma: "
-                f"loc={gamma_loc_out:.4f}, scale={gamma_scale_out:.4f}"
-            )
+        # Surface the per-item gamma_n posterior on
+        # discriminations (matching 2PL's convention).
+        discriminations = final_params["gamma_loc"].numpy().astype(np.float32)
+        discrimination_uncertainty = (
+            final_params["gamma_scale"].numpy().astype(np.float32)
+        )
+        log.info(
+            f"ZoiBeta3Irt fitted per-item gamma: "
+            f"mean loc={float(discriminations.mean()):.4f}, "
+            f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
+        )
 
         # pi0 / pi1 posteriors: per-item arrays surfaced on the result
         # (cannot share discriminations with gamma_n).
@@ -393,7 +370,6 @@ class ZoiBeta3Irt(RankingAlgorithm):
             abilities,
             difficulty,
             final_params["gamma_loc"].numpy(),
-            self.gamma_per_item,
         )
         pi0_clipped = np.clip(pi0_loc[None, :], 1e-12, 1.0 - 1e-12)
         pi1_clipped = np.clip(pi1_loc[None, :], 1e-12, 1.0 - 1e-12)
@@ -427,8 +403,6 @@ class ZoiBeta3Irt(RankingAlgorithm):
             discriminations=discriminations,
             discrimination_uncertainty=discrimination_uncertainty,
             best_loss=best_loss,
-            gamma_loc=gamma_loc_out,
-            gamma_scale=gamma_scale_out,
             pi0_loc=pi0_loc_out,
             pi0_scale=pi0_scale_out,
             pi1_loc=pi1_loc_out,
@@ -440,19 +414,14 @@ def _build_natural_alpha_beta(
     theta: np.ndarray,
     delta: np.ndarray,
     gamma_loc: np.ndarray,
-    gamma_per_item: bool,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Beta3 alpha/beta on the natural scale, used for the post-hoc NLL.
 
-    gamma_loc is a 0-d array under global gamma and length-N under
-    per-item gamma; broadcast accordingly.
+    gamma_loc is a length-N vector of per-item gamma_n.
     """
     t = np.clip(theta, _EPS, 1 - _EPS)[:, None]
     d = np.clip(delta, _EPS, 1 - _EPS)[None, :]
-    if gamma_per_item:
-        g = np.asarray(gamma_loc)[None, :]
-    else:
-        g = float(gamma_loc)
+    g = np.asarray(gamma_loc)[None, :]
     alpha = np.maximum((t / d) ** g, _EPS)
     beta = np.maximum(((1 - t) / (1 - d)) ** g, _EPS)
     return alpha, beta
@@ -464,7 +433,6 @@ def _build_model(
     dev: torch.device,
     delta_prior_alpha: torch.Tensor,
     delta_prior_beta: torch.Tensor,
-    gamma_per_item: bool,
     gamma_prior_loc: float,
     gamma_prior_scale: float,
 ) -> tuple[
@@ -488,9 +456,7 @@ def _build_model(
             "delta",
             dist.Beta(delta_prior_alpha, delta_prior_beta).to_event(1),
         )
-        gamma = _sample_gamma(
-            dev, gamma_per_item, N, gamma_prior_loc, gamma_prior_scale
-        )
+        gamma = _sample_gamma(dev, N, gamma_prior_loc, gamma_prior_scale)
         logit_pi0 = _sample_logit("logit_pi0", dev, N)
         logit_pi1 = _sample_logit("logit_pi1", dev, N)
         _emit_likelihood(
@@ -502,12 +468,11 @@ def _build_model(
             data,
             is_zero,
             is_one,
-            gamma_per_item,
         )
 
     def guide(data: torch.Tensor, is_zero: torch.Tensor, is_one: torch.Tensor) -> None:
         _logit_normal_guide(S, N, dev)
-        _gamma_guide(dev, gamma_per_item, N, gamma_prior_loc)
+        _gamma_guide(dev, N, gamma_prior_loc)
         _inflation_logit_guide("logit_pi0", N, dev)
         _inflation_logit_guide("logit_pi1", N, dev)
 
@@ -516,20 +481,17 @@ def _build_model(
 
 def _sample_gamma(
     dev: torch.device,
-    gamma_per_item: bool,
     N: int,
     gamma_prior_loc: float,
     gamma_prior_scale: float,
 ) -> torch.Tensor:
-    """Sample the discrimination exponent under its Normal prior."""
+    """Sample a length-N iid Normal vector gamma_n under the prior."""
     loc = torch.tensor(gamma_prior_loc, device=dev)
     scale = torch.tensor(gamma_prior_scale, device=dev)
-    if gamma_per_item:
-        return pyro.sample(
-            "gamma",
-            dist.Normal(loc, scale).expand([N]).to_event(1),
-        )
-    return pyro.sample("gamma", dist.Normal(loc, scale))
+    return pyro.sample(
+        "gamma",
+        dist.Normal(loc, scale).expand([N]).to_event(1),
+    )
 
 
 def _sample_logit(site_name: str, dev: torch.device, N: int) -> torch.Tensor:
@@ -539,29 +501,16 @@ def _sample_logit(site_name: str, dev: torch.device, N: int) -> torch.Tensor:
     return pyro.sample(site_name, dist.Normal(loc, scale).expand([N]).to_event(1))
 
 
-def _gamma_guide(
-    dev: torch.device, gamma_per_item: bool, N: int, gamma_prior_loc: float
-) -> None:
-    """Mean-field Normal posterior on the discrimination exponent."""
+def _gamma_guide(dev: torch.device, N: int, gamma_prior_loc: float) -> None:
+    """Mean-field Normal posterior on the per-item discrimination vector."""
     init_scale = float(F.softplus(torch.tensor(0.5)))
-    if gamma_per_item:
-        gamma_loc = pyro.param(
-            "gamma_loc", torch.full((N,), gamma_prior_loc, device=dev)
-        )
-        gamma_scale = pyro.param(
-            "gamma_scale",
-            torch.full((N,), init_scale, device=dev),
-            constraint=dist.constraints.positive,
-        )
-        pyro.sample("gamma", dist.Normal(gamma_loc, gamma_scale).to_event(1))
-        return
-    gamma_loc = pyro.param("gamma_loc", torch.tensor(gamma_prior_loc, device=dev))
+    gamma_loc = pyro.param("gamma_loc", torch.full((N,), gamma_prior_loc, device=dev))
     gamma_scale = pyro.param(
         "gamma_scale",
-        torch.tensor(init_scale, device=dev),
+        torch.full((N,), init_scale, device=dev),
         constraint=dist.constraints.positive,
     )
-    pyro.sample("gamma", dist.Normal(gamma_loc, gamma_scale))
+    pyro.sample("gamma", dist.Normal(gamma_loc, gamma_scale).to_event(1))
 
 
 def _inflation_logit_guide(site_name: str, N: int, dev: torch.device) -> None:
@@ -586,7 +535,6 @@ def _emit_likelihood(
     data: torch.Tensor,
     is_zero: torch.Tensor,
     is_one: torch.Tensor,
-    gamma_per_item: bool,
 ) -> None:
     """Zero-and-one-inflated Beta3 likelihood emitted via pyro.factor.
 
@@ -602,10 +550,7 @@ def _emit_likelihood(
     """
     t = theta.unsqueeze(-1).clamp(_EPS, 1 - _EPS)
     d = delta.unsqueeze(-2).clamp(_EPS, 1 - _EPS)
-    if gamma_per_item:
-        g = gamma.unsqueeze(-2)
-    else:
-        g = gamma[..., None, None]
+    g = gamma.unsqueeze(-2)
     alpha = (t / d).pow(g).clamp(min=_EPS)
     beta_param = ((1 - t) / (1 - d)).pow(g).clamp(min=_EPS)
 

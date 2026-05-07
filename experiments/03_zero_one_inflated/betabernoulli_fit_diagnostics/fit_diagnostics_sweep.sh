@@ -8,8 +8,8 @@
 # synthetic ground-truth theta.
 #
 # No separate HP sweep is run for BetaBernoulli on this dataset; the
-# default config (priors=hierarchical, lr_decay=0.975, phi_per_item +
-# pi0_per_item) was already tuned on real NavHard. Re-tune via Hydra
+# default config (priors=hierarchical, lr_decay=0.975, per-item phi and
+# per-item pi0) was already tuned on real NavHard. Re-tune via Hydra
 # overrides if a comparable HP search is wanted.
 
 set -euo pipefail
