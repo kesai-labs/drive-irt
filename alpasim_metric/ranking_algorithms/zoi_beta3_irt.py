@@ -1,9 +1,9 @@
 """Zero-and-one-inflated Beta3-IRT for continuous responses with 0/1 spikes.
 
-Same latent ranking structure as ``beta3_irt.py`` (per-subject ability
-``theta_s`` and per-item difficulty ``beta_n`` both in (0, 1), per-item
-discrimination exponent ``alpha_n``, Beta likelihood with shape params
-``(theta/beta)**alpha`` and ``((1-theta)/(1-beta))**alpha``), but the
+Same latent ranking structure as beta3_irt.py (per-subject ability
+theta_s and per-item difficulty beta_n both in (0, 1), per-item
+discrimination exponent alpha_n, Beta likelihood with shape params
+(theta/beta)**alpha and ((1-theta)/(1-beta))**alpha), but the
 likelihood is a hierarchical Ospina-Ferrari (2010) ZOIB mixture with
 separate spikes at 0 and 1:
 
@@ -14,7 +14,7 @@ separate spikes at 0 and 1:
 This is the ZOIB analogue of Beta3-IRT: the 0 and 1 spikes absorb
 boundary mass so alpha no longer has to collapse to a near-zero
 exponent flattening every Beta into a U-shape just to fit either
-boundary. ``pi0`` and ``pi1`` are per-item vectors of length N.
+boundary. pi0 and pi1 are per-item vectors of length N.
 """
 
 from __future__ import annotations
@@ -50,9 +50,9 @@ log = logging.getLogger(__name__)
 class ZoiBeta3IrtResult(Beta3IrtResult):
     """Result for ZOIB-Beta3-IRT: Beta3IrtResult plus per-item pi0 / pi1.
 
-    pi0 and pi1 cannot share ``discriminations`` with alpha_n, so they
+    pi0 and pi1 cannot share discriminations with alpha_n, so they
     are always carried as length-N arrays (one probability per item) on
-    the result. They are persisted as ``pi0.csv`` / ``pi1.csv`` keyed by
+    the result. They are persisted as pi0.csv / pi1.csv keyed by
     item_id.
     """
 
@@ -125,21 +125,21 @@ class ZoiBeta3Irt(RankingAlgorithm):
     """Rank subjects using a zero-and-one-inflated Beta3-IRT model.
 
     Continuous scores in [0, 1] are modelled directly. Cells at or near
-    0 route through a Bernoulli with per-item probability ``pi0_n``;
+    0 route through a Bernoulli with per-item probability pi0_n;
     cells at or near 1 route through a Bernoulli with per-item
-    probability ``pi1_n`` (conditional on not being a zero,
+    probability pi1_n (conditional on not being a zero,
     Ospina-Ferrari hierarchical parameterization); the rest route
     through Beta3-IRT's
-    ``Beta((theta/beta)**alpha, ((1-theta)/(1-beta))**alpha)``.
+    Beta((theta/beta)**alpha, ((1-theta)/(1-beta))**alpha).
 
     Attributes:
-        RESULT_CLS: Typed result class returned by ``fit`` and used by
-            ``RESULT_CLS.load(dir)`` to deserialize a run.
+        RESULT_CLS: Typed result class returned by fit and used by
+            RESULT_CLS.load(dir) to deserialize a run.
 
     Args:
         epochs: SVI iterations.
         lr: Initial Adam learning rate.
-        lr_decay: ClippedAdam ``lrd`` (per-step lr_t = lr * lrd**t).
+        lr_decay: ClippedAdam lrd (per-step lr_t = lr * lrd**t).
         log_every: Log SVI loss every N epochs.
         seed: RNG seed.
         device: Torch device string.
@@ -199,8 +199,8 @@ class ZoiBeta3Irt(RankingAlgorithm):
 
         Returns subjects best-first. theta and beta land in (0, 1) (via
         sigmoid of the logit-space guide), per-item alpha_n rides on
-        ``discriminations``, and pi0 / pi1 land on ``pi0_loc`` /
-        ``pi1_loc``.
+        discriminations, and pi0 / pi1 land on pi0_loc /
+        pi1_loc.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "

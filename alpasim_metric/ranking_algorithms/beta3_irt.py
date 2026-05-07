@@ -30,9 +30,9 @@ class Beta3IrtResult(RankingResult):
     """RankingResult specialization for Beta3-IRT.
 
     Empty subclass: per-item discrimination alpha_n rides on
-    ``RankingResult.discriminations`` (matching 2PL's convention), so no
+    RankingResult.discriminations (matching 2PL's convention), so no
     extra fields are needed. Kept as a named type so typed loaders can
-    dispatch via ``Beta3IrtResult.load(dir)``.
+    dispatch via Beta3IrtResult.load(dir).
     """
 
 
@@ -72,8 +72,8 @@ class Beta3Irt(RankingAlgorithm):
     codebase's docs convention and use alpha).
 
     Attributes:
-        RESULT_CLS: Typed result class returned by ``fit`` and used by
-            ``RESULT_CLS.load(dir)`` to deserialize a run.
+        RESULT_CLS: Typed result class returned by fit and used by
+            RESULT_CLS.load(dir) to deserialize a run.
 
     Args:
         epochs: Number of SVI iterations.
@@ -367,7 +367,7 @@ def _alpha_guide(dev: torch.device, N: int) -> None:
     Initializing alpha_loc at the prior mean lets the posterior settle
     near the paper's gamma = 1 starting point and keeps the (theta,
     beta, alpha) sign-symmetry broken from epoch 0. The 0.974 scale
-    init mirrors the reference impl's ``softplus(0.5)`` on ``qa.scale``;
+    init mirrors the reference impl's softplus(0.5) on qa.scale;
     a wider init helps the optimizer escape the alpha = 1 basin when
     the data prefer a different slope.
     """

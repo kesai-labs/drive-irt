@@ -1,18 +1,18 @@
 """1PL-style IRT with a Beta likelihood for continuous responses in [0, 1].
 
-Same latent structure as the 1PL Rasch model in ``one_pl_irt.py``: each
-subject gets a single ability ``theta_s`` and each item gets a single
-difficulty ``b_n``. Where 1PL binarizes the response and emits a
-Bernoulli at ``sigmoid(theta_s - b_n)``, this model keeps the response
+Same latent structure as the 1PL Rasch model in one_pl_irt.py: each
+subject gets a single ability theta_s and each item gets a single
+difficulty b_n. Where 1PL binarizes the response and emits a
+Bernoulli at sigmoid(theta_s - b_n), this model keeps the response
 on its native [0, 1] scale and emits a Beta whose mean equals that same
-sigmoid. A precision ``phi`` controls how concentrated the Beta is
+sigmoid. A precision phi controls how concentrated the Beta is
 around its mean and is sampled in log space for stability.
 
     mu_{s, n} = sigmoid(theta_s - b_n)
     obs_{s, n} ~ Beta(alpha = mu * phi, beta = (1 - mu) * phi)
 
-``phi`` is a per-item vector ``phi_n`` so each route gets its own
-dispersion shape (analogous to how Beta3-IRT uses a per-item ``gamma_n``
+phi is a per-item vector phi_n so each route gets its own
+dispersion shape (analogous to how Beta3-IRT uses a per-item gamma_n
 exponent). This handles data with item-specific dispersion, e.g.
 zero-inflated routes.
 """
@@ -50,11 +50,11 @@ log = logging.getLogger(__name__)
 class BetaIrtResult(RankingResult):
     """RankingResult specialization for Beta-1PL IRT.
 
-    Adds the per-item Beta precision posterior (``phi_n``), which controls
+    Adds the per-item Beta precision posterior (phi_n), which controls
     how concentrated each item's response is around its predicted mean.
     Precision is a Beta-likelihood concept (not a 2PL-style slope), so it
-    lives here rather than on the base ``RankingResult``. Persisted as
-    ``precision.csv`` keyed by item_id.
+    lives here rather than on the base RankingResult. Persisted as
+    precision.csv keyed by item_id.
     """
 
     precision: jt.Float[npt.NDArray, " N"] | None = None
@@ -193,7 +193,7 @@ class BetaIrt(RankingAlgorithm):
         Returns subjects in best-first order. Difficulties are in the
         caller's item_ids order. Uncertainty fields hold the variational
         guide's posterior std. The per-item precision posterior rides on
-        ``BetaIrtResult.precision``.
+        BetaIrtResult.precision.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "

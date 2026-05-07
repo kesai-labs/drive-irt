@@ -6,17 +6,17 @@ The latent rate is
 
     lambda_{s, n} = exp(b_n - theta_s)
 
-so higher ability ``theta`` shrinks the rate and higher difficulty ``b``
-inflates it. Counts then follow ``Poisson(lambda)``. The zero-count case
-is a regular Poisson outcome with probability ``exp(-lambda)``, so no
+so higher ability theta shrinks the rate and higher difficulty b
+inflates it. Counts then follow Poisson(lambda). The zero-count case
+is a regular Poisson outcome with probability exp(-lambda), so no
 censoring branch is needed.
 
 Equal-route-length assumption: the design (docs/preliminary/09_unbounded_response.md)
-formulates the rate as ``mu_{s,n} = L_n * exp(b_n - theta_s)`` with route
-length ``L_n`` as a Poisson exposure offset. This implementation drops
-``L_n``, which is equivalent to assuming all routes have equal length
-(any constant length is absorbed into ``b_n`` without changing rankings).
-The ``route_lengths`` argument to ``fit`` is reserved for the variable-
+formulates the rate as mu_{s,n} = L_n * exp(b_n - theta_s) with route
+length L_n as a Poisson exposure offset. This implementation drops
+L_n, which is equivalent to assuming all routes have equal length
+(any constant length is absorbed into b_n without changing rankings).
+The route_lengths argument to fit is reserved for the variable-
 length extension and currently raises if provided.
 """
 
