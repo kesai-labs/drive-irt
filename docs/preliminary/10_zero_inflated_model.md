@@ -6,7 +6,7 @@
 
 ## Why Beta3-IRT Cannot Absorb Boundary Spikes
 
-NavHard scores live in $[0, 1]$ and are not smoothly distributed across that range. About one route attempt in ten ends with a hard zero (collision, off-road, scene incompletion), and a small share lands at exact one. The histogram below shows the empirical distribution.
+NavHard scores live in $[0, 1]$ and are not smoothly distributed across that range. About one route attempt in ten ends with a hard zero (collision, off-road, scene incompletion), and a small share lands at exactly one. The histogram below shows the empirical distribution.
 
 ```{eval-rst}
 .. plot::
@@ -64,19 +64,20 @@ Recall the Beta3-IRT shape. Each cell is $\mathrm{Beta}(a_{s,n}, b_{s,n})$ on $(
 
 $$a_{s,n} = \left(\tfrac{\theta_s}{\beta_n}\right)^{\alpha_n}, \qquad b_{s,n} = \left(\tfrac{1 - \theta_s}{1 - \beta_n}\right)^{\alpha_n},$$
 
-where $\theta_s$ is subject ability, $\beta_n$ is route difficulty, and $\alpha_n$ is route discrimination. With both shapes at least one, the density vanishes at the endpoints; push a shape below one and it blows up there as a continuous U-shape, never a point mass.
+where $\theta_s$ is the subject's ability, $\beta_n$ is the route's difficulty, and $\alpha_n$ is the route's discrimination. With both shapes at least one, the density vanishes at the endpoints; push a shape below one and it blows up there as a continuous U-shape, never a point mass.
 
-So a Beta cannot place finite mass on $\{0\}$. The only Beta3 knob for chasing the zero spike is shrinking $\alpha_n$, which collapses each per-cell Beta into a U-shape and ruins the interior fit. The fix is to peel each spike into its own mixture branch, leaving $\alpha_n$ free to shape the interior {cite}`Lambert1992Technometrics,Ospina2010CSDA`.
+So a Beta cannot place finite mass on $\{0\}$. The only Beta3 knob for chasing the zero spike is to shrink $\alpha_n$, which collapses each per-cell Beta into a U-shape and ruins the interior fit. The fix is to peel each spike off into its own mixture branch, leaving $\alpha_n$ free to shape the interior {cite}`Lambert1992Technometrics,Ospina2010CSDA`.
 
 ## Mixture Likelihood
 
 The model decides the score by asking two yes/no questions per cell, then sampling from the interior Beta if neither question fires:
 
+
 1. With probability $\pi^0_n$, the score is exactly $0$ (catastrophic failure).
 2. Otherwise, with probability $\pi^1_n$, the score is exactly $1$ (clean pass).
 3. Otherwise, the score is interior and drawn from $\mathrm{Beta}(a_{s,n}, b_{s,n})$ with the standard Beta3-IRT shapes above.
 
-This nested-Bernoulli formulation {cite}`Ospina2010CSDA` keeps each rate $\pi^0_n, \pi^1_n \in (0, 1)$ unconstrained, so independent Beta priors and an SVI guide factorize cleanly:
+This nested-Bernoulli formulation {cite}`Ospina2010CSDA` keeps each rate $\pi^0_n, \pi^1_n \in (0, 1)$ unconstrained, so the independent Beta priors and the SVI guide factorize cleanly:
 
 $$
 \begin{aligned}
@@ -92,7 +93,7 @@ $$
 \mathbb{E}[X_{s,n}] = (1 - \pi^0_n)\!\left[\pi^1_n + (1 - \pi^1_n)\,\frac{a_{s,n}}{a_{s,n} + b_{s,n}}\right].
 $$
 
-The interior branch ranks subjects through $\theta_s$ exactly as in plain Beta3-IRT. The mixture only pulls the boundary mass off, it does not change what the interior fit is doing. Also, note that the boundary rates are per route, not per subject.
+The interior branch ranks subjects through $\theta_s$ exactly as in plain Beta3-IRT. The mixture only pulls the boundary mass off; it does not change what the interior fit is doing. Note also that the boundary rates are per route, not per subject.
 
 ## References
 

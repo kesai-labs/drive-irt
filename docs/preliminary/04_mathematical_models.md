@@ -6,9 +6,9 @@
 
 ## Overview
 
-The starting point of IRT is a response matrix $X$ of shape $S \times N$, with $X_{s,n}$ the score subject $s$ got on item $n$. Every model in this section builds on that same picture, only two axes separate them: (1) the latent parameters they model, and  (2) the link function ties those latents to the observed score. The two tables below lay out both axes side by side.
+The starting point of IRT is a response matrix $X$ of shape $S \times N$, with $X_{s,n}$ the score subject $s$ obtained on item $n$. Every model in this section builds on that same picture, and only two axes separate them: (1) the latent parameters they model, and (2) the link function that ties those latents to the observed score. The two tables below lay out both axes side by side.
 
-Latent parameters describe the underlying quantities that we try to fit from the response matrix:
+The latent parameters describe the underlying quantities that we try to fit from the response matrix:
 
 | Symbol     | Name           | Per            | Means                                           | Used By        |
 | ---------- | -------------- | -------------- | ----------------------------------------------- | -------------- |
@@ -17,7 +17,7 @@ Latent parameters describe the underlying quantities that we try to fit from the
 | $\alpha_n$ | Discrimination | Item           | How sharply item $n$ separates strong from weak | 2PL, $\beta^3$ |
 | $\phi$     | Dispersion     | Global or item | How concentrated the Beta sits around its mean  | Beta           |
 
-Noise model $p(X_{s,n} \mid \text{latents})$, which links the latents to the responses:
+The noise model $p(X_{s,n} \mid \text{latents})$ links the latents to the responses:
 
 | Model     | Response support | Noise model | Link to latents                                                                            |
 | --------- | ---------------- | ----------- | ------------------------------------------------------------------------------------------ |
@@ -27,9 +27,9 @@ Noise model $p(X_{s,n} \mid \text{latents})$, which links the latents to the res
 | $\beta^3$ | $(0, 1)$         | Beta        | shape params $(\theta_s / \beta_n)^{\alpha_n}$ and $((1-\theta_s)/(1-\beta_n))^{\alpha_n}$ |
 
 
-To fit the latents to the data, maximum likelihood is the obvious first try: pick the parameters that make the observed answers most probable. This approach however breaks on IRT. Take 1PL for example, a perfect scorer pushes $\hat\theta$ to infinity. Furthermore, shifting all $\theta$ and $\beta$ up by the same constant leaves the likelihood unchanged.
+To fit the latents to the data, maximum likelihood is the obvious first try: pick the parameters that make the observed answers most probable. This approach, however, breaks on IRT. Take 1PL for example: a perfect scorer pushes $\hat\theta$ to infinity. Furthermore, shifting all $\theta$ and $\beta$ up by the same constant leaves the likelihood unchanged.
 
-The bayesian approach fix this issue by providing a prior distributions that the latents should respect, in particular, it treat the latents $(\theta, \beta, \alpha)$ as random variables and combine a likelihood with priors on through Bayes' rule to find the posterior:
+The Bayesian approach fixes this issue by providing prior distributions that the latents should respect. In particular, it treats the latents $(\theta, \beta, \alpha)$ as random variables and combines the likelihood with priors through Bayes' rule to find the posterior:
 
 $$\underbrace{p(\theta, \beta, \alpha \mid X)}_{\text{posterior}} \;\propto\; \underbrace{p(X \mid \theta, \beta, \alpha)}_{\text{likelihood}} \cdot \underbrace{p(\theta)\, p(\beta)\, p(\alpha)}_{\text{prior}}.$$
 
@@ -44,7 +44,7 @@ The two right-hand factors pull in different directions. The likelihood pulls th
 | Vague        | Hyperparameters are fixed and deliberately wide; every latent stands on its own a priori     | $\theta_s \sim \mathcal{N}(0, 1)$, $\beta_n \sim \mathcal{N}(0, 10^3)$                                                                    |
 | Hierarchical | Hyperparameters are themselves random variables; latents in the same group pool through them | $\theta_s \sim \mathcal{N}(\mu_\theta, 1/u_\theta)$, with $\mu_\theta \sim \mathcal{N}(0, 10^6)$ and $u_\theta \sim \mathrm{Gamma}(1, 1)$ |
 
-Once we had a reasonable estimation of posterior, following quantities can be read-off:
+Once we have a reasonable estimate of the posterior, the following quantities can be read off:
 
 | Quantity | Definition                                                                                                         | Use                                                                                                                                                                                                       |
 | -------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -54,7 +54,7 @@ Once we had a reasonable estimation of posterior, following quantities can be re
 
 ## One-parameter logistic (1PL)
 
-1PL is the original IRT model and the cleanest expression of the core idea: ability and difficulty live on the same axis, and the only thing that drives a response is which one is larger. Each subject gets a single ability $\theta_s$, each item a single difficulty $\beta_n$, and a subject passes if its ability beats the item's difficulty. With only two latents per cell, 1PL is also one of the most stable choices: fewer parameters mean less to identify.
+1PL is the original IRT model and the cleanest expression of the core idea: ability and difficulty live on the same axis, and the only thing that drives a response is which one is larger. Each subject gets a single ability $\theta_s$, each item a single difficulty $\beta_n$, and a subject passes if its ability beats the item's difficulty. With only two latents per cell, 1PL is also one of the most stable choices: fewer parameters means less to identify.
 
 The likelihood is Bernoulli with a logistic link:
 
@@ -94,7 +94,7 @@ Larger $\alpha_n$ makes item $n$ more decisive (steeper ICC); smaller $\alpha_n$
 
 ## Beta-IRT
 
-Beta-IRT {cite}`Noel2007APM` is the smallest change to 1PL that lets the response stay continuous. The latent geometry is identical, ability minus difficulty through a sigmoid sets the expected score, and only the noise model swaps: the Bernoulli on a binary outcome is replaced with a Beta on $X_{s,n}$ itself, so partial credit lands somewhere in $(0, 1)$ instead of being squeezed through a threshold.
+Beta-IRT {cite}`Noel2007APM` is the smallest change to 1PL that lets the response stay continuous. The latent geometry is identical: ability minus difficulty through a sigmoid sets the expected score, and only the noise model swaps. The Bernoulli on a binary outcome is replaced with a Beta on $X_{s,n}$ itself, so partial credit lands somewhere in $(0, 1)$ instead of being squeezed through a threshold.
 
 ```{margin}
 **Beta refresher.** Think of a Bernoulli with unknown success rate $x$. The Beta $\mathrm{Beta}(x; a, b) \propto x^{a-1}(1 - x)^{b-1}$ on $(0, 1)$, $a, b > 0$, is the probability density over $x$ after observing $a$ pseudo-successes and $b$ pseudo-failures. Mean $a/(a+b)$ is the empirical rate; total $a + b$ is the strength of evidence (large gives a sharp peak, small a wide spread).
@@ -108,7 +108,7 @@ The expected response is
 
 $$\mathbb{E}[X_{s,n}] = \sigma(\theta_s - \beta_n),$$
 
-the same sigmoid as 1PL, so identifiability and prior choices on $(\theta, \beta)$ behave exactly as 1PL:
+the same sigmoid as 1PL, so identifiability and prior choices on $(\theta, \beta)$ behave exactly as in 1PL:
 
 | Component             | Beta-IRT                                                                                                                                                                                                                                                                                                    |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -120,13 +120,13 @@ the same sigmoid as 1PL, so identifiability and prior choices on $(\theta, \beta
 
 ## $\beta^3$-IRT
 
-$\beta^3$-IRT {cite}`Chen2019AISTATS` is a different route to a continuous IRT than Beta-IRT. Where Beta-IRT keeps 1PL's logit geometry and reparameterises the Beta through (mean, precision), $\beta^3$-IRT lifts the latents themselves onto the response scale: $\theta_s, \beta_n \in (0, 1)$, and the per-item discrimination $\alpha_n$ becomes a power exponent rather than a multiplicative slope.
+$\beta^3$-IRT {cite}`Chen2019AISTATS` takes a different route to a continuous IRT than Beta-IRT does. Where Beta-IRT keeps 1PL's logit geometry and reparameterises the Beta through (mean, precision), $\beta^3$-IRT lifts the latents themselves onto the response scale: $\theta_s, \beta_n \in (0, 1)$, and the per-item discrimination $\alpha_n$ becomes a power exponent rather than a multiplicative slope.
 
 The likelihood is a Beta written directly in its shape parameters:
 
 $$X_{s,n} \sim \mathrm{Beta}(p_{s,n},\, q_{s,n}), \qquad p_{s,n} = \left(\frac{\theta_s}{\beta_n}\right)^{\alpha_n}, \qquad q_{s,n} = \left(\frac{1 - \theta_s}{1 - \beta_n}\right)^{\alpha_n}.$$
 
-The shape parameters look ad hoc but are reverse-engineered: the ratios are chosen so that the Beta mean $p/(p+q)$ collapses cleanly to $\sigma\bigl(\alpha_n(\mathrm{logit}\,\theta_s - \mathrm{logit}\,\beta_n)\bigr)$. In other words, the parameterisation is whatever makes $\beta^3$-IRT reproduce a 2PL ICC.
+The shape parameters look ad hoc but are reverse-engineered: the ratios are chosen so that the Beta mean $p/(p+q)$ collapses cleanly to $\sigma\bigl(\alpha_n(\mathrm{logit}\,\theta_s - \mathrm{logit}\,\beta_n)\bigr)$. In other words, the parameterisation is whatever makes $\beta^3$-IRT reproduce the 2PL ICC.
 
 The ratios then carry intuitive readings: $\theta_s/\beta_n$ compares ability to difficulty head-on. With $(p, q)$ as pseudo-successes and pseudo-failures, the Beta's mean tilts toward whichever ratio dominates, and the exponent $\alpha_n$ controls how sharply they push.
 
