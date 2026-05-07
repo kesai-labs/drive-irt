@@ -10,7 +10,3 @@ num_particles: 8
 vectorize_particles: true
 clip_norm: 10.0
 average_iterate_tail_percentage: 0.025
-inference: svi
-num_samples: 1000
-warmup_steps: 100
-phi_per_item: true

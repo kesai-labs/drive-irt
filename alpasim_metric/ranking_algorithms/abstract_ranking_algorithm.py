@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, ClassVar
 
 import jaxtyping as jt
 import numpy as np
@@ -38,6 +39,16 @@ class RankingResult:
             Aligned with item_ids.
         discrimination_uncertainty: Posterior std of discriminations,
             or None.
+        best_loss: Negative log-likelihood at the fitted point estimates.
+            Set by IRT-family fits; None for closed-form baselines.
+            Persisted as ``loss.txt``.
+
+    Subclasses (one per IRT-family algorithm) extend ``save`` / ``load``
+    to round-trip extra posterior parameters (phi, gamma, pi0, pi1, ...)
+    that do not fit on the common subject / item grid. The base
+    ``load`` classmethod uses ``cls(**cls._base_kwargs(directory))`` so
+    a subclass that overrides ``_base_kwargs`` to add its extras gets
+    typed loading for free.
     """
 
     subject_ids: list[str]
@@ -48,14 +59,15 @@ class RankingResult:
     difficulty_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
     discriminations: jt.Float[npt.NDArray, " N"] | None = None
     discrimination_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
+    best_loss: float | None = None
 
     def save(self, directory: Path) -> None:
-        """Write the result to ranking.csv and item_params.csv.
+        """Write the result to ranking.csv, item_params.csv, loss.txt.
 
         Subject scores go to ranking.csv, item difficulties to
         item_params.csv. Uncertainty arrays, when present, are written
         as score_std / difficulty_std columns; when None, those columns
-        are omitted.
+        are omitted. ``best_loss``, when set, is written as ``loss.txt``.
         """
         # Create the output directory (and any missing parents) so the
         # caller can pass a fresh path.
@@ -86,13 +98,16 @@ class RankingResult:
             item_cols["discrimination_std"] = self.discrimination_uncertainty
         pd.DataFrame(item_cols).to_csv(directory / "item_params.csv", index=False)
 
-    @classmethod
-    def load(cls, directory: Path) -> RankingResult:
-        """Reconstruct a RankingResult from the files written by save().
+        if self.best_loss is not None:
+            (directory / "loss.txt").write_text(f"{self.best_loss:.6f}\n")
 
-        Reads ranking.csv and item_params.csv from the given directory.
-        Uncertainty fields are populated when the matching *_std column
-        is present, and left as None otherwise.
+    @classmethod
+    def _base_kwargs(cls, directory: Path) -> dict[str, Any]:
+        """Read the common files (ranking.csv, item_params.csv, loss.txt).
+
+        Returned dict can be passed straight to ``cls(**kwargs)``.
+        Subclasses override and call ``super()._base_kwargs(directory)``
+        to extend with their own extras (phi, gamma, pi0, pi1, ...).
         """
         directory = Path(directory)
         ranking_df = pd.read_csv(directory / "ranking.csv")
@@ -101,38 +116,58 @@ class RankingResult:
         # IDs are coerced to str so a CSV that wrote integer-looking
         # IDs (e.g. "42") still loads as the string "42", matching what
         # fit() received from AlpasimMetric.rank().
-        return cls(
-            subject_ids=ranking_df["subject_id"].astype(str).tolist(),
-            scores=ranking_df["score"].to_numpy(dtype=np.float32),
-            item_ids=item_df["item_id"].astype(str).tolist(),
-            difficulties=item_df["difficulty"].to_numpy(dtype=np.float32),
-            # Uncertainty columns are optional; their absence on disk
-            # means the algorithm did not produce a posterior std.
-            score_uncertainty=(
+        loss_path = directory / "loss.txt"
+        return {
+            "subject_ids": ranking_df["subject_id"].astype(str).tolist(),
+            "scores": ranking_df["score"].to_numpy(dtype=np.float32),
+            "item_ids": item_df["item_id"].astype(str).tolist(),
+            "difficulties": item_df["difficulty"].to_numpy(dtype=np.float32),
+            "score_uncertainty": (
                 ranking_df["score_std"].to_numpy(dtype=np.float32)
                 if "score_std" in ranking_df.columns
                 else None
             ),
-            difficulty_uncertainty=(
+            "difficulty_uncertainty": (
                 item_df["difficulty_std"].to_numpy(dtype=np.float32)
                 if "difficulty_std" in item_df.columns
                 else None
             ),
-            discriminations=(
+            "discriminations": (
                 item_df["discrimination"].to_numpy(dtype=np.float32)
                 if "discrimination" in item_df.columns
                 else None
             ),
-            discrimination_uncertainty=(
+            "discrimination_uncertainty": (
                 item_df["discrimination_std"].to_numpy(dtype=np.float32)
                 if "discrimination_std" in item_df.columns
                 else None
             ),
-        )
+            "best_loss": (
+                float(loss_path.read_text().strip()) if loss_path.exists() else None
+            ),
+        }
+
+    @classmethod
+    def load(cls, directory: Path) -> RankingResult:
+        """Reconstruct a RankingResult from the files written by save().
+
+        Subclass-aware: ``BetaIrtResult.load(dir)`` returns a typed
+        ``BetaIrtResult`` with phi populated, etc., because each subclass
+        extends ``_base_kwargs``.
+        """
+        return cls(**cls._base_kwargs(directory))
 
 
 class RankingAlgorithm(ABC):
-    """Base class that all ranking algorithms must subclass."""
+    """Base class that all ranking algorithms must subclass.
+
+    Subclasses set ``RESULT_CLS`` to the matching ``RankingResult``
+    subclass that ``fit`` returns. Callers that load runs without
+    knowing the algo's concrete result class (e.g. multi-algo
+    diagnostics notebooks) can dispatch via ``algo_cls.RESULT_CLS.load``.
+    """
+
+    RESULT_CLS: ClassVar[type[RankingResult]] = RankingResult
 
     @abstractmethod
     def fit(

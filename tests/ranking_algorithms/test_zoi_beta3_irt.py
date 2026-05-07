@@ -88,63 +88,74 @@ class TestZoib3:
         assert (r.difficulty_uncertainty > 0).all()
 
     def test_records_best_loss(self) -> None:
-        _, _, _, algo = self._fit_small()
-        assert np.isfinite(algo.best_loss)
+        r, _, _, _ = self._fit_small()
+        assert np.isfinite(r.best_loss)
 
     def test_per_item_gamma_surfaced_as_discriminations(self) -> None:
-        r, _, _, algo = self._fit_small()
+        r, _, _, _ = self._fit_small()
         assert r.discriminations is not None
         assert r.discriminations.shape == (25,)
         assert r.discrimination_uncertainty is not None
         assert (r.discrimination_uncertainty > 0).all()
-        assert not hasattr(algo, "gamma_posterior_loc")
 
-    def test_per_item_pi0_pi1_surfaced_on_algo(self) -> None:
-        # pi0 / pi1 always ride on the algo instance (discriminations
-        # is taken by gamma); per-item arrays are length-N in (0, 1).
-        _, _, _, algo = self._fit_small()
-        assert algo.pi0_loc.shape == (25,)
-        assert (algo.pi0_loc > 0).all()
-        assert (algo.pi0_loc < 1).all()
-        assert algo.pi0_scale.shape == (25,)
-        assert (algo.pi0_scale > 0).all()
-        assert algo.pi1_loc.shape == (25,)
-        assert (algo.pi1_loc > 0).all()
-        assert (algo.pi1_loc < 1).all()
-        assert algo.pi1_scale.shape == (25,)
-        assert (algo.pi1_scale > 0).all()
+    def test_per_item_pi0_pi1_surfaced_on_result(self) -> None:
+        # pi0 / pi1 always ride on the result (discriminations is taken
+        # by gamma); per-item arrays are length-N in (0, 1).
+        r, _, _, _ = self._fit_small()
+        assert r.pi0_loc.shape == (25,)
+        assert (r.pi0_loc > 0).all()
+        assert (r.pi0_loc < 1).all()
+        assert r.pi0_scale.shape == (25,)
+        assert (r.pi0_scale > 0).all()
+        assert r.pi1_loc.shape == (25,)
+        assert (r.pi1_loc > 0).all()
+        assert (r.pi1_loc < 1).all()
+        assert r.pi1_scale.shape == (25,)
+        assert (r.pi1_scale > 0).all()
 
-    def test_global_gamma_override(self) -> None:
-        # gamma_per_item=False collapses gamma to a single shared
-        # scalar; pi0 / pi1 stay per-item.
-        rm, sids, iids = self._inflated_matrix(
-            seed=0, n_subjects=10, n_items=25, zero_frac=0.15, one_frac=0.10
+    def test_recovers_synthetic_ability_ranking_clean(self) -> None:
+        """Recovery on a clean Beta-1PL synthetic (no inflation).
+
+        30 subjects x 120 items at YAML default epochs. ZoiBeta3Irt
+        should still rank-recover ability when its zero / one spike
+        components have nothing to lock onto, because pi0 and pi1 just
+        collapse toward zero. Spearman > 0.95.
+        """
+        d = IRTSyntheticDataset(n_subjects=30, n_items=120, seed=0)
+        d.load()
+        r = self._build().fit(
+            d.response_matrix.astype(np.float32),
+            list(d.subject_ids),
+            list(d.item_ids),
         )
-        algo = self._build(epochs=20, gamma_per_item=False)
-        r = algo.fit(rm, sids, iids)
-        assert isinstance(algo.gamma_posterior_loc, float)
-        assert isinstance(algo.gamma_posterior_scale, float)
-        assert algo.pi0_loc.shape == (25,)
-        assert algo.pi1_loc.shape == (25,)
-        assert r.discriminations is None
+        theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
+        rho, _ = spearmanr(theta, r.scores)
+        assert rho > 0.95, f"ZoiBeta3Irt clean recovery rho={rho:.4f} below 0.95"
 
-    def test_recovers_synthetic_ability_ranking(self) -> None:
-        """Latent ability rank-correlates with ground truth.
+    def test_recovers_synthetic_ability_ranking_inflated(self) -> None:
+        """Recovery with 15% zero / 10% one inflation.
 
         30x120 with 15% zero-inflation and 10% one-inflation on top,
         default YAML epochs. The bar is Spearman > 0.95 (looser than
-        1PL/Beta-1PL recovery because the boundary-stamping destroys
+        1PL / Beta-1PL recovery because the boundary-stamping destroys
         some of the original ability signal in those cells).
         """
-        rm, sids, iids = self._inflated_matrix(
-            seed=0, n_subjects=30, n_items=120, zero_frac=0.15, one_frac=0.10
+        d = ZeroOneInflatedSyntheticDataset(
+            n_subjects=30,
+            n_items=120,
+            seed=0,
+            zero_inflation_rate=0.15,
+            one_inflation_rate=0.10,
         )
-        d = IRTSyntheticDataset(n_subjects=30, n_items=120, seed=0)
         d.load()
-        r = self._build().fit(rm, sids, iids)
+        r = self._build().fit(
+            d.response_matrix.astype(np.float32),
+            list(d.subject_ids),
+            list(d.item_ids),
+        )
         theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
         rho, _ = spearmanr(theta, r.scores)
-        assert rho > 0.95, f"ZoiBeta3Irt recovery rho={rho:.4f} below 0.95"
+        assert rho > 0.95, f"ZoiBeta3Irt inflated recovery rho={rho:.4f} below 0.95"
 
     def test_shape_mismatch_raises(self) -> None:
         rm, sids, iids = self._inflated_matrix(

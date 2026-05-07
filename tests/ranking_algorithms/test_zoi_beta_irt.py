@@ -9,7 +9,10 @@ import numpy.typing as npt
 import pytest
 from scipy.stats import spearmanr
 
-from alpasim_metric.datasets.synthetic import IRTSyntheticDataset
+from alpasim_metric.datasets.synthetic import (
+    IRTSyntheticDataset,
+    ZeroOneInflatedSyntheticDataset,
+)
 from alpasim_metric.ranking_algorithms import ZoiBetaIrt
 from tests.ranking_algorithms.helpers import (
     IRT_OVERRIDES,
@@ -35,22 +38,19 @@ class TestZoib:
         zero_frac: float,
         one_frac: float = 0.0,
     ) -> tuple[npt.NDArray[np.float32], list[str], list[str]]:
-        # Take a synthetic Beta-style response matrix and stamp a
-        # zero_frac fraction of its cells to exactly 0 and a one_frac
-        # fraction to exactly 1, giving the ZOIB likelihood both spikes
-        # to find. Returns (matrix, subject_ids, item_ids) with
-        # subject_<i> ids that align with the synthetic ground-truth
-        # theta.
-        d = IRTSyntheticDataset(n_subjects=n_subjects, n_items=n_items, seed=seed)
+        d = ZeroOneInflatedSyntheticDataset(
+            n_subjects=n_subjects,
+            n_items=n_items,
+            seed=seed,
+            zero_inflation_rate=zero_frac,
+            one_inflation_rate=one_frac,
+        )
         d.load()
-        rng = np.random.default_rng(seed)
-        rm = d.response_matrix.copy()
-        u = rng.random(rm.shape)
-        zero_mask = u < zero_frac
-        one_mask = (u >= zero_frac) & (u < zero_frac + one_frac)
-        rm[zero_mask] = 0.0
-        rm[one_mask] = 1.0
-        return rm.astype(np.float32), list(d.subject_ids), list(d.item_ids)
+        return (
+            d.response_matrix.astype(np.float32),
+            list(d.subject_ids),
+            list(d.item_ids),
+        )
 
     @staticmethod
     def _fit_small(
@@ -84,56 +84,78 @@ class TestZoib:
         assert (r.difficulty_uncertainty > 0).all()
 
     def test_records_best_loss(self) -> None:
-        _, _, _, algo = self._fit_small()
-        assert np.isfinite(algo.best_loss)
+        r, _, _, _ = self._fit_small()
+        assert np.isfinite(r.best_loss)
 
     def test_per_item_phi_surfaced_as_discriminations(self) -> None:
-        # Default YAML uses per-item phi: the fitted posterior surfaces
-        # on the result as discriminations and skips the scalar
-        # phi_posterior_* attributes.
-        r, _, _, algo = self._fit_small()
+        # Per-item phi: the fitted posterior surfaces on the result as
+        # discriminations.
+        r, _, _, _ = self._fit_small()
         assert r.discriminations is not None
         assert r.discriminations.shape == (25,)
         assert (r.discriminations > 0).all()
         assert r.discrimination_uncertainty is not None
         assert (r.discrimination_uncertainty > 0).all()
-        assert not hasattr(algo, "phi_posterior_loc")
 
-    def test_per_item_pi0_pi1_surfaced_on_algo(self) -> None:
+    def test_per_item_pi0_pi1_surfaced_on_result(self) -> None:
         # pi0 and pi1 cannot share the discriminations slot with phi,
-        # so they always ride on the algo instance. Per-item arrays are
+        # so they always ride on the result. Per-item arrays are
         # length-N probabilities in (0, 1).
-        _, _, _, algo = self._fit_small()
-        assert algo.pi0_loc.shape == (25,)
-        assert (algo.pi0_loc > 0).all()
-        assert (algo.pi0_loc < 1).all()
-        assert algo.pi0_scale.shape == (25,)
-        assert (algo.pi0_scale > 0).all()
-        assert algo.pi1_loc.shape == (25,)
-        assert (algo.pi1_loc > 0).all()
-        assert (algo.pi1_loc < 1).all()
-        assert algo.pi1_scale.shape == (25,)
-        assert (algo.pi1_scale > 0).all()
+        r, _, _, _ = self._fit_small()
+        assert r.pi0_loc.shape == (25,)
+        assert (r.pi0_loc > 0).all()
+        assert (r.pi0_loc < 1).all()
+        assert r.pi0_scale.shape == (25,)
+        assert (r.pi0_scale > 0).all()
+        assert r.pi1_loc.shape == (25,)
+        assert (r.pi1_loc > 0).all()
+        assert (r.pi1_loc < 1).all()
+        assert r.pi1_scale.shape == (25,)
+        assert (r.pi1_scale > 0).all()
 
-    def test_recovers_synthetic_ability_ranking(self) -> None:
-        """Latent ability estimates rank-correlate with ground truth.
+    def test_recovers_synthetic_ability_ranking_clean(self) -> None:
+        """Recovery on a clean Beta-1PL synthetic (no inflation).
 
-        30 subjects x 120 items at YAML default epochs, with 15% of
-        cells stamped to exact 0 and 10% to exact 1 to exercise both
-        spikes of the ZOIB likelihood. Spearman > 0.95 is the bar
-        (slightly looser than 1PL / Beta3 because the boundary stamping
-        destroys some of the original ability signal in those cells).
+        30 subjects x 120 items at YAML default epochs. ZoiBetaIrt
+        should still rank-recover ability when its zero / one spike
+        components have nothing to lock onto, because pi0 and pi1 just
+        collapse toward zero. Spearman > 0.95.
         """
-        rm, sids, iids = self._inflated_matrix(
-            seed=0, n_subjects=30, n_items=120, zero_frac=0.15, one_frac=0.10
-        )
         d = IRTSyntheticDataset(n_subjects=30, n_items=120, seed=0)
         d.load()
-        gt_theta = d.metas_dict["ground_truth"]["theta"]
-        r = self._build().fit(rm, sids, iids)
-        theta = gt_theta_aligned(r.subject_ids, gt_theta)
+        r = self._build().fit(
+            d.response_matrix.astype(np.float32),
+            list(d.subject_ids),
+            list(d.item_ids),
+        )
+        theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
         rho, _ = spearmanr(theta, r.scores)
-        assert rho > 0.95, f"ZoiBetaIrt recovery rho={rho:.4f} below 0.95"
+        assert rho > 0.95, f"ZoiBetaIrt clean recovery rho={rho:.4f} below 0.95"
+
+    def test_recovers_synthetic_ability_ranking_inflated(self) -> None:
+        """Recovery with 15% zero / 10% one inflation.
+
+        30 subjects x 120 items at YAML default epochs. Boundary
+        stamping destroys some of the original ability signal in those
+        cells, so the bar is the same Spearman > 0.95 as the clean
+        case (the ZOIB likelihood is built to absorb the spikes).
+        """
+        d = ZeroOneInflatedSyntheticDataset(
+            n_subjects=30,
+            n_items=120,
+            seed=0,
+            zero_inflation_rate=0.15,
+            one_inflation_rate=0.10,
+        )
+        d.load()
+        r = self._build().fit(
+            d.response_matrix.astype(np.float32),
+            list(d.subject_ids),
+            list(d.item_ids),
+        )
+        theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
+        rho, _ = spearmanr(theta, r.scores)
+        assert rho > 0.95, f"ZoiBetaIrt inflated recovery rho={rho:.4f} below 0.95"
 
     def test_shape_mismatch_raises(self) -> None:
         rm, sids, iids = self._inflated_matrix(

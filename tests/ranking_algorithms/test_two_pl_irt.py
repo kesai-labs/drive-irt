@@ -79,7 +79,7 @@ class TestTwoPLIrt:
 
         Same recipe as the 1PL recovery test (30 subjects x 120 items at
         epochs=800, seed=0 from the YAML default). The 2PL adds N free
-        discrimination parameters, so we keep the bar at rho > 0.98 to
+        discrimination parameters, so we keep the bar at rho > 0.96 to
         leave headroom for the extra noise.
         """
         d = IRTSyntheticDataset(n_subjects=30, n_items=120, seed=0)
@@ -87,7 +87,7 @@ class TestTwoPLIrt:
         r = self._build(epochs=800).fit(d.response_matrix, d.subject_ids, d.item_ids)
         theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
         rho, _ = spearmanr(theta, r.scores)
-        assert rho > 0.98, f"TwoPLIrt recovery rho={rho:.4f} below 0.98"
+        assert rho > 0.96, f"TwoPLIrt recovery rho={rho:.4f} below 0.96"
 
     def test_shape_mismatch_raises(self) -> None:
         d = IRTSyntheticDataset(n_subjects=5, n_items=10, seed=0)

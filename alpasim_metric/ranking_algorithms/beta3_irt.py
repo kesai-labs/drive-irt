@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import jaxtyping as jt
 import numpy as np
@@ -21,6 +22,19 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 )
 
 log = logging.getLogger(__name__)
+
+
+@jt.jaxtyped(typechecker=beartype)
+@dataclass
+class Beta3IrtResult(RankingResult):
+    """RankingResult specialization for Beta3-IRT.
+
+    Empty subclass: per-item gamma_n rides on
+    ``RankingResult.discriminations`` (matching 2PL's convention), so no
+    extra fields are needed. Kept as a named type so typed loaders can
+    dispatch via ``Beta3IrtResult.load(dir)``.
+    """
+
 
 _EPS = 1e-6
 # Surfaced guide params eligible for tail averaging. gamma_loc /
@@ -44,9 +58,12 @@ class Beta3Irt(RankingAlgorithm):
     theta_s gets a uniform Beta(1, 1) prior and each delta_n gets a
     data-informed Beta(sum_s(1 - r_sn), sum_s(r_sn)) prior whose mean
     is the per-item average error rate. The discrimination exponent
-    gamma can be either a single global scalar shared across items (an
-    identifiability-friendly variant at NavHard scale) or the paper's
-    default per-item vector gamma_n.
+    gamma is a per-item vector gamma_n, one per item, matching the
+    paper's recipe.
+
+    Attributes:
+        RESULT_CLS: Typed result class returned by ``fit`` and used by
+            ``RESULT_CLS.load(dir)`` to deserialize a run.
 
     Args:
         epochs: Number of SVI iterations.
@@ -72,23 +89,16 @@ class Beta3Irt(RankingAlgorithm):
             lowest-ELBO step is just the luckiest noise draw under
             stochastic ELBO. Typical values: 0.1-0.2. None preserves
             py-irt's best-loss snapshot.
-        gamma_per_item: If True, fit a per-item gamma_n vector matching
-            the original AISTATS paper. Each gamma_n is iid
-            Normal(gamma_prior_loc, gamma_prior_scale) under the prior.
-            The fitted posterior surfaces on the result as
-            ``discriminations`` / ``discrimination_uncertainty``. If
-            False, fit a single global gamma scalar shared across items;
-            the posterior is exposed via ``gamma_posterior_loc`` /
-            ``gamma_posterior_scale`` on the algorithm instance.
-        gamma_prior_loc: Prior mean of the discrimination exponent
-            (shared by every gamma_n when ``gamma_per_item=True``). The
-            paper's recipe is 1.0; positive prior mean breaks the
-            (theta, delta, gamma) sign symmetry. Set gamma_prior_scale
-            very small to effectively pin gamma at this value.
+        gamma_prior_loc: Prior mean shared by every gamma_n. The paper's
+            recipe is 1.0; positive prior mean breaks the (theta, delta,
+            gamma) sign symmetry. Set gamma_prior_scale very small to
+            effectively pin gamma at this value.
         gamma_prior_scale: Prior std of the discrimination exponent
             under Normal(gamma_prior_loc, gamma_prior_scale). Must be
             > 0; the paper uses 1.0.
     """
+
+    RESULT_CLS = Beta3IrtResult
 
     @beartype
     def __init__(
@@ -103,7 +113,6 @@ class Beta3Irt(RankingAlgorithm):
         vectorize_particles: bool,
         clip_norm: float,
         average_iterate_tail_percentage: float | None,
-        gamma_per_item: bool,
         gamma_prior_loc: float,
         gamma_prior_scale: float,
     ) -> None:
@@ -128,7 +137,6 @@ class Beta3Irt(RankingAlgorithm):
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
-        self.gamma_per_item = gamma_per_item
         self.gamma_prior_loc = gamma_prior_loc
         self.gamma_prior_scale = gamma_prior_scale
 
@@ -138,7 +146,7 @@ class Beta3Irt(RankingAlgorithm):
         response_matrix: jt.Float[npt.NDArray, "S N"],
         subject_ids: list[str],
         item_ids: list[str],
-    ) -> RankingResult:
+    ) -> Beta3IrtResult:
         """Fit Beta3-IRT and rank subjects by latent ability.
 
         response_matrix entries must lie in [0, 1] (the Beta likelihood
@@ -184,7 +192,6 @@ class Beta3Irt(RankingAlgorithm):
             dev,
             delta_prior_alpha,
             delta_prior_beta,
-            self.gamma_per_item,
             self.gamma_prior_loc,
             self.gamma_prior_scale,
         )
@@ -246,7 +253,7 @@ class Beta3Irt(RankingAlgorithm):
 
             # When tail averaging is enabled, the returned parameters are not
             # the parameters from the minimum-loss training step. Evaluate the
-            # loss at the averaged parameters so self.best_loss matches the
+            # loss at the averaged parameters so best_loss matches the
             # returned fit, while still preserving the optimization minimum
             # separately in self.min_train_loss.
             original_params = {
@@ -257,41 +264,28 @@ class Beta3Irt(RankingAlgorithm):
                     current = pyro.param(name)
                     current.copy_(final_params[name].to(current))
             try:
-                self.best_loss = svi.evaluate_loss(data)
+                final_best_loss = float(svi.evaluate_loss(data))
             finally:
                 with torch.no_grad():
                     for name in _SURFACED:
                         pyro.param(name).copy_(original_params[name])
         else:
             final_params = best_params
-            self.best_loss = best_loss
+            final_best_loss = float(best_loss)
 
-        # Surface the discrimination posterior. gamma lives on the real
-        # line, so no transform; the posterior std is gamma_scale. With
-        # per-item gamma_n the result rides on RankingResult.discriminations
-        # (matching 2PL's convention); with the global scalar, it lands on
-        # gamma_posterior_loc / gamma_posterior_scale for the __main__
-        # saver to persist as gamma.txt.
-        if self.gamma_per_item:
-            discriminations = final_params["gamma_loc"].numpy().astype(np.float32)
-            discrimination_uncertainty = (
-                final_params["gamma_scale"].numpy().astype(np.float32)
-            )
-            log.info(
-                f"Beta3-IRT fitted per-item gamma: "
-                f"mean loc={float(discriminations.mean()):.4f}, "
-                f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
-            )
-        else:
-            self.gamma_posterior_loc = float(final_params["gamma_loc"])
-            self.gamma_posterior_scale = float(final_params["gamma_scale"])
-            discriminations = None
-            discrimination_uncertainty = None
-            log.info(
-                f"Beta3-IRT fitted gamma: "
-                f"loc={self.gamma_posterior_loc:.4f}, "
-                f"scale={self.gamma_posterior_scale:.4f}"
-            )
+        # Surface the per-item gamma_n posterior on
+        # Beta3IrtResult.discriminations (matching 2PL's convention).
+        # gamma lives on the real line, so no transform; the posterior
+        # std is gamma_scale.
+        discriminations = final_params["gamma_loc"].numpy().astype(np.float32)
+        discrimination_uncertainty = (
+            final_params["gamma_scale"].numpy().astype(np.float32)
+        )
+        log.info(
+            f"Beta3-IRT fitted per-item gamma: "
+            f"mean loc={float(discriminations.mean()):.4f}, "
+            f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
+        )
 
         # Point estimates: push the posterior means through sigmoid to
         # land back in the (0, 1) space the model uses.
@@ -311,7 +305,7 @@ class Beta3Irt(RankingAlgorithm):
         # Best subjects first.
         order = np.argsort(-abilities)
 
-        return RankingResult(
+        return Beta3IrtResult(
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),
@@ -320,6 +314,7 @@ class Beta3Irt(RankingAlgorithm):
             difficulty_uncertainty=difficulty_std,
             discriminations=discriminations,
             discrimination_uncertainty=discrimination_uncertainty,
+            best_loss=final_best_loss,
         )
 
 
@@ -329,7 +324,6 @@ def _build_model(
     dev: torch.device,
     delta_prior_alpha: torch.Tensor,
     delta_prior_beta: torch.Tensor,
-    gamma_per_item: bool,
     gamma_prior_loc: float,
     gamma_prior_scale: float,
 ) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
@@ -337,9 +331,8 @@ def _build_model(
 
     Matches the AISTATS paper's reference implementation: uniform
     Beta(1, 1) on each theta_s, a data-informed Beta(failures, successes)
-    on each delta_n, and a Normal(gamma_prior_loc, gamma_prior_scale) on
-    the discrimination, either as a single global scalar or as a per-item
-    vector depending on ``gamma_per_item``.
+    on each delta_n, and a Normal(gamma_prior_loc, gamma_prior_scale)
+    per-item prior on the discrimination exponent gamma_n.
     """
 
     def model(data: torch.Tensor) -> None:
@@ -351,72 +344,49 @@ def _build_model(
             "delta",
             dist.Beta(delta_prior_alpha, delta_prior_beta).to_event(1),
         )
-        gamma = _sample_gamma(
-            dev, gamma_per_item, N, gamma_prior_loc, gamma_prior_scale
-        )
-        _emit_likelihood(theta, delta, gamma, data, gamma_per_item)
+        gamma = _sample_gamma(dev, N, gamma_prior_loc, gamma_prior_scale)
+        _emit_likelihood(theta, delta, gamma, data)
 
     def guide(data: torch.Tensor) -> None:
         _logit_normal_guide(S, N, dev)
-        _gamma_guide(dev, gamma_per_item, N, gamma_prior_loc)
+        _gamma_guide(dev, N, gamma_prior_loc)
 
     return model, guide
 
 
 def _sample_gamma(
     dev: torch.device,
-    gamma_per_item: bool,
     N: int,
     gamma_prior_loc: float,
     gamma_prior_scale: float,
 ) -> torch.Tensor:
-    """Sample the discrimination exponent under its Normal prior.
-
-    Returns a scalar when ``gamma_per_item`` is False, or a length-N iid
-    Normal vector (one gamma_n per item) otherwise.
-    """
+    """Sample a length-N iid Normal vector gamma_n under the prior."""
     loc = torch.tensor(gamma_prior_loc, device=dev)
     scale = torch.tensor(gamma_prior_scale, device=dev)
-    if gamma_per_item:
-        return pyro.sample(
-            "gamma",
-            dist.Normal(loc, scale).expand([N]).to_event(1),
-        )
-    return pyro.sample("gamma", dist.Normal(loc, scale))
+    return pyro.sample(
+        "gamma",
+        dist.Normal(loc, scale).expand([N]).to_event(1),
+    )
 
 
-def _gamma_guide(
-    dev: torch.device, gamma_per_item: bool, N: int, gamma_prior_loc: float
-) -> None:
-    """Mean-field Normal posterior on the discrimination exponent.
+def _gamma_guide(dev: torch.device, N: int, gamma_prior_loc: float) -> None:
+    """Mean-field Normal posterior on the per-item discrimination vector.
 
     Initializing gamma_loc at the prior mean lets the posterior settle
     near the paper's gamma = 1 starting point and keeps the (theta,
     delta, gamma) sign-symmetry broken from epoch 0. The 0.974 scale
     init mirrors the reference impl's ``softplus(0.5)`` on ``qa.scale``;
     a wider init helps the optimizer escape the gamma = 1 basin when the
-    data prefer a different slope. The shape matches the model: a
-    scalar under global gamma, a length-N vector under per-item gamma_n.
+    data prefer a different slope.
     """
     init_scale = float(torch.nn.functional.softplus(torch.tensor(0.5)))
-    if gamma_per_item:
-        gamma_loc = pyro.param(
-            "gamma_loc", torch.full((N,), gamma_prior_loc, device=dev)
-        )
-        gamma_scale = pyro.param(
-            "gamma_scale",
-            torch.full((N,), init_scale, device=dev),
-            constraint=dist.constraints.positive,
-        )
-        pyro.sample("gamma", dist.Normal(gamma_loc, gamma_scale).to_event(1))
-        return
-    gamma_loc = pyro.param("gamma_loc", torch.tensor(gamma_prior_loc, device=dev))
+    gamma_loc = pyro.param("gamma_loc", torch.full((N,), gamma_prior_loc, device=dev))
     gamma_scale = pyro.param(
         "gamma_scale",
-        torch.tensor(init_scale, device=dev),
+        torch.full((N,), init_scale, device=dev),
         constraint=dist.constraints.positive,
     )
-    pyro.sample("gamma", dist.Normal(gamma_loc, gamma_scale))
+    pyro.sample("gamma", dist.Normal(gamma_loc, gamma_scale).to_event(1))
 
 
 def _emit_likelihood(
@@ -424,23 +394,18 @@ def _emit_likelihood(
     delta: torch.Tensor,
     gamma: torch.Tensor,
     data: torch.Tensor,
-    gamma_per_item: bool,
 ) -> None:
-    """Beta likelihood with global or per-item discrimination exponent.
+    """Beta likelihood with per-item discrimination exponent.
 
-    `gamma` is broadcast to match the (..., S, N) ratio shape: a scalar
-    is unsqueezed twice to a [1, 1] tail, and a per-item [..., N] vector
-    is unsqueezed once to a [1, N] tail so each item gets its own slope.
-    Lower-clamps the post-power concentrations strictly positive; the
-    (_EPS, 1 - _EPS) clipping on theta and delta caps the pre-power ratio
-    at (1 - _EPS) / _EPS.
+    `gamma` is broadcast to match the (..., S, N) ratio shape: a
+    per-item [..., N] vector is unsqueezed once to a [1, N] tail so each
+    item gets its own slope. Lower-clamps the post-power concentrations
+    strictly positive; the (_EPS, 1 - _EPS) clipping on theta and delta
+    caps the pre-power ratio at (1 - _EPS) / _EPS.
     """
     t = theta.unsqueeze(-1).clamp(_EPS, 1 - _EPS)  # [..., S, 1]
     d = delta.unsqueeze(-2).clamp(_EPS, 1 - _EPS)  # [..., 1, N]
-    if gamma_per_item:
-        g = gamma.unsqueeze(-2)  # [..., N] -> [..., 1, N]
-    else:
-        g = gamma[..., None, None]
+    g = gamma.unsqueeze(-2)  # [..., N] -> [..., 1, N]
     alpha = (t / d).pow(g).clamp(min=_EPS)
     beta = ((1 - t) / (1 - d)).pow(g).clamp(min=_EPS)
     pyro.sample("obs", dist.Beta(alpha, beta).to_event(2), obs=data)

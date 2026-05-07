@@ -184,7 +184,6 @@ class TwoPLIrt(RankingAlgorithm):
         logits = disc[None, :] * (abilities[:, None] - diff[None, :])
         prob = expit(logits)
         log_lik = np.where(binary, np.log(prob + 1e-12), np.log(1 - prob + 1e-12))
-        self.best_loss = -float(log_lik.sum())
 
         return RankingResult(
             subject_ids=[subject_ids[i] for i in order],
@@ -195,6 +194,7 @@ class TwoPLIrt(RankingAlgorithm):
             difficulty_uncertainty=diff_std.astype(np.float32),
             discriminations=disc,
             discrimination_uncertainty=disc_std,
+            best_loss=-float(log_lik.sum()),
         )
 
     def _fit_svi(
