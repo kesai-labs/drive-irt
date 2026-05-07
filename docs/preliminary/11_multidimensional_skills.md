@@ -34,6 +34,10 @@ Each route now carries a per-skill difficulty $\beta_{n,d}$, and the route is pa
 
 ## How Many Skills?
 
+```{margin}
+**Residual correlation matrix.** Fit the unidimensional model, take residuals $r_{s,n} = X_{s,n} - \hat{p}_{s,n}$, and correlate item columns of $r$ to form an $N \times N$ matrix. If one skill explained the data, residuals would be uncorrelated; a large second eigenvalue exposes items co-varying along a direction the scalar fit cannot represent.
+```
+
 Both compensatory and non-compensatory MIRT need a choice of $D$ before anything else, and both ends of the range hurt: an under-specified $D$ collapses the precision of $\hat\theta_s$, an over-specified $D$ adds rotation symmetries that no naming convention can easily resolve. Three diagnostics:
 
 | Method | Reads as |
@@ -56,19 +60,13 @@ With $\vec\theta_s \in \mathbb{R}^D$, no total order is canonical. The leaderboa
 
 **Posterior probabilistic dominance.** Use the joint posterior $p(\vec\theta_s, \vec\theta_{s'} \mid X)$ and report $\Pr(\vec\theta_s \succeq \vec\theta_{s'})$ over Pareto draws, computed as the fraction of joint posterior samples in which $s$ dominates $s'$ {cite}`RojasGonzalez2021TELO`. The leaderboard declares a tie when no candidate dominates with high posterior mass, which is the same disjoint-interval logic that produces ties under a scalar ability, applied to a partial order.
 
-## Interpretability and the Q-Matrix
+## Interpretability
 
-```{margin}
-**Why a rotation matters.** Without constraints, $\vec\theta_s$ and $\vec\alpha_n$ can be replaced by $R \vec\theta_s$ and $R^{-\top}\vec\alpha_n$ for any invertible $D \times D$ matrix $R$ and the likelihood is unchanged. The model is rotation-invariant, only the constraints make the axes named.
-```
-
-Three of the five strategies above (per-skill leaderboards, linear scalarisation, lexicographic order) presume that "axis 1 is intersection skill, axis 2 is highway skill" is a meaningful statement. By default it is not: stacking the per-item discrimination vectors $\vec\alpha_n$ across all $N$ items gives an $N \times D$ matrix (the *loading matrix* in factor-analysis language) that fits the data equally well under any invertible rotation, so the unconstrained axes are statistical artefacts until something pins them. Two standard fixes:
+Three of the five strategies above (per-skill leaderboards, linear scalarisation, lexicographic order) presume that "axis 1 is intersection skill, axis 2 is highway skill" is a meaningful statement. By default it is not, there are two standard fixes:
 
 **Confirmatory MIRT.** A binary $Q \in \{0, 1\}^{N \times D}$ matrix encodes which skills each route exercises, set by domain knowledge: $Q_{n,d} = 1$ if route $n$ requires skill $d$. The corresponding $\alpha_{n,d}$ is forced to zero whenever $Q_{n,d} = 0$. The construction goes back to Tatsuoka's rule-space framework {cite}`Tatsuoka1983JEM`. Sufficient sparsity in $Q$ pins the rotation, and each surviving axis means what its column of $Q$ says it means.
 
-**Exploratory MIRT.** Leave the discriminations free, then resolve the rotation post-hoc (varimax, promax) or impose a sparsity prior on $\vec\alpha_n$. The labels come from a separate inspection step, with no guarantee that an "intersection" cluster of items will appear.
-
-Confirmatory MIRT is the more useful default for a driving leaderboard. NavHard route metadata already labels intersection / highway / parking / cut-in / lane-change scenarios, so $Q$ is essentially a one-hot or few-hot encoding of scenario type, and "the intersection axis" is genuinely the intersection axis. Pareto dominance and posterior probabilistic dominance never name an axis, so they survive without $Q$; every leaderboard that does name a skill needs it.
+**Exploratory MIRT.** Leave the discriminations unconstrained and interpret the recovered axes post-hoc, with no guarantee they will line up with nameable skills {cite}`Reckase2009Book`.
 
 ## References
 

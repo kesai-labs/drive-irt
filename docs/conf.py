@@ -10,7 +10,13 @@ extensions = [
     "sphinx_design",
     "sphinxcontrib.mermaid",
     "sphinxcontrib.bibtex",
+    "matplotlib.sphinxext.plot_directive",
 ]
+
+plot_include_source = False
+plot_html_show_source_link = False
+plot_html_show_formats = False
+plot_formats = [("png", 144)]
 
 bibtex_bibfiles = ["references.bib"]
 bibtex_default_style = "unsrt"

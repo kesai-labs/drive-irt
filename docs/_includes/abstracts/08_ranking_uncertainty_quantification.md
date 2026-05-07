@@ -1,1 +1,1 @@
-A CI on each ability is not a CI on each rank. Tight ability CIs can map to wide rank CIs when neighbours are clustered, and wide ability CIs to narrow rank CIs when a subject sits well clear of them. This section points to some option to measure rank uncertainty.
+A CI on each ability is not a CI on each rank. This section points to some options to measure rank uncertainty based on ability uncertainty inputs.

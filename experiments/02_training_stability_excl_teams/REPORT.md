@@ -30,9 +30,9 @@ Per-method operating point. **Knee** is the cheapest `num_particles` whose worst
 | 1PL    |    1 | 0.9980                       | 0.9944 / 0.9982                        | 0.9747 / 0.9836                     |
 | 2PL    |    4 | 0.9402                       | 0.9402 / 0.9879                        | 0.9004 / 0.9591                     |
 | Beta   |    4 | 0.9966                       | 0.9934 / 0.9972                        | 0.9915 / 0.9977                     |
-| Beta3  |   16 | 0.9155                       | 0.9155 / 0.9518                        | 0.8694 / 0.9056                     |
+| Beta3  |   16 | 0.9350                       | 0.9350 / 0.9607                        | 0.9018 / 0.9273                     |
 | ZOIB   |    4 | 0.9972                       | 0.9944 / 0.9973                        | 0.9662 / 0.9948                     |
-| ZOIB3  |    8 | 0.7150                       | 0.7150 / 0.8513                        | 0.7996 / 0.8582                     |
+| ZOIB3  |    8 | 0.7657                       | 0.7657 / 0.8663                        | 0.8029 / 0.8470                     |
 
 Three families behave well: **1PL** is fully stable at one particle, **Beta** and **ZOIB** plateau at four. **2PL** clears 0.94 worst-pair only at four particles and never reaches the others' ceiling. **Beta3** and **ZOIB3** are unstable on this matrix at every `num_particles` tried; both only stop improving at the largest cell (`16` for Beta3, `8` for ZOIB3) and both top out below the 0.95 mark on the worst seed pair.
 
@@ -46,9 +46,9 @@ Noteworthy patterns:
 
 - **1PL** sits at `>= 0.998` worst-pair Spearman across the entire sweep. The Pearson dashed orange curve at `num_particles=1` dipping to ~0.985 while Spearman stays at 0.994 is the only seed-induced effect, and it is on the value scale, not the ranking scale.
 - **2PL** and **Beta** both have a clear knee at `num_particles=4`. 2PL improves through 4 then plateaus at a lower ceiling than the other 1-parameter family members; Beta keeps tightening through 8 and 16 but the knee is already adequate at 4.
-- **Beta3** worst-pair Spearman climbs monotonically with `num_particles` and is still rising at 16 (0.84 -> 0.86 -> 0.89 -> 0.90 -> 0.92). Item-side worst-pair (0.87 at 16) is the binding constraint.
+- **Beta3** worst-pair Spearman climbs monotonically with `num_particles` and is still rising at 16 (0.86 -> 0.89 -> 0.90 -> 0.91 -> 0.94). Item-side worst-pair (0.90 at 16) is the binding constraint.
 - **ZOIB** has the same shape as Beta but starts further down at one particle (worst-pair 0.92 vs Beta's 0.97). At four particles the two are indistinguishable.
-- **ZOIB3** worst-pair Spearman peaks at `num_particles=8` (0.715), drops at 16 (0.667), and the Pearson-on-values curve is nearly flat across the whole sweep around 0.66. Cross-seed agreement on the *ranking* induced by ZOIB3 never gets close to the other methods' worst-pair on this 62-subject restriction.
+- **ZOIB3** worst-pair Spearman climbs from 0.63 at one particle to a peak of 0.77 at `num_particles=8` and then drops to 0.69 at 16; the item-side worst-pair (0.71 -> 0.75 -> 0.76 -> 0.80 -> 0.82) keeps rising across the whole sweep, so the optimum is not the same on the two sides. Cross-seed agreement on the *ranking* induced by ZOIB3 never gets close to the other methods' worst-pair on this 62-subject restriction.
 
 Per-method drill-downs (per-cell tables, stability curves, and per-subject rank-range bars across the 30 seeds) live in `<method>/notebook.py`.
 
@@ -56,5 +56,5 @@ Per-method drill-downs (per-cell tables, stability curves, and per-subject rank-
 
 - Use `num_particles=1` for **1PL** and `num_particles=4` for **Beta** and **ZOIB** on the team-excluded leaderboard. These three give worst-pair Spearman `>= 0.993` on subjects and `>= 0.966` on items at the knee, and adding more particles buys nothing visible.
 - Use `num_particles=4` for **2PL** if it is needed at all. The stability ceiling is 0.94 worst-pair Spearman, materially below the four well-behaved methods, so any operating point chosen elsewhere should treat 2PL output as the noisier lever.
-- Treat **Beta3** and **ZOIB3** outputs on this 62-subject matrix as seed-sensitive. Beta3 needs `num_particles=16` to reach its (still modest) 0.92 ceiling on subjects and 0.87 on items; ZOIB3 peaks at `num_particles=8` with worst-pair Spearman 0.71 on subjects and 0.80 on items, which is the noise floor of this method on this data, not an SVI tuning issue. Pick a different family, increase the matrix size (the three excluded teams contribute roughly a third of the rows), or budget extra reruns and average if Beta3 / ZOIB3 outputs feed any downstream decision.
+- Treat **Beta3** and **ZOIB3** outputs on this 62-subject matrix as seed-sensitive. Beta3 needs `num_particles=16` to reach its (still modest) 0.94 ceiling on subjects and 0.90 on items; ZOIB3 peaks at `num_particles=8` with worst-pair Spearman 0.77 on subjects and 0.80 on items, which is the noise floor of this method on this data, not an SVI tuning issue. Pick a different family, increase the matrix size (the three excluded teams contribute roughly a third of the rows), or budget extra reruns and average if Beta3 / ZOIB3 outputs feed any downstream decision.
 - Excluding `{DriveFuture, Coda, IRL-VLA}` removes 29 of 91 subjects but leaves the 225 scenes intact. The matrix is shorter (`S=62`) but the per-row response density is unchanged. The well-behaved methods (1PL, Beta, ZOIB) keep their stability ceilings; Beta3 and ZOIB3 show no signs of recovering at the largest `num_particles` cell tried, so the instability is driven by the fit itself on this matrix and not by SVI tuning headroom.
