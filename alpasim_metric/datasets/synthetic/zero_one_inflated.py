@@ -30,19 +30,19 @@ class ZeroOneInflatedSyntheticDataset(SyntheticDatasetBase):
     ) -> None:
         """Beta3-IRT base draw with i.i.d. Bernoulli zero- and one-spikes on top.
 
-        After the base ``Beta(theta/beta, (1-theta)/(1-beta))`` draw,
+        After the base Beta(theta/beta, (1-theta)/(1-beta)) draw,
         each cell is independently stamped to exactly 0 with marginal
-        probability ``zero_inflation_rate`` or to exactly 1 with marginal
-        probability ``one_inflation_rate``. The two stamps are mutually
+        probability zero_inflation_rate or to exactly 1 with marginal
+        probability one_inflation_rate. The two stamps are mutually
         exclusive: a single uniform draw per cell partitions the sample
-        space into a zero stripe of width ``zero_inflation_rate``, a one
-        stripe of width ``one_inflation_rate``, and a "keep the Beta3
+        space into a zero stripe of width zero_inflation_rate, a one
+        stripe of width one_inflation_rate, and a "keep the Beta3
         draw" remainder. Used to stress-test models on catastrophic-
         failure noise and clean-run noise without changing the shape of
         the interior distribution.
 
-        Ground truth lives at ``metas_dict["ground_truth"]["theta"]``
-        and ``["beta"]`` (the pre-stamping latents).
+        Ground truth lives at metas_dict["ground_truth"]["theta"]
+        and ["beta"] (the pre-stamping latents).
         """
         if not 0.0 <= zero_inflation_rate < 1.0:
             raise ValueError(

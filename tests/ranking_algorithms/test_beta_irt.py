@@ -66,17 +66,21 @@ class TestBetaIrt:
         r, _, _ = self._fit_small()
         assert np.isfinite(r.best_loss)
 
-    def test_per_item_phi_surfaced_as_discriminations(self) -> None:
+    def test_per_item_phi_surfaced_as_precision(self) -> None:
         # Per-item phi: the fitted posterior surfaces on the result as
-        # discriminations (matching Beta3's convention). phi is on the
-        # natural (post-exp) scale and must be strictly positive.
+        # precision (Beta concentration, not a discrimination slope).
+        # phi is on the natural (post-exp) scale and must be strictly
+        # positive.
         r, _, _ = self._fit_small()
-        assert r.discriminations is not None
-        assert r.discriminations.shape == (25,)
-        assert (r.discriminations > 0).all()
-        assert r.discrimination_uncertainty is not None
-        assert r.discrimination_uncertainty.shape == (25,)
-        assert (r.discrimination_uncertainty > 0).all()
+        assert r.precision is not None
+        assert r.precision.shape == (25,)
+        assert (r.precision > 0).all()
+        assert r.precision_uncertainty is not None
+        assert r.precision_uncertainty.shape == (25,)
+        assert (r.precision_uncertainty > 0).all()
+        # discriminations slot stays empty for the 1PL Beta likelihood.
+        assert r.discriminations is None
+        assert r.discrimination_uncertainty is None
 
     def test_recovers_synthetic_ability_ranking(self) -> None:
         """Latent ability estimates rank-correlate with ground truth.

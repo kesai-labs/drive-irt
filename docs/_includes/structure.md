@@ -1,11 +1,17 @@
 ## Structure of this documentation
 
-The Preliminary part motivates a new ranking scheme, surveys prior work on efficient benchmarking and evaluation, and introduces Item Response Theory (IRT) along with the estimators we use for its posterior. It then covers the additions classical IRT requires for the Alpasim leaderboard: 1. ranking uncertainty, 2. response distributions beyond the binary, bounded case and 3. mixed response distributions.
+This document is organized in three parts. The first part is a meta analysis of the two questions above: Section 2 surveys efficient evaluation strategies, and Section 3 surveys ranking methods. Together they motivate Item Response Theory (IRT) as a unified framework for both. The second part, sections 4-7, develops the basic IRT machinery. The third part, sections 8-11, extends the basic models to address shortcomings specific to driving benchmarks.
+
+---
 
 **[1 Motivation.](/preliminary/01_motivation.md)**
 ```{include} /_includes/abstracts/01_motivation.md
 :parser: myst_parser.sphinx_
 ```
+
+---
+
+#### Part I: Meta Analysis
 
 **[2 Meta Analysis: Efficient Evaluation.](/preliminary/02_efficient_evaluation.md)**
 ```{include} /_includes/abstracts/02_efficient_evaluation.md
@@ -16,6 +22,10 @@ The Preliminary part motivates a new ranking scheme, surveys prior work on effic
 ```{include} /_includes/abstracts/03_ranking.md
 :parser: myst_parser.sphinx_
 ```
+
+---
+
+#### Part II: Basic IRT
 
 **[4 IRT: Mathematical Models.](/preliminary/04_mathematical_models.md)**
 ```{include} /_includes/abstracts/04_mathematical_models.md
@@ -36,6 +46,10 @@ The Preliminary part motivates a new ranking scheme, surveys prior work on effic
 ```{include} /_includes/abstracts/07_goodness_of_fit.md
 :parser: myst_parser.sphinx_
 ```
+
+---
+
+#### Part III: Extensions
 
 **[8 Extension: Ranking Spread.](/preliminary/08_ranking_uncertainty_quantification.md)**
 ```{include} /_includes/abstracts/08_ranking_uncertainty_quantification.md

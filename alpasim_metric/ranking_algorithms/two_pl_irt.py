@@ -1,14 +1,14 @@
 """2PL Item Response Theory ranking via Pyro variational inference.
 
-Extends the 1PL (Rasch) model with a per-item discrimination ``a_n``,
+Extends the 1PL (Rasch) model with a per-item discrimination a_n,
 giving the standard 2PL likelihood
 
     P(correct | s, n) = sigmoid(a_n * (theta_s - b_n)).
 
-``a_n`` must be positive, so it is sampled in log space: the model
-samples ``log_a_n`` from a Normal and exponentiates inside the
+a_n must be positive, so it is sampled in log space: the model
+samples log_a_n from a Normal and exponentiates inside the
 likelihood. The guide therefore puts a mean-field Normal on
-``log_a_n``; the implied posterior on ``a_n`` is LogNormal.
+log_a_n; the implied posterior on a_n is LogNormal.
 """
 
 from __future__ import annotations
@@ -68,8 +68,8 @@ class TwoPLIrt(RankingAlgorithm):
         """Rank subjects using a 2PL IRT model.
 
         Continuous scores are binarized before fitting: pass = score >=
-        threshold. Each item gets its own discrimination ``a_n``, sampled
-        in log space so the implied posterior on ``a_n`` is LogNormal.
+        threshold. Each item gets its own discrimination a_n, sampled
+        in log space so the implied posterior on a_n is LogNormal.
 
         Args:
             threshold: Binarization cutoff for pass/fail responses.
@@ -92,7 +92,7 @@ class TwoPLIrt(RankingAlgorithm):
             clip_norm: Per-step gradient-norm clip applied by ClippedAdam.
                 Guards against the rare exploding-gradient draws that an
                 unlucky discrimination sample can produce when
-                ``a_n * (theta - b)`` spikes.
+                a_n * (theta - b) spikes.
             average_iterate_tail_percentage: If set in (0, 1], take the
                 iterate average of the surfaced guide params over the
                 last fraction of epochs instead of snapshotting the
@@ -133,9 +133,9 @@ class TwoPLIrt(RankingAlgorithm):
 
         Returns subjects in best-first order. Difficulties and
         per-item discriminations are in caller-provided item_ids order.
-        Discriminations are reported on the natural ``a_n`` scale (not
-        log space) via ``RankingResult.discriminations`` /
-        ``discrimination_uncertainty``.
+        Discriminations are reported on the natural a_n scale (not
+        log space) via RankingResult.discriminations /
+        discrimination_uncertainty.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "

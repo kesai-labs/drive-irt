@@ -6,10 +6,18 @@ The latent rate is
 
     lambda_{s, n} = exp(b_n - theta_s)
 
-so higher ability ``theta`` shrinks the rate and higher difficulty ``b``
-inflates it. Counts then follow ``Poisson(lambda)``. The zero-count case
-is a regular Poisson outcome with probability ``exp(-lambda)``, so no
+so higher ability theta shrinks the rate and higher difficulty b
+inflates it. Counts then follow Poisson(lambda). The zero-count case
+is a regular Poisson outcome with probability exp(-lambda), so no
 censoring branch is needed.
+
+Equal-route-length assumption: the design (docs/preliminary/09_unbounded_response.md)
+formulates the rate as mu_{s,n} = L_n * exp(b_n - theta_s) with route
+length L_n as a Poisson exposure offset. This implementation drops
+L_n, which is equivalent to assuming all routes have equal length
+(any constant length is absorbed into b_n without changing rankings).
+The route_lengths argument to fit is reserved for the variable-
+length extension and currently raises if provided.
 """
 
 from __future__ import annotations
@@ -114,6 +122,7 @@ class PoissonIrt(RankingAlgorithm):
         response_matrix: jt.Float[npt.NDArray, "S N"],
         subject_ids: list[str],
         item_ids: list[str],
+        route_lengths: jt.Float[npt.NDArray, " N"] | None = None,
     ) -> RankingResult:
         """Fit Poisson IRT and rank subjects by latent ability.
 
@@ -123,7 +132,17 @@ class PoissonIrt(RankingAlgorithm):
         (highest theta = fewest expected infractions). Difficulties are
         in caller-provided item_ids order. Both score_uncertainty and
         difficulty_uncertainty are populated from the Pyro guide.
+
+        route_lengths is reserved for the variable-exposure extension
+        (mu = L_n * exp(b_n - theta_s)) and must be None for now: this
+        implementation assumes all routes have equal length, so a length
+        offset would only rescale b_n without changing the ranking.
         """
+        if route_lengths is not None:
+            raise NotImplementedError(
+                "route_lengths is not yet supported. Poisson IRT currently "
+                "assumes equal-length routes; pass route_lengths=None."
+            )
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
             f"({len(subject_ids)}, {len(item_ids)})"

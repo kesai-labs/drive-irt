@@ -1,8 +1,8 @@
 """Zero-and-one-inflated Beta-1PL IRT for continuous responses with 0/1 spikes.
 
-Same latent ranking structure as ``beta_irt.py`` (per-subject ability
-``theta_s``, per-item difficulty ``b_n``, mean ``mu = sigmoid(theta_s -
-b_n)``), but the likelihood is a hierarchical Ospina-Ferrari (2010)
+Same latent ranking structure as beta_irt.py (per-subject ability
+theta_s, per-item difficulty b_n, mean mu = sigmoid(theta_s -
+b_n)), but the likelihood is a hierarchical Ospina-Ferrari (2010)
 ZOIB mixture with separate spikes at 0 and 1:
 
     P(X = 0)              = pi0_n
@@ -19,7 +19,7 @@ everywhere) or fitting the interior (smooth, but mis-fits the spikes);
 separating both spikes removes that conflict and removes the downstream
 inflation bias on theta and b.
 
-``phi``, ``pi0`` and ``pi1`` are all per-item vectors of length N,
+phi, pi0 and pi1 are all per-item vectors of length N,
 matching the spirit of Beta3-IRT's per-item gamma.
 """
 
@@ -56,10 +56,10 @@ log = logging.getLogger(__name__)
 class ZoiBetaIrtResult(BetaIrtResult):
     """Result for ZOIB-Beta-1PL: BetaIrtResult plus per-item pi0 / pi1.
 
-    pi0 and pi1 cannot share ``discriminations`` with phi, so they are
-    always carried as length-N arrays (one probability per item) on the
-    result. They are persisted as ``pi0.csv`` / ``pi1.csv`` keyed by
-    item_id.
+    pi0 and pi1 are always carried as length-N arrays (one probability
+    per item) on the result. They are persisted as pi0.csv /
+    pi1.csv keyed by item_id. phi rides on precision, inherited
+    from BetaIrtResult.
     """
 
     pi0_loc: jt.Float[npt.NDArray, " N"] | None = None
@@ -149,9 +149,9 @@ class ZoiBetaIrt(RankingAlgorithm):
     ) -> None:
         """Rank subjects using a zero-and-one-inflated Beta IRT model.
 
-        Args mirror ``beta_irt.BetaIrt``. The Beta branch's mean is
+        Args mirror beta_irt.BetaIrt. The Beta branch's mean is
         sigmoid(theta - b); two boundary branches carry per-item zero
-        and one inflation probabilities (``pi0``, ``pi1``) sampled in
+        and one inflation probabilities (pi0, pi1) sampled in
         logit space under fixed Normal(0, 1) priors. The mixture
         follows Ospina-Ferrari: pi1 is conditional on not being a zero,
         so pi0 and pi1 are each free in (0, 1) without a joint simplex
@@ -160,7 +160,7 @@ class ZoiBetaIrt(RankingAlgorithm):
         Args:
             epochs: SVI iterations.
             lr: Initial Adam learning rate.
-            lr_decay: ClippedAdam ``lrd`` (per-step lr_t = lr * lrd**t).
+            lr_decay: ClippedAdam lrd (per-step lr_t = lr * lrd**t).
             priors: "vague" or "hierarchical" on theta and b. Same recipe
                 as 1PL / Beta-1PL: vague uses Normal(0, 1) on ability and
                 Normal(0, 1e3) on difficulty; hierarchical adds a
@@ -206,9 +206,9 @@ class ZoiBetaIrt(RankingAlgorithm):
         """Fit zero-and-one-inflated Beta-1PL and rank subjects by latent ability.
 
         Returns subjects best-first. Difficulties are in caller-provided
-        item order. Per-item phi rides on
-        ``ZoiBetaIrtResult.discriminations``; pi0 and pi1 land on
-        ``pi0_loc`` / ``pi0_scale`` / ``pi1_loc`` / ``pi1_scale``.
+        item order. Per-item phi rides on ZoiBetaIrtResult.precision;
+        pi0 and pi1 land on pi0_loc / pi0_scale / pi1_loc /
+        pi1_scale.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -284,18 +284,17 @@ class ZoiBetaIrt(RankingAlgorithm):
         )
         best_loss = -float(log_lik.sum())
 
-        # Surface the per-item phi posterior on discriminations
-        # (matches Beta3 / BetaIrt convention).
-        discriminations = phi_loc.astype(np.float32)
-        discrimination_uncertainty = phi_scale.astype(np.float32)
+        # Surface the per-item phi posterior on RankingResult.precision
+        # (matches BetaIrt).
+        precision = phi_loc.astype(np.float32)
+        precision_uncertainty = phi_scale.astype(np.float32)
         log.info(
             f"ZoiBetaIrt fitted per-item phi: "
-            f"mean loc={float(discriminations.mean()):.4f}, "
-            f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
+            f"mean loc={float(precision.mean()):.4f}, "
+            f"mean scale={float(precision_uncertainty.mean()):.4f}"
         )
 
-        # pi0 / pi1 cannot share the discriminations slot, so always
-        # surface them as length-N arrays on the typed result.
+        # pi0 / pi1 are surfaced as length-N arrays on the typed result.
         pi0_loc_out = pi0_loc.astype(np.float32)
         pi0_scale_out = pi0_scale.astype(np.float32)
         pi1_loc_out = pi1_loc.astype(np.float32)
@@ -320,8 +319,8 @@ class ZoiBetaIrt(RankingAlgorithm):
             difficulties=diff.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
             difficulty_uncertainty=diff_std.astype(np.float32),
-            discriminations=discriminations,
-            discrimination_uncertainty=discrimination_uncertainty,
+            precision=precision,
+            precision_uncertainty=precision_uncertainty,
             best_loss=best_loss,
             pi0_loc=pi0_loc_out,
             pi0_scale=pi0_scale_out,
@@ -619,7 +618,7 @@ def _emit_likelihood(
     _ONE_CUTOFF. Beta concentrations are lower-clamped so the log-pdf
     stays finite even on extreme draws. pyro.factor adds the summed
     log-lik to the trace's joint density, which is what SVI consumes;
-    ``data`` is constant across SVI steps so no obs= marker is needed.
+    data is constant across SVI steps so no obs= marker is needed.
     """
     mu = torch.sigmoid(theta.unsqueeze(-1) - diff.unsqueeze(-2))
     phi = log_phi.exp().unsqueeze(-2)  # [..., N] -> [..., 1, N]

@@ -1,4 +1,4 @@
-"""HTML helpers for pandas ``Styler`` tables embedded in reports."""
+"""HTML helpers for pandas Styler tables embedded in reports."""
 
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ _TABLE_ID_RE = re.compile(r'id="(T_[0-9a-f]+)"')
 
 @beartype
 def sortable_html(styler: Styler) -> str:
-    """Render a ``Styler`` to HTML with visible cell borders and click-to-sort columns.
+    """Render a Styler to HTML with visible cell borders and click-to-sort columns.
 
     Adds 1px grey borders on every cell (so rows and columns are visually
     separated), a sort indicator glyph after each column header, and a
@@ -99,12 +99,12 @@ def sortable_html(styler: Styler) -> str:
     same header twice toggles ascending/descending.
 
     Args:
-        styler: pandas ``Styler``. Existing ``set_table_styles`` rules are
+        styler: pandas Styler. Existing set_table_styles rules are
             preserved; the ones added here do not overwrite them.
 
     Returns:
-        Self-contained HTML ready to write to a ``.html`` file or embed via
-        MyST ``{raw} html :file: ...``.
+        Self-contained HTML ready to write to a .html file or embed via
+        MyST {raw} html :file: ....
     """
     styler = styler.set_table_styles(_BASE_TABLE_STYLES, overwrite=False)
     html = styler.to_html()

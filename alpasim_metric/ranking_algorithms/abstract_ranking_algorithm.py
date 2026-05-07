@@ -41,14 +41,14 @@ class RankingResult:
             or None.
         best_loss: Negative log-likelihood at the fitted point estimates.
             Set by IRT-family fits; None for closed-form baselines.
-            Persisted as ``loss.txt``.
+            Persisted as loss.txt.
 
-    Subclasses (one per IRT-family algorithm) extend ``save`` / ``load``
-    to round-trip extra posterior parameters (phi, gamma, pi0, pi1, ...)
-    that do not fit on the common subject / item grid. The base
-    ``load`` classmethod uses ``cls(**cls._base_kwargs(directory))`` so
-    a subclass that overrides ``_base_kwargs`` to add its extras gets
-    typed loading for free.
+    Subclasses (one per IRT-family algorithm) extend save / load
+    to round-trip extra posterior parameters (precision, pi0, pi1, ...)
+    that do not fit on the common subject / item grid. The base load
+    classmethod uses cls(**cls._base_kwargs(directory)) so a subclass
+    that overrides _base_kwargs to add its extras gets typed loading
+    for free.
     """
 
     subject_ids: list[str]
@@ -67,7 +67,7 @@ class RankingResult:
         Subject scores go to ranking.csv, item difficulties to
         item_params.csv. Uncertainty arrays, when present, are written
         as score_std / difficulty_std columns; when None, those columns
-        are omitted. ``best_loss``, when set, is written as ``loss.txt``.
+        are omitted. best_loss, when set, is written as loss.txt.
         """
         # Create the output directory (and any missing parents) so the
         # caller can pass a fresh path.
@@ -105,8 +105,8 @@ class RankingResult:
     def _base_kwargs(cls, directory: Path) -> dict[str, Any]:
         """Read the common files (ranking.csv, item_params.csv, loss.txt).
 
-        Returned dict can be passed straight to ``cls(**kwargs)``.
-        Subclasses override and call ``super()._base_kwargs(directory)``
+        Returned dict can be passed straight to cls(**kwargs).
+        Subclasses override and call super()._base_kwargs(directory)
         to extend with their own extras (phi, gamma, pi0, pi1, ...).
         """
         directory = Path(directory)
@@ -151,9 +151,9 @@ class RankingResult:
     def load(cls, directory: Path) -> RankingResult:
         """Reconstruct a RankingResult from the files written by save().
 
-        Subclass-aware: ``BetaIrtResult.load(dir)`` returns a typed
-        ``BetaIrtResult`` with phi populated, etc., because each subclass
-        extends ``_base_kwargs``.
+        Subclass-aware: BetaIrtResult.load(dir) returns a typed
+        BetaIrtResult with phi populated, etc., because each subclass
+        extends _base_kwargs.
         """
         return cls(**cls._base_kwargs(directory))
 
@@ -161,10 +161,10 @@ class RankingResult:
 class RankingAlgorithm(ABC):
     """Base class that all ranking algorithms must subclass.
 
-    Subclasses set ``RESULT_CLS`` to the matching ``RankingResult``
-    subclass that ``fit`` returns. Callers that load runs without
+    Subclasses set RESULT_CLS to the matching RankingResult
+    subclass that fit returns. Callers that load runs without
     knowing the algo's concrete result class (e.g. multi-algo
-    diagnostics notebooks) can dispatch via ``algo_cls.RESULT_CLS.load``.
+    diagnostics notebooks) can dispatch via algo_cls.RESULT_CLS.load.
     """
 
     RESULT_CLS: ClassVar[type[RankingResult]] = RankingResult

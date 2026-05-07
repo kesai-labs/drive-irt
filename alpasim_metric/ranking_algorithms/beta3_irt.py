@@ -29,25 +29,43 @@ log = logging.getLogger(__name__)
 class Beta3IrtResult(RankingResult):
     """RankingResult specialization for Beta3-IRT.
 
-    Empty subclass: per-item gamma_n rides on
-    ``RankingResult.discriminations`` (matching 2PL's convention), so no
+    Empty subclass: per-item discrimination alpha_n rides on
+    RankingResult.discriminations (matching 2PL's convention), so no
     extra fields are needed. Kept as a named type so typed loaders can
-    dispatch via ``Beta3IrtResult.load(dir)``.
+    dispatch via Beta3IrtResult.load(dir).
     """
 
 
 _EPS = 1e-6
-# Surfaced guide params eligible for tail averaging. gamma_loc /
-# gamma_scale are surfaced because the discrimination posterior moves
+# Paper-faithful Normal(1, 1) prior on the per-item discrimination
+# exponent alpha_n (the AISTATS paper calls this gamma; we call it
+# alpha to match this codebase's docs convention). Hardcoded because
+# every prior run on this codebase has used the AISTATS recipe; nudging
+# this would be an ablation, not a routine config knob, and is easier
+# to do by editing here than by threading two Hydra args through every
+# call site.
+_ALPHA_PRIOR_LOC = 1.0
+_ALPHA_PRIOR_SCALE = 1.0
+# Surfaced guide params eligible for tail averaging. alpha_loc /
+# alpha_scale are surfaced because the discrimination posterior moves
 # slowly under the Beta likelihood and benefits from tail averaging.
 _SURFACED = (
     "theta_loc",
     "theta_scale",
-    "delta_loc",
-    "delta_scale",
-    "gamma_loc",
-    "gamma_scale",
+    "beta_loc",
+    "beta_scale",
+    "alpha_loc",
+    "alpha_scale",
 )
+# Local / global parameter split mirroring the reference Hierarchy_SVI
+# protocol in yc14600/beta3_IRT. The per-cell expectation
+# E[X | theta, beta] is sensitive to (theta, beta), and the reference
+# updates that block local_iter times for every one update of the
+# per-item discrimination alpha. Guides land in `local` if they own a
+# block of theta or beta parameters, in `global` if they own the
+# discrimination block.
+_LOCAL_PARAMS = ("theta_loc", "theta_scale", "beta_loc", "beta_scale")
+_GLOBAL_PARAMS = ("alpha_loc", "alpha_scale")
 
 
 class Beta3Irt(RankingAlgorithm):
@@ -55,15 +73,16 @@ class Beta3Irt(RankingAlgorithm):
 
     Continuous scores in (0, 1) are modelled directly. Following the
     AISTATS paper's reference implementation (yc14600/beta3_IRT), each
-    theta_s gets a uniform Beta(1, 1) prior and each delta_n gets a
-    data-informed Beta(sum_s(1 - r_sn), sum_s(r_sn)) prior whose mean
-    is the per-item average error rate. The discrimination exponent
-    gamma is a per-item vector gamma_n, one per item, matching the
-    paper's recipe.
+    theta_s gets a uniform Beta(1, 1) prior and each difficulty beta_n
+    gets a data-informed Beta(sum_s(1 - r_sn), sum_s(r_sn)) prior whose
+    mean is the per-item average error rate. The discrimination
+    exponent alpha_n is a per-item vector, one per item, matching the
+    paper's recipe (the paper calls this exponent gamma; we follow this
+    codebase's docs convention and use alpha).
 
     Attributes:
-        RESULT_CLS: Typed result class returned by ``fit`` and used by
-            ``RESULT_CLS.load(dir)`` to deserialize a run.
+        RESULT_CLS: Typed result class returned by fit and used by
+            RESULT_CLS.load(dir) to deserialize a run.
 
     Args:
         epochs: Number of SVI iterations.
@@ -89,13 +108,19 @@ class Beta3Irt(RankingAlgorithm):
             lowest-ELBO step is just the luckiest noise draw under
             stochastic ELBO. Typical values: 0.1-0.2. None preserves
             py-irt's best-loss snapshot.
-        gamma_prior_loc: Prior mean shared by every gamma_n. The paper's
-            recipe is 1.0; positive prior mean breaks the (theta, delta,
-            gamma) sign symmetry. Set gamma_prior_scale very small to
-            effectively pin gamma at this value.
-        gamma_prior_scale: Prior std of the discrimination exponent
-            under Normal(gamma_prior_loc, gamma_prior_scale). Must be
-            > 0; the paper uses 1.0.
+        local_iter: Per outer epoch, run this many SVI steps that update
+            only `_LOCAL_PARAMS` (theta and beta) before running one
+            SVI step that updates only `_GLOBAL_PARAMS` (alpha). Mirrors
+            yc14600/beta3_IRT's Hierarchy_SVI(local_iter=..., n_iter=...)
+            protocol: theta and beta need many updates to converge from
+            their near-uniform init while alpha settles fast from its
+            prior mean of 1, so joint SVI under-trains theta / beta on
+            data with weak per-subject signal. Set to 1 for plain joint
+            SVI.
+
+    The discrimination exponent alpha_n carries a fixed Normal(1, 1)
+    prior (paper recipe); see the module-level _ALPHA_PRIOR_* constants
+    if you ever need to ablate it.
     """
 
     RESULT_CLS = Beta3IrtResult
@@ -113,13 +138,8 @@ class Beta3Irt(RankingAlgorithm):
         vectorize_particles: bool,
         clip_norm: float,
         average_iterate_tail_percentage: float | None,
-        gamma_prior_loc: float,
-        gamma_prior_scale: float,
+        local_iter: int,
     ) -> None:
-        if gamma_prior_scale <= 0.0:
-            raise ValueError(
-                f"gamma_prior_scale must be > 0, got {gamma_prior_scale!r}"
-            )
         if average_iterate_tail_percentage is not None and not (
             0.0 < average_iterate_tail_percentage <= 1.0
         ):
@@ -127,6 +147,8 @@ class Beta3Irt(RankingAlgorithm):
                 "average_iterate_tail_percentage must be in (0, 1] or None, "
                 f"got {average_iterate_tail_percentage!r}"
             )
+        if local_iter < 1:
+            raise ValueError(f"local_iter must be >= 1, got {local_iter}")
         self.epochs = epochs
         self.lr = lr
         self.lr_decay = lr_decay
@@ -137,8 +159,7 @@ class Beta3Irt(RankingAlgorithm):
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
-        self.gamma_prior_loc = gamma_prior_loc
-        self.gamma_prior_scale = gamma_prior_scale
+        self.local_iter = local_iter
 
     @jt.jaxtyped(typechecker=beartype)
     def fit(
@@ -177,23 +198,22 @@ class Beta3Irt(RankingAlgorithm):
             device=dev,
         )
 
-        # Data-informed Beta prior on delta_n: alpha_n = sum_s(1 - r_sn),
-        # beta_n = sum_s(r_sn). Prior mean = mean error rate on item n.
-        # Mirrors the reference impl's `Beta(sum(1-x), sum(x))` on delta.
-        # The data clip above keeps every entry in [eps, 1-eps], so both
-        # alpha and beta stay strictly positive even on all-pass / all-fail
-        # columns and the Beta is non-degenerate.
-        delta_prior_alpha = (1.0 - data).sum(dim=0)
-        delta_prior_beta = data.sum(dim=0)
+        # Data-informed Beta prior on beta_n (difficulty):
+        # concentration1 = sum_s(1 - r_sn), concentration0 = sum_s(r_sn).
+        # Prior mean = mean error rate on item n. Mirrors the reference
+        # impl's `Beta(sum(1-x), sum(x))` on the difficulty. The data
+        # clip above keeps every entry in [eps, 1-eps], so both
+        # concentrations stay strictly positive even on all-pass /
+        # all-fail columns and the Beta is non-degenerate.
+        beta_prior_c1 = (1.0 - data).sum(dim=0)
+        beta_prior_c0 = data.sum(dim=0)
 
         model_fn, guide_fn = _build_model(
             S,
             N,
             dev,
-            delta_prior_alpha,
-            delta_prior_beta,
-            self.gamma_prior_loc,
-            self.gamma_prior_scale,
+            beta_prior_c1,
+            beta_prior_c0,
         )
 
         # ClippedAdam: plain Adam (matches the original Beta3-IRT recipe)
@@ -225,7 +245,20 @@ class Beta3Irt(RankingAlgorithm):
         sum_params: dict[str, torch.Tensor] = {}
         tail_count = 0
         for epoch in range(self.epochs):
+            # Reference (yc14600/beta3_IRT, Beta_IRT.fit): per outer
+            # iteration, run local_iter SVI updates with the
+            # discrimination block frozen, then one update with the
+            # theta and beta block frozen. Toggling requires_grad on
+            # the underlying leaf tensor stops Adam from stepping that
+            # parameter while keeping it in the model and guide forward
+            # pass, so the ELBO stays well-defined.
+            _set_grad_enabled(_GLOBAL_PARAMS, False)
+            for _ in range(self.local_iter):
+                svi.step(data)
+            _set_grad_enabled(_GLOBAL_PARAMS, True)
+            _set_grad_enabled(_LOCAL_PARAMS, False)
             loss = svi.step(data)
+            _set_grad_enabled(_LOCAL_PARAMS, True)
 
             if loss < best_loss:
                 best_loss = loss
@@ -273,16 +306,16 @@ class Beta3Irt(RankingAlgorithm):
             final_params = best_params
             final_best_loss = float(best_loss)
 
-        # Surface the per-item gamma_n posterior on
+        # Surface the per-item alpha_n posterior on
         # Beta3IrtResult.discriminations (matching 2PL's convention).
-        # gamma lives on the real line, so no transform; the posterior
-        # std is gamma_scale.
-        discriminations = final_params["gamma_loc"].numpy().astype(np.float32)
+        # alpha lives on the real line, so no transform; the posterior
+        # std is alpha_scale.
+        discriminations = final_params["alpha_loc"].numpy().astype(np.float32)
         discrimination_uncertainty = (
-            final_params["gamma_scale"].numpy().astype(np.float32)
+            final_params["alpha_scale"].numpy().astype(np.float32)
         )
         log.info(
-            f"Beta3-IRT fitted per-item gamma: "
+            f"Beta3-IRT fitted per-item alpha: "
             f"mean loc={float(discriminations.mean()):.4f}, "
             f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
         )
@@ -290,15 +323,15 @@ class Beta3Irt(RankingAlgorithm):
         # Point estimates: push the posterior means through sigmoid to
         # land back in the (0, 1) space the model uses.
         abilities = torch.sigmoid(final_params["theta_loc"]).numpy()
-        difficulty = torch.sigmoid(final_params["delta_loc"]).numpy()
+        difficulty = torch.sigmoid(final_params["beta_loc"]).numpy()
 
-        # Posterior std. theta and delta live in logit space (pre-sigmoid
+        # Posterior std. theta and beta live in logit space (pre-sigmoid
         # Normal). Propagate to the (0, 1) display space via the delta
         # method: std(sigmoid(x)) ~= sigmoid(x) * (1 - sigmoid(x)) * std(x).
         theta_scale = final_params["theta_scale"].numpy()
-        delta_scale = final_params["delta_scale"].numpy()
+        beta_scale = final_params["beta_scale"].numpy()
         ability_std = (abilities * (1.0 - abilities) * theta_scale).astype(np.float32)
-        difficulty_std = (difficulty * (1.0 - difficulty) * delta_scale).astype(
+        difficulty_std = (difficulty * (1.0 - difficulty) * beta_scale).astype(
             np.float32
         )
 
@@ -318,21 +351,37 @@ class Beta3Irt(RankingAlgorithm):
         )
 
 
+def _set_grad_enabled(names: tuple[str, ...], enabled: bool) -> None:
+    """Toggle requires_grad on the underlying unconstrained leaf tensors.
+
+    `pyro.param(name)` returns a (possibly non-leaf) constrained tensor
+    when `constraint=` is set; the actual leaf that the optimizer steps
+    is exposed via `pyro.get_param_store().named_parameters()`. Touching
+    requires_grad on that leaf is enough to make Adam skip the parameter
+    on backward (param.grad stays None, optimizer ignores it) while
+    leaving the parameter in the model and guide forward pass.
+    """
+    store = pyro.get_param_store()
+    targets = set(names)
+    for name, param in store.named_parameters():
+        if name in targets:
+            param.requires_grad_(enabled)
+
+
 def _build_model(
     S: int,
     N: int,
     dev: torch.device,
-    delta_prior_alpha: torch.Tensor,
-    delta_prior_beta: torch.Tensor,
-    gamma_prior_loc: float,
-    gamma_prior_scale: float,
+    beta_prior_c1: torch.Tensor,
+    beta_prior_c0: torch.Tensor,
 ) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
     """Beta3-IRT model and guide.
 
     Matches the AISTATS paper's reference implementation: uniform
     Beta(1, 1) on each theta_s, a data-informed Beta(failures, successes)
-    on each delta_n, and a Normal(gamma_prior_loc, gamma_prior_scale)
-    per-item prior on the discrimination exponent gamma_n.
+    on each beta_n (difficulty), and a Normal(_ALPHA_PRIOR_LOC,
+    _ALPHA_PRIOR_SCALE) per-item prior on the discrimination exponent
+    alpha_n.
     """
 
     def model(data: torch.Tensor) -> None:
@@ -340,79 +389,74 @@ def _build_model(
             "theta",
             dist.Beta(torch.ones(S, device=dev), torch.ones(S, device=dev)).to_event(1),
         )
-        delta = pyro.sample(
-            "delta",
-            dist.Beta(delta_prior_alpha, delta_prior_beta).to_event(1),
+        beta = pyro.sample(
+            "beta",
+            dist.Beta(beta_prior_c1, beta_prior_c0).to_event(1),
         )
-        gamma = _sample_gamma(dev, N, gamma_prior_loc, gamma_prior_scale)
-        _emit_likelihood(theta, delta, gamma, data)
+        alpha = _sample_alpha(dev, N)
+        _emit_likelihood(theta, beta, alpha, data)
 
     def guide(data: torch.Tensor) -> None:
         _logit_normal_guide(S, N, dev)
-        _gamma_guide(dev, N, gamma_prior_loc)
+        _alpha_guide(dev, N)
 
     return model, guide
 
 
-def _sample_gamma(
-    dev: torch.device,
-    N: int,
-    gamma_prior_loc: float,
-    gamma_prior_scale: float,
-) -> torch.Tensor:
-    """Sample a length-N iid Normal vector gamma_n under the prior."""
-    loc = torch.tensor(gamma_prior_loc, device=dev)
-    scale = torch.tensor(gamma_prior_scale, device=dev)
+def _sample_alpha(dev: torch.device, N: int) -> torch.Tensor:
+    """Sample a length-N iid Normal vector alpha_n under the fixed prior."""
+    loc = torch.tensor(_ALPHA_PRIOR_LOC, device=dev)
+    scale = torch.tensor(_ALPHA_PRIOR_SCALE, device=dev)
     return pyro.sample(
-        "gamma",
+        "alpha",
         dist.Normal(loc, scale).expand([N]).to_event(1),
     )
 
 
-def _gamma_guide(dev: torch.device, N: int, gamma_prior_loc: float) -> None:
+def _alpha_guide(dev: torch.device, N: int) -> None:
     """Mean-field Normal posterior on the per-item discrimination vector.
 
-    Initializing gamma_loc at the prior mean lets the posterior settle
+    Initializing alpha_loc at the prior mean lets the posterior settle
     near the paper's gamma = 1 starting point and keeps the (theta,
-    delta, gamma) sign-symmetry broken from epoch 0. The 0.974 scale
-    init mirrors the reference impl's ``softplus(0.5)`` on ``qa.scale``;
-    a wider init helps the optimizer escape the gamma = 1 basin when the
-    data prefer a different slope.
+    beta, alpha) sign-symmetry broken from epoch 0. The 0.974 scale
+    init mirrors the reference impl's softplus(0.5) on qa.scale;
+    a wider init helps the optimizer escape the alpha = 1 basin when
+    the data prefer a different slope.
     """
     init_scale = float(torch.nn.functional.softplus(torch.tensor(0.5)))
-    gamma_loc = pyro.param("gamma_loc", torch.full((N,), gamma_prior_loc, device=dev))
-    gamma_scale = pyro.param(
-        "gamma_scale",
+    alpha_loc = pyro.param("alpha_loc", torch.full((N,), _ALPHA_PRIOR_LOC, device=dev))
+    alpha_scale = pyro.param(
+        "alpha_scale",
         torch.full((N,), init_scale, device=dev),
         constraint=dist.constraints.positive,
     )
-    pyro.sample("gamma", dist.Normal(gamma_loc, gamma_scale).to_event(1))
+    pyro.sample("alpha", dist.Normal(alpha_loc, alpha_scale).to_event(1))
 
 
 def _emit_likelihood(
     theta: torch.Tensor,
-    delta: torch.Tensor,
-    gamma: torch.Tensor,
+    beta: torch.Tensor,
+    alpha: torch.Tensor,
     data: torch.Tensor,
 ) -> None:
     """Beta likelihood with per-item discrimination exponent.
 
-    `gamma` is broadcast to match the (..., S, N) ratio shape: a
+    `alpha` is broadcast to match the (..., S, N) ratio shape: a
     per-item [..., N] vector is unsqueezed once to a [1, N] tail so each
-    item gets its own slope. Lower-clamps the post-power concentrations
-    strictly positive; the (_EPS, 1 - _EPS) clipping on theta and delta
-    caps the pre-power ratio at (1 - _EPS) / _EPS.
+    item gets its own slope. Lower-clamps the post-power Beta
+    concentrations strictly positive; the (_EPS, 1 - _EPS) clipping on
+    theta and beta caps the pre-power ratio at (1 - _EPS) / _EPS.
     """
     t = theta.unsqueeze(-1).clamp(_EPS, 1 - _EPS)  # [..., S, 1]
-    d = delta.unsqueeze(-2).clamp(_EPS, 1 - _EPS)  # [..., 1, N]
-    g = gamma.unsqueeze(-2)  # [..., N] -> [..., 1, N]
-    alpha = (t / d).pow(g).clamp(min=_EPS)
-    beta = ((1 - t) / (1 - d)).pow(g).clamp(min=_EPS)
-    pyro.sample("obs", dist.Beta(alpha, beta).to_event(2), obs=data)
+    b = beta.unsqueeze(-2).clamp(_EPS, 1 - _EPS)  # [..., 1, N]
+    a = alpha.unsqueeze(-2)  # [..., N] -> [..., 1, N]
+    c1 = (t / b).pow(a).clamp(min=_EPS)
+    c0 = ((1 - t) / (1 - b)).pow(a).clamp(min=_EPS)
+    pyro.sample("obs", dist.Beta(c1, c0).to_event(2), obs=data)
 
 
 def _logit_normal_guide(S: int, N: int, dev: torch.device) -> None:
-    """Mean-field logit-Normal posterior on theta and delta.
+    """Mean-field logit-Normal posterior on theta and beta.
 
     The per-subject and per-item params land in `_SURFACED` for tail
     averaging.
@@ -430,16 +474,16 @@ def _logit_normal_guide(S: int, N: int, dev: torch.device) -> None:
             [dist.transforms.SigmoidTransform()],
         ),
     )
-    delta_loc = pyro.param("delta_loc", torch.randn(N, device=dev) * 0.01)
-    delta_scale = pyro.param(
-        "delta_scale",
+    beta_loc = pyro.param("beta_loc", torch.randn(N, device=dev) * 0.01)
+    beta_scale = pyro.param(
+        "beta_scale",
         torch.nn.functional.softplus(torch.ones(N, device=dev)),
         constraint=dist.constraints.positive,
     )
     pyro.sample(
-        "delta",
+        "beta",
         dist.TransformedDistribution(
-            dist.Normal(delta_loc, delta_scale).to_event(1),
+            dist.Normal(beta_loc, beta_scale).to_event(1),
             [dist.transforms.SigmoidTransform()],
         ),
     )

@@ -1,11 +1,11 @@
 """Canonical 1PL Beta-IRT and Poisson-IRT synthetic datasets.
 
 The first thing to reach for when sanity-checking an IRT-flavor model
-on data it was theoretically designed to fit. ``mode="beta"`` draws
+on data it was theoretically designed to fit. mode="beta" draws
 strictly inside (0, 1) so the Beta likelihood is finite at every cell
 (no boundary spikes from gamma-ratio underflow). For the boundary-
 hugging Beta3 stress test with zero / one inflation, use
-``ZeroOneInflatedSyntheticDataset``.
+ZeroOneInflatedSyntheticDataset.
 """
 
 from __future__ import annotations
@@ -33,16 +33,16 @@ class IRTSyntheticDataset(SyntheticDatasetBase):
     ) -> None:
         """Canonical 1PL Beta-IRT or Poisson-IRT synthetic dataset.
 
-        - ``"beta"`` (default): Uniform(-2, 2) abilities and difficulties,
-          ``mu = sigmoid(theta - b)``, response ``Beta(mu * phi,
-          (1 - mu) * phi)`` at ``phi = 10``. Cells stay strictly in
+        - "beta" (default): Uniform(-2, 2) abilities and difficulties,
+          mu = sigmoid(theta - b), response Beta(mu * phi,
+          (1 - mu) * phi) at phi = 10. Cells stay strictly in
           (0, 1).
-        - ``"poisson"``: Normal(0, 1) abilities and difficulties, count
-          response ``Poisson(exp(beta - theta))`` ("more = worse").
+        - "poisson": Normal(0, 1) abilities and difficulties, count
+          response Poisson(exp(beta - theta)) ("more = worse").
 
-        Ground truth lives at ``metas_dict["ground_truth"]["theta"]``
-        and ``["beta"]`` after ``load()`` (the ``"beta"`` key holds
-        ``b`` under ``mode="beta"``; same name for both modes so
+        Ground truth lives at metas_dict["ground_truth"]["theta"]
+        and ["beta"] after load() (the "beta" key holds
+        b under mode="beta"; same name for both modes so
         downstream notebooks read it uniformly).
         """
         if mode not in _IRT_MODES:

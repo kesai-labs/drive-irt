@@ -61,7 +61,7 @@ Chatbot Arena reports this and flags pairs as "statistically tied" when their ra
 
 ## Top-$k$ inclusion probability
 
-When the claim is a cut-point ("best planner", "top-3", "pass / fail") rather than a full ordering, the right summary is the probability that subject $s$ falls inside the cut:
+When the claim is a cut-point ("best driving policy", "top-3", "pass / fail") rather than a full ordering, the right summary is the probability that subject $s$ falls inside the cut:
 
 $$P(\mathrm{rank}_s \le k) = \frac{1}{B}\sum_b \mathbb{1}\big[r^{(b)}_s \le k\big].$$
 
@@ -164,7 +164,7 @@ Seed refits produce one ability vector per seed after linking. Treating the seed
 In priority order for the leaderboard:
 
 1. Per-subject rank CI (95%) from $B \ge 500$ item-bootstrap replicates on the SVI fit.
-2. Top-1 and top-3 inclusion probability for the headline "best planner" claim.
+2. Top-1 and top-3 inclusion probability for the headline "best driving policy" claim.
 3. Pairwise dominance matrix with Bonferroni over $S(S-1)/2$ pairs. Sharpest significance summary, matches Arena's practice.
 4. One simultaneous rank CI (Bonferroni on replicate quantiles, or KWW closed-form) whenever a claim is about the full leaderboard.
 5. Kendall's $W$ across bootstrap replicates and across seeds. If seed $W$ is smaller, the optimiser dominates.
