@@ -51,14 +51,22 @@ def _():
     from scipy.stats import spearmanr
 
     from alpasim_metric.common.help import setup_plot_style
-    from alpasim_metric.ranking_algorithms import RankingResult
+    from alpasim_metric.ranking_algorithms import (
+        Beta3Irt,
+        BetaIrt,
+        ZoiBeta3Irt,
+        ZoiBetaIrt,
+    )
 
     setup_plot_style()
     PROJECT_ROOT = Path(__file__).resolve().parents[3]
     return (
+        Beta3Irt,
+        BetaIrt,
         OmegaConf,
         PROJECT_ROOT,
-        RankingResult,
+        ZoiBeta3Irt,
+        ZoiBetaIrt,
         defaultdict,
         expit,
         instantiate,
@@ -70,15 +78,18 @@ def _():
 
 
 @app.cell
-def _():
+def _(Beta3Irt, BetaIrt, ZoiBeta3Irt, ZoiBetaIrt):
     # The four stochastic Beta-family fits this notebook scores. Order
-    # determines panel order in the predicted-vs-real grid below.
+    # determines panel order in the predicted-vs-real grid below. Each
+    # entry maps to the algo class so the loader below can dispatch via
+    # ``algo_cls.RESULT_CLS.load(job_dir)`` and read typed extras
+    # (gamma_loc, pi0_loc, ...) directly off the result.
     ALGOS = ["Beta", "Beta3", "ZIB", "ZOIB"]
     ALGO_TO_CLS = {
-        "Beta": "BetaIrt",
-        "Beta3": "Beta3Irt",
-        "ZIB": "ZoiBetaIrt",
-        "ZOIB": "ZoiBeta3Irt",
+        "Beta": BetaIrt,
+        "Beta3": Beta3Irt,
+        "ZIB": ZoiBetaIrt,
+        "ZOIB": ZoiBeta3Irt,
     }
     return ALGOS, ALGO_TO_CLS
 
@@ -103,41 +114,34 @@ def _(np):
 
 
 @app.cell
-def _(RankingResult, np, pd):
-    def _load_pi(job_dir, name, item_ids):
-        # ZIB / ZOIB persist per-item inflation posteriors as pi{0,1}.csv
-        # with an "__global__" sentinel for the global-scalar config.
-        # Returns either a 0-d np.float64 (global) or a length-N vector
-        # aligned to item_ids.
-        df = pd.read_csv(job_dir / f"{name}.csv")
-        if list(df["item_id"]) == ["__global__"]:
-            return float(df[f"{name}_loc"].iloc[0])
-        df = df.set_index("item_id").reindex(item_ids)
-        return df[f"{name}_loc"].to_numpy(dtype=np.float64)
+def _(np, pd):
+    def _load_pi(result, name, item_ids):
+        # ZIB / ZOIB carry per-item inflation posteriors as pi{0,1}_loc /
+        # pi{0,1}_scale arrays on the typed result, aligned with
+        # result.item_ids. Reindexed onto the dataset's item order.
+        arr = getattr(result, f"{name}_loc")
+        return (
+            pd.Series(arr, index=result.item_ids)
+            .reindex(item_ids)
+            .to_numpy(dtype=np.float64)
+        )
 
-    def _load_disc(job_dir, item_ids, fallback_path_name):
-        # Per-item gamma_n / phi_n rides on RankingResult.discriminations
-        # under per-item config; under global scalar the algorithm dumps
-        # gamma.txt / phi.txt with loc / scale lines.
-        result = RankingResult.load(job_dir)
+    def _load_disc(result, item_ids, scalar_field):
+        # Per-item gamma_n / phi_n rides on result.discriminations under
+        # per-item config; under the global override it lands on the
+        # named scalar field (``gamma_loc`` for Beta3 / ZOIB,
+        # ``phi_loc`` for Beta / ZIB). Defaults to 1.0 if both are None
+        # (legacy runs without the scalar).
         if result.discriminations is not None:
             return (
                 pd.Series(result.discriminations, index=result.item_ids)
                 .reindex(item_ids)
                 .to_numpy(dtype=np.float64)
             )
-        path = job_dir / f"{fallback_path_name}.txt"
-        if not path.exists():
-            return 1.0
-        kv = dict(
-            line.strip().split("=")
-            for line in path.read_text().splitlines()
-            if "=" in line
-        )
-        return float(kv["loc"])
+        val = getattr(result, scalar_field)
+        return 1.0 if val is None else float(val)
 
-    def _result_arrays(job_dir, subject_ids, item_ids):
-        result = RankingResult.load(job_dir)
+    def _result_arrays(result, subject_ids, item_ids):
         theta = (
             pd.Series(result.scores, index=result.subject_ids)
             .reindex(subject_ids)
@@ -183,28 +187,29 @@ def _(
     # Bucket jobs by algorithm class, build per-cell predictions per
     # seed, then average across seeds within each algorithm.
     _preds_by_algo: dict[str, list[np.ndarray]] = defaultdict(list)
-    _cls_to_algo = {cls: name for name, cls in ALGO_TO_CLS.items()}
+    _cls_to_algo = {cls.__name__: name for name, cls in ALGO_TO_CLS.items()}
     for _d in _job_dirs:
         _cfg = OmegaConf.load(_d / ".hydra" / "config.yaml")
-        _cls = _cfg.ranking_algorithms._target_.split(".")[-1]
-        if _cls not in _cls_to_algo:
+        _cls_name = _cfg.ranking_algorithms._target_.split(".")[-1]
+        if _cls_name not in _cls_to_algo:
             continue  # skip avg_epdms baseline; it has no per-cell prediction
-        _algo = _cls_to_algo[_cls]
-        _theta, _b = _result_arrays(_d, subject_ids, item_ids)
+        _algo = _cls_to_algo[_cls_name]
+        _result = ALGO_TO_CLS[_algo].RESULT_CLS.load(_d)
+        _theta, _b = _result_arrays(_result, subject_ids, item_ids)
         if _algo == "Beta":
             _x_pred = expit(_theta[:, None] - _b[None, :])
         elif _algo == "Beta3":
-            _gamma = _load_disc(_d, item_ids, "gamma")
+            _gamma = _load_disc(_result, item_ids, "gamma_loc")
             _x_pred = _beta3_mean(_theta, _b, _gamma)
         elif _algo == "ZIB":
-            _pi0 = _load_pi(_d, "pi0", item_ids)
+            _pi0 = _load_pi(_result, "pi0", item_ids)
             _mu = expit(_theta[:, None] - _b[None, :])
             _pi0_b = np.asarray(_pi0)[None, :] if np.ndim(_pi0) == 1 else _pi0
             _x_pred = (1.0 - _pi0_b) * _mu
         elif _algo == "ZOIB":
-            _gamma = _load_disc(_d, item_ids, "gamma")
-            _pi0 = _load_pi(_d, "pi0", item_ids)
-            _pi1 = _load_pi(_d, "pi1", item_ids)
+            _gamma = _load_disc(_result, item_ids, "gamma_loc")
+            _pi0 = _load_pi(_result, "pi0", item_ids)
+            _pi1 = _load_pi(_result, "pi1", item_ids)
             _mean_beta = _beta3_mean(_theta, _b, _gamma)
             _pi0_b = np.asarray(_pi0)[None, :] if np.ndim(_pi0) == 1 else _pi0
             _pi1_b = np.asarray(_pi1)[None, :] if np.ndim(_pi1) == 1 else _pi1

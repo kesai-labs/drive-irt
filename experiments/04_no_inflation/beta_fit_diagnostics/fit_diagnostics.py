@@ -49,14 +49,14 @@ def _():
     from scipy.stats import spearmanr
 
     from alpasim_metric.common.help import setup_plot_style
-    from alpasim_metric.ranking_algorithms import RankingResult
+    from alpasim_metric.ranking_algorithms import BetaIrtResult
 
     setup_plot_style()
     PROJECT_ROOT = Path(__file__).resolve().parents[3]
     return (
+        BetaIrtResult,
         OmegaConf,
         PROJECT_ROOT,
-        RankingResult,
         expit,
         instantiate,
         np,
@@ -68,7 +68,7 @@ def _():
 
 
 @app.cell
-def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
+def _(BetaIrtResult, OmegaConf, PROJECT_ROOT, instantiate, np, pd):
     MULTIRUN_DIR = (
         PROJECT_ROOT / "outputs/experiments/04_no_inflation/beta_fit_diagnostics/sweep"
     )
@@ -88,7 +88,7 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
     gt_theta = dataset.metas_dict["ground_truth"]["theta"]
     gt_beta = dataset.metas_dict["ground_truth"]["beta"]
 
-    result = RankingResult.load(_job_dir)
+    result = BetaIrtResult.load(_job_dir)
     theta = (
         pd.Series(result.scores, index=result.subject_ids)
         .reindex(subject_ids)
@@ -100,8 +100,8 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
         .to_numpy(dtype=np.float64)
     )
 
-    # Per-item phi rides on RankingResult.discriminations under
-    # phi_per_item=True; under global phi it lands in phi.txt.
+    # Per-item phi rides on result.discriminations under
+    # phi_per_item=True; under global phi it lands on result.phi_loc.
     if result.discriminations is not None:
         phi = (
             pd.Series(result.discriminations, index=result.item_ids)
@@ -113,13 +113,7 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
             f"{phi.max():.3f}]"
         )
     else:
-        _phi_path = _job_dir / "phi.txt"
-        _kv = dict(
-            line.strip().split("=")
-            for line in _phi_path.read_text().splitlines()
-            if "=" in line
-        )
-        phi = float(_kv["loc"])
+        phi = float(result.phi_loc)
         phi_summary = f"phi={phi:.4f}"
 
     X_obs = dataset.response_matrix.astype(np.float64)

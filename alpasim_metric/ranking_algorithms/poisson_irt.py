@@ -162,7 +162,6 @@ class PoissonIrt(RankingAlgorithm):
         # Drop the constant lgamma(y+1) term: it does not depend on the
         # parameters and so does not affect cross-fit comparisons.
         log_lik = response_matrix * log_rate - rate
-        self.best_loss = -float(log_lik.sum())
 
         return RankingResult(
             subject_ids=[subject_ids[i] for i in order],
@@ -171,6 +170,7 @@ class PoissonIrt(RankingAlgorithm):
             difficulties=diff.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
             difficulty_uncertainty=diff_std.astype(np.float32),
+            best_loss=-float(log_lik.sum()),
         )
 
     def _fit_svi(

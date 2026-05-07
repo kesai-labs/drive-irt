@@ -22,6 +22,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import jaxtyping as jt
 import numpy as np
@@ -37,10 +40,63 @@ from scipy.special import betaln, expit
 from alpasim_metric.common.help import set_seed
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
     RankingAlgorithm,
-    RankingResult,
 )
+from alpasim_metric.ranking_algorithms.beta3_irt import Beta3IrtResult
 
 log = logging.getLogger(__name__)
+
+
+@jt.jaxtyped(typechecker=beartype)
+@dataclass
+class ZoiBeta3IrtResult(Beta3IrtResult):
+    """Result for ZOIB-Beta3-IRT: Beta3IrtResult plus per-item pi0 / pi1.
+
+    Same pi0 / pi1 layout as ZoiBetaIrtResult: length-N probability
+    arrays persisted as ``pi0.csv`` / ``pi1.csv`` keyed by item_id.
+    Cannot share the discriminations slot (already taken by gamma_n
+    under the per-item gamma config), so they are always carried as
+    their own fields.
+    """
+
+    pi0_loc: jt.Float[npt.NDArray, " N"] | None = None
+    pi0_scale: jt.Float[npt.NDArray, " N"] | None = None
+    pi1_loc: jt.Float[npt.NDArray, " N"] | None = None
+    pi1_scale: jt.Float[npt.NDArray, " N"] | None = None
+
+    def save(self, directory: Path) -> None:
+        super().save(directory)
+        directory = Path(directory)
+        import pandas as pd  # noqa: PLC0415
+
+        for name in ("pi0", "pi1"):
+            loc = getattr(self, f"{name}_loc")
+            scale = getattr(self, f"{name}_scale")
+            if loc is None:
+                continue
+            pd.DataFrame(
+                {
+                    "item_id": list(self.item_ids),
+                    f"{name}_loc": loc,
+                    f"{name}_scale": scale,
+                }
+            ).to_csv(directory / f"{name}.csv", index=False)
+
+    @classmethod
+    def _base_kwargs(cls, directory: Path) -> dict[str, Any]:
+        kwargs = super()._base_kwargs(directory)
+        directory = Path(directory)
+        import pandas as pd  # noqa: PLC0415
+
+        for name in ("pi0", "pi1"):
+            path = directory / f"{name}.csv"
+            if not path.exists():
+                continue
+            df = pd.read_csv(path)
+            df = df.set_index(df["item_id"].astype(str)).reindex(kwargs["item_ids"])
+            kwargs[f"{name}_loc"] = df[f"{name}_loc"].to_numpy(dtype=np.float32)
+            kwargs[f"{name}_scale"] = df[f"{name}_scale"].to_numpy(dtype=np.float32)
+        return kwargs
+
 
 _EPS = 1e-6
 # Cells with X <= _ZERO_CUTOFF route through the zero spike; cells with
@@ -74,6 +130,10 @@ class ZoiBeta3Irt(RankingAlgorithm):
     through Beta3-IRT's
     ``Beta((theta/delta)**gamma, ((1-theta)/(1-delta))**gamma)``.
 
+    Attributes:
+        RESULT_CLS: Typed result class returned by ``fit`` and used by
+            ``RESULT_CLS.load(dir)`` to deserialize a run.
+
     Args:
         epochs: SVI iterations.
         lr: Initial Adam learning rate.
@@ -91,11 +151,13 @@ class ZoiBeta3Irt(RankingAlgorithm):
             the AISTATS paper. The fitted posterior surfaces on the
             result as ``discriminations`` / ``discrimination_uncertainty``.
             If False, fit a single global gamma scalar; the posterior
-            is exposed via ``gamma_posterior_loc`` /
-            ``gamma_posterior_scale`` on the algorithm instance.
+            is carried on the result as ``gamma_loc`` / ``gamma_scale``
+            (persisted as ``gamma.txt``).
         gamma_prior_loc: Prior mean of the discrimination exponent.
         gamma_prior_scale: Prior std of the discrimination exponent.
     """
+
+    RESULT_CLS = ZoiBeta3IrtResult
 
     @beartype
     def __init__(
@@ -145,13 +207,13 @@ class ZoiBeta3Irt(RankingAlgorithm):
         response_matrix: jt.Float[npt.NDArray, "S N"],
         subject_ids: list[str],
         item_ids: list[str],
-    ) -> RankingResult:
+    ) -> ZoiBeta3IrtResult:
         """Fit zero-and-one-inflated Beta3-IRT and rank subjects by latent ability.
 
         Returns subjects best-first. theta and delta land in (0, 1) (via
         sigmoid of the logit-space guide), gamma rides on
-        RankingResult.discriminations under per-item mode, and pi0 /
-        pi1 are always exposed on the algo instance.
+        ``discriminations`` under per-item mode, and pi0 / pi1 always
+        land on ``pi0_loc`` / ``pi1_loc``.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -237,9 +299,9 @@ class ZoiBeta3Irt(RankingAlgorithm):
 
         if tail_start is not None:
             final_params = {name: sum_params[name] / tail_count for name in _SURFACED}
-            # Evaluate the loss at the averaged params so self.best_loss
-            # describes the *returned* fit, while self.min_train_loss
-            # preserves the optimization minimum.
+            # Evaluate the loss at the averaged params so the
+            # *returned* fit's best_loss matches its parameters, while
+            # self.min_train_loss preserves the optimization minimum.
             original_params = {
                 name: pyro.param(name).detach().clone() for name in _SURFACED
             }
@@ -248,40 +310,40 @@ class ZoiBeta3Irt(RankingAlgorithm):
                     current = pyro.param(name)
                     current.copy_(final_params[name].to(current))
             try:
-                self.best_loss = svi.evaluate_loss(data, is_zero, is_one)
+                _ = svi.evaluate_loss(data, is_zero, is_one)
             finally:
                 with torch.no_grad():
                     for name in _SURFACED:
                         pyro.param(name).copy_(original_params[name])
         else:
             final_params = best_params
-            self.best_loss = best_loss
 
         # Surface gamma posterior. With per-item gamma_n, ride the
-        # discriminations slot on RankingResult.
+        # discriminations slot on the result.
         if self.gamma_per_item:
             discriminations = final_params["gamma_loc"].numpy().astype(np.float32)
             discrimination_uncertainty = (
                 final_params["gamma_scale"].numpy().astype(np.float32)
             )
+            gamma_loc_out: float | None = None
+            gamma_scale_out: float | None = None
             log.info(
                 f"ZoiBeta3Irt fitted per-item gamma: "
                 f"mean loc={float(discriminations.mean()):.4f}, "
                 f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
             )
         else:
-            self.gamma_posterior_loc = float(final_params["gamma_loc"])
-            self.gamma_posterior_scale = float(final_params["gamma_scale"])
+            gamma_loc_out = float(final_params["gamma_loc"])
+            gamma_scale_out = float(final_params["gamma_scale"])
             discriminations = None
             discrimination_uncertainty = None
             log.info(
                 f"ZoiBeta3Irt fitted gamma: "
-                f"loc={self.gamma_posterior_loc:.4f}, "
-                f"scale={self.gamma_posterior_scale:.4f}"
+                f"loc={gamma_loc_out:.4f}, scale={gamma_scale_out:.4f}"
             )
 
-        # Surface pi0 / pi1 posteriors on the algo instance (always;
-        # per-item gamma already occupies discriminations).
+        # pi0 / pi1 posteriors: per-item arrays surfaced on the result
+        # (cannot share discriminations with gamma_n).
         loc_logit_pi0 = final_params["logit_pi0_loc"].numpy()
         scale_logit_pi0 = final_params["logit_pi0_scale"].numpy()
         pi0_loc = expit(loc_logit_pi0)
@@ -290,21 +352,21 @@ class ZoiBeta3Irt(RankingAlgorithm):
         scale_logit_pi1 = final_params["logit_pi1_scale"].numpy()
         pi1_loc = expit(loc_logit_pi1)
         pi1_scale = pi1_loc * (1.0 - pi1_loc) * scale_logit_pi1
-        self.pi0_loc = pi0_loc.astype(np.float32)
-        self.pi0_scale = pi0_scale.astype(np.float32)
-        self.pi1_loc = pi1_loc.astype(np.float32)
-        self.pi1_scale = pi1_scale.astype(np.float32)
+        pi0_loc_out = pi0_loc.astype(np.float32)
+        pi0_scale_out = pi0_scale.astype(np.float32)
+        pi1_loc_out = pi1_loc.astype(np.float32)
+        pi1_scale_out = pi1_scale.astype(np.float32)
         log.info(
             f"ZoiBeta3Irt fitted per-item pi0: "
-            f"mean={float(self.pi0_loc.mean()):.4f}, "
-            f"min={float(self.pi0_loc.min()):.4f}, "
-            f"max={float(self.pi0_loc.max()):.4f}"
+            f"mean={float(pi0_loc_out.mean()):.4f}, "
+            f"min={float(pi0_loc_out.min()):.4f}, "
+            f"max={float(pi0_loc_out.max()):.4f}"
         )
         log.info(
             f"ZoiBeta3Irt fitted per-item pi1: "
-            f"mean={float(self.pi1_loc.mean()):.4f}, "
-            f"min={float(self.pi1_loc.min()):.4f}, "
-            f"max={float(self.pi1_loc.max()):.4f}"
+            f"mean={float(pi1_loc_out.mean()):.4f}, "
+            f"min={float(pi1_loc_out.min()):.4f}, "
+            f"max={float(pi1_loc_out.max()):.4f}"
         )
 
         # Point estimates: push posterior means through sigmoid back to
@@ -350,12 +412,12 @@ class ZoiBeta3Irt(RankingAlgorithm):
             + is_one_np * (log_1m_pi0 + log_pi1)
             + is_cont_np * (log_1m_pi0 + log_1m_pi1 + beta_log_pdf)
         )
-        # Override best_loss with the NLL at the fitted point estimates.
-        # (For SVI runs this is closer to a "comparable" loss than the
-        # ELBO, since ELBO mixes likelihood and KL terms.)
-        self.best_loss = -float(log_lik.sum())
+        # NLL at the fitted point estimates. (For SVI runs this is
+        # closer to a "comparable" loss than the ELBO, since ELBO mixes
+        # likelihood and KL terms.)
+        best_loss = -float(log_lik.sum())
 
-        return RankingResult(
+        return ZoiBeta3IrtResult(
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),
@@ -364,6 +426,13 @@ class ZoiBeta3Irt(RankingAlgorithm):
             difficulty_uncertainty=difficulty_std,
             discriminations=discriminations,
             discrimination_uncertainty=discrimination_uncertainty,
+            best_loss=best_loss,
+            gamma_loc=gamma_loc_out,
+            gamma_scale=gamma_scale_out,
+            pi0_loc=pi0_loc_out,
+            pi0_scale=pi0_scale_out,
+            pi1_loc=pi1_loc_out,
+            pi1_scale=pi1_scale_out,
         )
 
 

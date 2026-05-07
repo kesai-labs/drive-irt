@@ -22,6 +22,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import jaxtyping as jt
 import numpy as np
@@ -31,7 +34,6 @@ import pyro.distributions as dist
 import torch
 from beartype import beartype
 from pyro.infer import SVI, Trace_ELBO
-from pyro.infer.mcmc import MCMC, NUTS
 from scipy.special import betaln, expit
 
 from alpasim_metric.common.help import set_seed
@@ -42,8 +44,47 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 
 log = logging.getLogger(__name__)
 
+
+@jt.jaxtyped(typechecker=beartype)
+@dataclass
+class BetaIrtResult(RankingResult):
+    """RankingResult specialization for Beta-1PL IRT.
+
+    Adds the global precision posterior. Both ``phi_loc`` and
+    ``phi_scale`` are None when the fit ran with ``phi_per_item=True``,
+    in which case the per-item phi vector rides on
+    ``RankingResult.discriminations``. They are floats on the natural
+    (post-exp) scale when phi was a single shared scalar; persisted as
+    ``phi.txt``.
+    """
+
+    phi_loc: float | None = None
+    phi_scale: float | None = None
+
+    def save(self, directory: Path) -> None:
+        super().save(directory)
+        directory = Path(directory)
+        if self.phi_loc is not None:
+            (directory / "phi.txt").write_text(
+                f"loc={self.phi_loc:.6f}\nscale={self.phi_scale:.6f}\n"
+            )
+
+    @classmethod
+    def _base_kwargs(cls, directory: Path) -> dict[str, Any]:
+        kwargs = super()._base_kwargs(directory)
+        phi_path = Path(directory) / "phi.txt"
+        if phi_path.exists():
+            kv = dict(
+                line.strip().split("=")
+                for line in phi_path.read_text().splitlines()
+                if "=" in line
+            )
+            kwargs["phi_loc"] = float(kv["loc"])
+            kwargs["phi_scale"] = float(kv["scale"])
+        return kwargs
+
+
 _PRIORS = ("vague", "hierarchical")
-_INFERENCE = ("svi", "mcmc")
 # Clamp the response to keep the Beta likelihood finite at the (0, 1)
 # boundaries; matches beta3_irt's _EPS.
 _EPS = 1e-6
@@ -61,6 +102,8 @@ _SURFACED = (
 
 
 class BetaIrt(RankingAlgorithm):
+    RESULT_CLS = BetaIrtResult
+
     @beartype
     def __init__(
         self,
@@ -75,9 +118,6 @@ class BetaIrt(RankingAlgorithm):
         vectorize_particles: bool,
         clip_norm: float,
         average_iterate_tail_percentage: float | None,
-        inference: str,
-        num_samples: int,
-        warmup_steps: int,
         phi_per_item: bool,
     ) -> None:
         """Rank subjects using a 1PL IRT model with a Beta likelihood.
@@ -88,58 +128,44 @@ class BetaIrt(RankingAlgorithm):
         dispersion.
 
         Args:
-            epochs: Number of variational inference iterations. Ignored
-                when inference == "mcmc".
-            lr: Initial learning rate for the Adam optimizer. SVI only.
+            epochs: Number of variational inference iterations.
+            lr: Initial learning rate for the Adam optimizer.
             lr_decay: Per-epoch exponential decay factor (gamma in
-                pyro.optim.ExponentialLR). SVI only.
+                pyro.optim.ExponentialLR).
             priors: Prior family for the (theta, b) axes. "vague" uses
                 Normal(0, 1) on ability and Normal(0, 1e3) on difficulty.
                 "hierarchical" adds a Normal-Gamma hyperprior over the
                 population mean and scale of each axis. The log-precision
                 always carries a fixed Normal(0, 1) prior so phi is
                 centered at 1 with unit-scale spread in log space.
-            log_every: Log training progress every N epochs. SVI only.
+            log_every: Log training progress every N epochs.
             seed: Random seed for reproducibility.
             device: Torch device string, e.g. "cpu" or "cuda".
             num_particles: MC samples per ELBO gradient. Higher reduces
                 gradient noise (and seed-to-seed scatter) at linear cost.
-                SVI only.
             vectorize_particles: Vectorize the num_particles samples into a
                 batch dimension instead of a Python loop. Faster when
                 num_particles > 1; ignored when num_particles == 1.
-                SVI only.
             clip_norm: Per-step gradient-norm clip applied by ClippedAdam.
                 Guards against the rare exploding-gradient draws the Beta
                 likelihood can produce when the mean approaches 0 or 1.
-                SVI only.
             average_iterate_tail_percentage: If set in (0, 1], take the
                 iterate average of the surfaced guide params over the last
                 fraction of epochs instead of snapshotting the lowest-ELBO
                 step. Tail averaging cancels SVI gradient noise. Typical
                 values: 0.1-0.2. None preserves py-irt's best-loss
-                snapshot. SVI only.
-            inference: "svi" runs Pyro variational inference. "mcmc" runs
-                NUTS on the same model and reports posterior sample mean
-                as the point estimate and posterior sample std as the
-                uncertainty.
-            num_samples: Post-warmup NUTS draws. MCMC only.
-            warmup_steps: NUTS warmup iterations. MCMC only.
+                snapshot.
             phi_per_item: If True, fit a per-item phi_n vector so each
                 route gets its own dispersion shape. The fitted posterior
                 surfaces on the result as ``discriminations`` /
                 ``discrimination_uncertainty`` (matching Beta3-IRT's
                 convention for per-item shape parameters). If False, fit
                 a single global phi scalar shared across items; the
-                posterior is exposed via ``phi_posterior_loc`` /
-                ``phi_posterior_scale`` on the algorithm instance.
+                posterior is carried on the result as ``phi_loc`` /
+                ``phi_scale`` (persisted as ``phi.txt``).
         """
         if priors not in _PRIORS:
             raise ValueError(f"priors must be one of {_PRIORS}, got {priors!r}")
-        if inference not in _INFERENCE:
-            raise ValueError(
-                f"inference must be one of {_INFERENCE}, got {inference!r}"
-            )
         if average_iterate_tail_percentage is not None and not (
             0.0 < average_iterate_tail_percentage <= 1.0
         ):
@@ -158,9 +184,6 @@ class BetaIrt(RankingAlgorithm):
         self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
-        self.inference = inference
-        self.num_samples = num_samples
-        self.warmup_steps = warmup_steps
         self.phi_per_item = phi_per_item
 
     @jt.jaxtyped(typechecker=beartype)
@@ -169,15 +192,14 @@ class BetaIrt(RankingAlgorithm):
         response_matrix: jt.Float[npt.NDArray, "S N"],
         subject_ids: list[str],
         item_ids: list[str],
-    ) -> RankingResult:
+    ) -> BetaIrtResult:
         """Fit the Beta-1PL model and rank subjects by latent ability.
 
         Returns subjects in best-first order. Difficulties are in the
         caller's item_ids order. Uncertainty fields hold the variational
-        guide's posterior std under inference="svi", or the posterior
-        sample std across NUTS draws under inference="mcmc". The fitted
-        global precision is exposed on the algorithm instance as
-        ``phi_posterior_loc`` / ``phi_posterior_scale``.
+        guide's posterior std. Under per-item phi, the precision posterior
+        rides on ``BetaIrtResult.discriminations``; under the global
+        scalar, it lands on ``BetaIrtResult.phi_loc`` / ``phi_scale``.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -204,24 +226,14 @@ class BetaIrt(RankingAlgorithm):
         else:
             model_fn, guide_fn = _build_hierarchical(S, N, dev, self.phi_per_item)
 
-        if self.inference == "mcmc":
-            (
-                abilities,
-                ability_std,
-                diff,
-                diff_std,
-                phi_loc,
-                phi_scale,
-            ) = self._fit_mcmc(model_fn, data)
-        else:
-            (
-                abilities,
-                ability_std,
-                diff,
-                diff_std,
-                phi_loc,
-                phi_scale,
-            ) = self._fit_svi(model_fn, guide_fn, data)
+        (
+            abilities,
+            ability_std,
+            diff,
+            diff_std,
+            phi_loc,
+            phi_scale,
+        ) = self._fit_svi(model_fn, guide_fn, data)
 
         # Sort subjects descending by latent ability.
         order = np.argsort(-abilities)
@@ -239,32 +251,32 @@ class BetaIrt(RankingAlgorithm):
             + (beta_param - 1.0) * np.log(1.0 - clipped)
             - betaln(alpha, beta_param)
         )
-        self.best_loss = -float(log_lik.sum())
+        best_loss = -float(log_lik.sum())
 
         # Surface the precision posterior. With per-item phi, ride the
-        # discriminations field on RankingResult (matches Beta3-IRT's
-        # convention for per-item shape parameters); with global phi,
-        # expose the scalar on the algo instance so __main__ can persist
-        # it as phi.txt.
+        # discriminations field (matches Beta3-IRT's convention for
+        # per-item shape parameters); with global phi, expose the scalar
+        # on the typed result as phi_loc / phi_scale.
         if self.phi_per_item:
             discriminations = phi_loc.astype(np.float32)
             discrimination_uncertainty = phi_scale.astype(np.float32)
+            phi_loc_out: float | None = None
+            phi_scale_out: float | None = None
             log.info(
                 f"Beta IRT fitted per-item phi: "
                 f"mean loc={float(discriminations.mean()):.4f}, "
                 f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
             )
         else:
-            self.phi_posterior_loc = float(phi_loc)
-            self.phi_posterior_scale = float(phi_scale)
+            phi_loc_out = float(phi_loc)
+            phi_scale_out = float(phi_scale)
             discriminations = None
             discrimination_uncertainty = None
             log.info(
-                f"Beta IRT fitted phi: loc={self.phi_posterior_loc:.4f}, "
-                f"scale={self.phi_posterior_scale:.4f}"
+                f"Beta IRT fitted phi: loc={phi_loc_out:.4f}, scale={phi_scale_out:.4f}"
             )
 
-        return RankingResult(
+        return BetaIrtResult(
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),
@@ -273,6 +285,9 @@ class BetaIrt(RankingAlgorithm):
             difficulty_uncertainty=diff_std.astype(np.float32),
             discriminations=discriminations,
             discrimination_uncertainty=discrimination_uncertainty,
+            best_loss=best_loss,
+            phi_loc=phi_loc_out,
+            phi_scale=phi_scale_out,
         )
 
     def _fit_svi(
@@ -361,75 +376,6 @@ class BetaIrt(RankingAlgorithm):
             final_params["scale_diff"].numpy(),
             phi_loc,
             phi_scale,
-        )
-
-    def _fit_mcmc(
-        self,
-        model_fn: Callable[[torch.Tensor], None],
-        data: torch.Tensor,
-    ) -> tuple[
-        npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray, npt.NDArray
-    ]:
-        """Run NUTS and return posterior summaries on the natural scales.
-
-        Mirrors OnePLIrt._fit_mcmc: NUTS with adapt_step_size=True over the
-        same model_fn used by SVI. Posterior sample mean of theta/b becomes
-        the point estimate; posterior sample std becomes the uncertainty.
-        log_phi is summarized in log space; the natural-scale phi is
-        reported as the mean of exp(samples) with std taken across the
-        same samples. phi summaries come back as 0-d arrays under global
-        phi and length-N arrays under per-item phi.
-        """
-        nuts_kernel = NUTS(model_fn, adapt_step_size=True)
-        mcmc = MCMC(
-            nuts_kernel,
-            num_samples=self.num_samples,
-            warmup_steps=self.warmup_steps,
-        )
-        mcmc.run(data)
-        _log_mcmc_diagnostics(mcmc)
-        samples = mcmc.get_samples()
-        theta = samples["theta"]
-        b = samples["b"]
-        log_phi = samples["log_phi"]
-        phi_samples = log_phi.exp()
-        # Reduce the leading sample dim only; under per-item phi the
-        # remaining dim is the [N] item axis.
-        phi_loc = phi_samples.mean(dim=0).cpu().numpy()
-        phi_scale = phi_samples.std(dim=0).cpu().numpy()
-        return (
-            theta.mean(0).cpu().numpy(),
-            theta.std(0).cpu().numpy(),
-            b.mean(0).cpu().numpy(),
-            b.std(0).cpu().numpy(),
-            phi_loc,
-            phi_scale,
-        )
-
-
-def _log_mcmc_diagnostics(mcmc: MCMC) -> None:
-    """Log per-site n_eff and r_hat plus total divergences and acceptance.
-
-    Mirrors one_pl_irt._log_mcmc_diagnostics.
-    """
-    diag = mcmc.diagnostics()
-
-    div = diag.get("divergences", {})
-    n_div = sum(len(v) for v in div.values()) if isinstance(div, dict) else 0
-    acc = diag.get("acceptance rate", {})
-    acc_vals = list(acc.values()) if isinstance(acc, dict) else []
-    acc_avg = sum(acc_vals) / len(acc_vals) if acc_vals else float("nan")
-    log.info(f"NUTS diagnostics: divergences={n_div}, acceptance={acc_avg:.3f}")
-
-    for site, stats in diag.items():
-        if not isinstance(stats, dict) or "n_eff" not in stats:
-            continue
-        n_eff = stats["n_eff"]
-        r_hat = stats["r_hat"]
-        log.info(
-            f"  {site}: n_eff min={float(n_eff.min()):.0f} "
-            f"mean={float(n_eff.mean()):.0f}, "
-            f"r_hat max={float(r_hat.max()):.3f}"
         )
 
 

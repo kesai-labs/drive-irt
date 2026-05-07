@@ -57,75 +57,11 @@ def main(cfg: DictConfig) -> None:
         else:
             print(f"{rank:3d}. {sid}  ({score:.4f})")
 
+    # The result subclass owns persistence: ranking.csv + item_params.csv
+    # for every algorithm, plus algo-specific extras (loss.txt, phi.txt,
+    # gamma.txt, pi0.csv, pi1.csv) for the IRT family.
     result.save(output_dir)
     (output_dir / "walltime.txt").write_text(f"{walltime_s:.6f}\n")
-
-    if hasattr(ranking_algorithm, "best_loss"):
-        (output_dir / "loss.txt").write_text(f"{ranking_algorithm.best_loss:.6f}\n")
-
-    if hasattr(ranking_algorithm, "gamma_posterior_loc"):
-        (output_dir / "gamma.txt").write_text(
-            f"loc={ranking_algorithm.gamma_posterior_loc:.6f}\n"
-            f"scale={ranking_algorithm.gamma_posterior_scale:.6f}\n"
-        )
-
-    if hasattr(ranking_algorithm, "phi_posterior_loc"):
-        (output_dir / "phi.txt").write_text(
-            f"loc={ranking_algorithm.phi_posterior_loc:.6f}\n"
-            f"scale={ranking_algorithm.phi_posterior_scale:.6f}\n"
-        )
-
-    # ZOIB inflation posteriors: per-item arrays go to pi{0,1}.csv
-    # with the dataset's item ids; global scalars collapse to a 1-row
-    # CSV with an "__global__" sentinel id so downstream loaders can
-    # reuse the same path. When inflation_per_subject is on, the
-    # per-subject perturbation goes to pi{0,1}_subject.csv keyed by
-    # subject_id.
-    if hasattr(ranking_algorithm, "pi0_loc"):
-        import pandas as pd  # noqa: PLC0415  -- local import keeps __main__ light
-
-        for name in ("pi0", "pi1"):
-            loc_attr = f"{name}_loc"
-            scale_attr = f"{name}_scale"
-            if not hasattr(ranking_algorithm, loc_attr):
-                continue
-            loc = getattr(ranking_algorithm, loc_attr)
-            scale = getattr(ranking_algorithm, scale_attr)
-            if getattr(loc, "ndim", 0) == 0:
-                df = pd.DataFrame(
-                    {
-                        "item_id": ["__global__"],
-                        loc_attr: [float(loc)],
-                        scale_attr: [float(scale)],
-                    }
-                )
-            else:
-                df = pd.DataFrame(
-                    {
-                        "item_id": list(dataset.item_ids),
-                        loc_attr: loc,
-                        scale_attr: scale,
-                    }
-                )
-            df.to_csv(output_dir / f"{name}.csv", index=False)
-
-        for name in ("pi0_subject", "pi1_subject"):
-            loc_attr = f"{name}_loc"
-            scale_attr = f"{name}_scale"
-            if not hasattr(ranking_algorithm, loc_attr):
-                continue
-            loc = getattr(ranking_algorithm, loc_attr)
-            scale = getattr(ranking_algorithm, scale_attr)
-            if loc is None:
-                continue
-            df = pd.DataFrame(
-                {
-                    "subject_id": list(dataset.subject_ids),
-                    loc_attr: loc,
-                    scale_attr: scale,
-                }
-            )
-            df.to_csv(output_dir / f"{name}.csv", index=False)
 
 
 if __name__ == "__main__":

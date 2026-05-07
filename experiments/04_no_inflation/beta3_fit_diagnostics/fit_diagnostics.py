@@ -50,14 +50,14 @@ def _():
     from scipy.stats import spearmanr
 
     from alpasim_metric.common.help import setup_plot_style
-    from alpasim_metric.ranking_algorithms import RankingResult
+    from alpasim_metric.ranking_algorithms import Beta3IrtResult
 
     setup_plot_style()
     PROJECT_ROOT = Path(__file__).resolve().parents[3]
     return (
+        Beta3IrtResult,
         OmegaConf,
         PROJECT_ROOT,
-        RankingResult,
         instantiate,
         np,
         pd,
@@ -68,7 +68,7 @@ def _():
 
 
 @app.cell
-def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
+def _(Beta3IrtResult, OmegaConf, PROJECT_ROOT, instantiate, np, pd):
     MULTIRUN_DIR = (
         PROJECT_ROOT / "outputs/experiments/04_no_inflation/beta3_fit_diagnostics/sweep"
     )
@@ -88,7 +88,7 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
     gt_theta = dataset.metas_dict["ground_truth"]["theta"]
     gt_beta = dataset.metas_dict["ground_truth"]["beta"]
 
-    result = RankingResult.load(_job_dir)
+    result = Beta3IrtResult.load(_job_dir)
     theta = (
         pd.Series(result.scores, index=result.subject_ids)
         .reindex(subject_ids)
@@ -109,16 +109,9 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
             f"gamma_n: mean={gamma.mean():.3f}, std={gamma.std():.3f}"
         )
     else:
-        _gamma_path = _job_dir / "gamma.txt"
-        if _gamma_path.exists():
-            _kv = dict(
-                line.strip().split("=")
-                for line in _gamma_path.read_text().splitlines()
-                if "=" in line
-            )
-            gamma = float(_kv["loc"])
-        else:
-            gamma = 1.0
+        # Older runs without gamma.txt fall back to the model's prior
+        # mean of 1.0 (Beta3 default).
+        gamma = float(result.gamma_loc) if result.gamma_loc is not None else 1.0
         _gamma_summary = f"gamma={gamma:.4f}"
 
     X_obs = dataset.response_matrix.astype(np.float64)

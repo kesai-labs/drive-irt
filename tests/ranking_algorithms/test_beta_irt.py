@@ -63,38 +63,36 @@ class TestBetaIrt:
         assert r.difficulties.dtype == np.float32
 
     def test_records_best_loss(self) -> None:
-        _, _, algo = self._fit_small()
-        assert np.isfinite(algo.best_loss)
+        r, _, _ = self._fit_small()
+        assert np.isfinite(r.best_loss)
 
     def test_per_item_phi_surfaced_as_discriminations(self) -> None:
         # The default YAML uses per-item phi: the fitted posterior surfaces
         # on the result as discriminations (matching Beta3's convention)
-        # and skips the scalar phi_posterior_* attributes used in the
-        # global override. phi is on the natural (post-exp) scale and
-        # must be strictly positive.
-        r, _, algo = self._fit_small()
+        # and leaves phi_loc / phi_scale unset. phi is on the natural
+        # (post-exp) scale and must be strictly positive.
+        r, _, _ = self._fit_small()
         assert r.discriminations is not None
         assert r.discriminations.shape == (25,)
         assert (r.discriminations > 0).all()
         assert r.discrimination_uncertainty is not None
         assert r.discrimination_uncertainty.shape == (25,)
         assert (r.discrimination_uncertainty > 0).all()
-        assert not hasattr(algo, "phi_posterior_loc")
-        assert not hasattr(algo, "phi_posterior_scale")
+        assert r.phi_loc is None
+        assert r.phi_scale is None
 
     def test_global_phi_override_is_scalar(self) -> None:
-        # phi_per_item=False collapses phi to a single shared scalar.
-        # The posterior surfaces as scalar attributes on the algo (read
-        # by __main__ to write phi.txt) and discriminations on the
-        # result are None.
+        # phi_per_item=False collapses phi to a single shared scalar
+        # carried on the result as phi_loc / phi_scale (persisted as
+        # phi.txt); discriminations is None in this mode.
         d = IRTSyntheticDataset(n_subjects=10, n_items=25, seed=0)
         d.load()
         algo = self._build(epochs=20, phi_per_item=False)
         r = algo.fit(d.response_matrix, d.subject_ids, d.item_ids)
-        assert isinstance(algo.phi_posterior_loc, float)
-        assert isinstance(algo.phi_posterior_scale, float)
-        assert algo.phi_posterior_loc > 0
-        assert algo.phi_posterior_scale > 0
+        assert isinstance(r.phi_loc, float)
+        assert isinstance(r.phi_scale, float)
+        assert r.phi_loc > 0
+        assert r.phi_scale > 0
         assert r.discriminations is None
         assert r.discrimination_uncertainty is None
 

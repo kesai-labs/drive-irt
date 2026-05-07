@@ -84,36 +84,36 @@ class TestZoib:
         assert (r.difficulty_uncertainty > 0).all()
 
     def test_records_best_loss(self) -> None:
-        _, _, _, algo = self._fit_small()
-        assert np.isfinite(algo.best_loss)
+        r, _, _, _ = self._fit_small()
+        assert np.isfinite(r.best_loss)
 
     def test_per_item_phi_surfaced_as_discriminations(self) -> None:
         # Default YAML uses per-item phi: the fitted posterior surfaces
-        # on the result as discriminations and skips the scalar
-        # phi_posterior_* attributes.
-        r, _, _, algo = self._fit_small()
+        # on the result as discriminations and leaves phi_loc / phi_scale
+        # unset.
+        r, _, _, _ = self._fit_small()
         assert r.discriminations is not None
         assert r.discriminations.shape == (25,)
         assert (r.discriminations > 0).all()
         assert r.discrimination_uncertainty is not None
         assert (r.discrimination_uncertainty > 0).all()
-        assert not hasattr(algo, "phi_posterior_loc")
+        assert r.phi_loc is None
 
-    def test_per_item_pi0_pi1_surfaced_on_algo(self) -> None:
+    def test_per_item_pi0_pi1_surfaced_on_result(self) -> None:
         # pi0 and pi1 cannot share the discriminations slot with phi,
-        # so they always ride on the algo instance. Per-item arrays are
+        # so they always ride on the result. Per-item arrays are
         # length-N probabilities in (0, 1).
-        _, _, _, algo = self._fit_small()
-        assert algo.pi0_loc.shape == (25,)
-        assert (algo.pi0_loc > 0).all()
-        assert (algo.pi0_loc < 1).all()
-        assert algo.pi0_scale.shape == (25,)
-        assert (algo.pi0_scale > 0).all()
-        assert algo.pi1_loc.shape == (25,)
-        assert (algo.pi1_loc > 0).all()
-        assert (algo.pi1_loc < 1).all()
-        assert algo.pi1_scale.shape == (25,)
-        assert (algo.pi1_scale > 0).all()
+        r, _, _, _ = self._fit_small()
+        assert r.pi0_loc.shape == (25,)
+        assert (r.pi0_loc > 0).all()
+        assert (r.pi0_loc < 1).all()
+        assert r.pi0_scale.shape == (25,)
+        assert (r.pi0_scale > 0).all()
+        assert r.pi1_loc.shape == (25,)
+        assert (r.pi1_loc > 0).all()
+        assert (r.pi1_loc < 1).all()
+        assert r.pi1_scale.shape == (25,)
+        assert (r.pi1_scale > 0).all()
 
     def test_recovers_synthetic_ability_ranking(self) -> None:
         """Latent ability estimates rank-correlate with ground truth.

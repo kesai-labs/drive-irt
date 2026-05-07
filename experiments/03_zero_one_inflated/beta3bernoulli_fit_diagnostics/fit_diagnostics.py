@@ -47,14 +47,14 @@ def _():
     from scipy.stats import spearmanr
 
     from alpasim_metric.common.help import setup_plot_style
-    from alpasim_metric.ranking_algorithms import RankingResult
+    from alpasim_metric.ranking_algorithms import ZoiBeta3IrtResult
 
     setup_plot_style()
     PROJECT_ROOT = Path(__file__).resolve().parents[3]
     return (
         OmegaConf,
         PROJECT_ROOT,
-        RankingResult,
+        ZoiBeta3IrtResult,
         instantiate,
         np,
         pd,
@@ -65,7 +65,7 @@ def _():
 
 
 @app.cell
-def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
+def _(OmegaConf, PROJECT_ROOT, ZoiBeta3IrtResult, instantiate, np, pd):
     MULTIRUN_DIR = (
         PROJECT_ROOT
         / "outputs/experiments/03_zero_one_inflated/beta3bernoulli_fit_diagnostics/sweep"
@@ -86,7 +86,7 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
     gt_theta = dataset.metas_dict["ground_truth"]["theta"]
     gt_beta = dataset.metas_dict["ground_truth"]["beta"]
 
-    result = RankingResult.load(_job_dir)
+    result = ZoiBeta3IrtResult.load(_job_dir)
     theta = (
         pd.Series(result.scores, index=result.subject_ids)
         .reindex(subject_ids)
@@ -108,28 +108,24 @@ def _(OmegaConf, PROJECT_ROOT, RankingResult, instantiate, np, pd):
             f"{gamma.max():.3f}]"
         )
     else:
-        _gamma_path = _job_dir / "gamma.txt"
-        _kv = dict(
-            line.strip().split("=")
-            for line in _gamma_path.read_text().splitlines()
-            if "=" in line
-        )
-        gamma = float(_kv["loc"])
+        gamma = float(result.gamma_loc)
         gamma_summary = f"gamma={gamma:.4f}"
 
-    pi0_df = pd.read_csv(_job_dir / "pi0.csv")
-    if list(pi0_df["item_id"]) == ["__global__"]:
-        pi0 = float(pi0_df["pi0_loc"].iloc[0])
-        pi0_scale = float(pi0_df["pi0_scale"].iloc[0])
-        pi0_summary = f"pi0={pi0:.4f}"
-    else:
-        pi0_df = pi0_df.set_index("item_id").reindex(item_ids)
-        pi0 = pi0_df["pi0_loc"].to_numpy(dtype=np.float64)
-        pi0_scale = pi0_df["pi0_scale"].to_numpy(dtype=np.float64)
-        pi0_summary = (
-            f"pi0_n: mean={pi0.mean():.3f}, range=[{pi0.min():.3f}, "
-            f"{pi0.max():.3f}]"
-        )
+    # pi0 is per-item by construction; reindex by item_ids.
+    pi0 = (
+        pd.Series(result.pi0_loc, index=result.item_ids)
+        .reindex(item_ids)
+        .to_numpy(dtype=np.float64)
+    )
+    pi0_scale = (
+        pd.Series(result.pi0_scale, index=result.item_ids)
+        .reindex(item_ids)
+        .to_numpy(dtype=np.float64)
+    )
+    pi0_summary = (
+        f"pi0_n: mean={pi0.mean():.3f}, range=[{pi0.min():.3f}, "
+        f"{pi0.max():.3f}]"
+    )
 
     X_obs = dataset.response_matrix.astype(np.float64)
     print(

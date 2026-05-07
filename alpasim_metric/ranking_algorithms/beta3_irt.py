@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import jaxtyping as jt
 import numpy as np
@@ -21,6 +24,44 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 )
 
 log = logging.getLogger(__name__)
+
+
+@jt.jaxtyped(typechecker=beartype)
+@dataclass
+class Beta3IrtResult(RankingResult):
+    """RankingResult specialization for Beta3-IRT.
+
+    Adds the global discrimination posterior. Both ``gamma_loc`` and
+    ``gamma_scale`` are None under per-item gamma (the per-item vector
+    rides on ``RankingResult.discriminations``); they are floats on the
+    real line under the global override and persist as ``gamma.txt``.
+    """
+
+    gamma_loc: float | None = None
+    gamma_scale: float | None = None
+
+    def save(self, directory: Path) -> None:
+        super().save(directory)
+        directory = Path(directory)
+        if self.gamma_loc is not None:
+            (directory / "gamma.txt").write_text(
+                f"loc={self.gamma_loc:.6f}\nscale={self.gamma_scale:.6f}\n"
+            )
+
+    @classmethod
+    def _base_kwargs(cls, directory: Path) -> dict[str, Any]:
+        kwargs = super()._base_kwargs(directory)
+        gamma_path = Path(directory) / "gamma.txt"
+        if gamma_path.exists():
+            kv = dict(
+                line.strip().split("=")
+                for line in gamma_path.read_text().splitlines()
+                if "=" in line
+            )
+            kwargs["gamma_loc"] = float(kv["loc"])
+            kwargs["gamma_scale"] = float(kv["scale"])
+        return kwargs
+
 
 _EPS = 1e-6
 # Surfaced guide params eligible for tail averaging. gamma_loc /
@@ -47,6 +88,10 @@ class Beta3Irt(RankingAlgorithm):
     gamma can be either a single global scalar shared across items (an
     identifiability-friendly variant at NavHard scale) or the paper's
     default per-item vector gamma_n.
+
+    Attributes:
+        RESULT_CLS: Typed result class returned by ``fit`` and used by
+            ``RESULT_CLS.load(dir)`` to deserialize a run.
 
     Args:
         epochs: Number of SVI iterations.
@@ -78,8 +123,8 @@ class Beta3Irt(RankingAlgorithm):
             The fitted posterior surfaces on the result as
             ``discriminations`` / ``discrimination_uncertainty``. If
             False, fit a single global gamma scalar shared across items;
-            the posterior is exposed via ``gamma_posterior_loc`` /
-            ``gamma_posterior_scale`` on the algorithm instance.
+            the posterior is carried on the result as ``gamma_loc`` /
+            ``gamma_scale`` (persisted as ``gamma.txt``).
         gamma_prior_loc: Prior mean of the discrimination exponent
             (shared by every gamma_n when ``gamma_per_item=True``). The
             paper's recipe is 1.0; positive prior mean breaks the
@@ -89,6 +134,8 @@ class Beta3Irt(RankingAlgorithm):
             under Normal(gamma_prior_loc, gamma_prior_scale). Must be
             > 0; the paper uses 1.0.
     """
+
+    RESULT_CLS = Beta3IrtResult
 
     @beartype
     def __init__(
@@ -138,7 +185,7 @@ class Beta3Irt(RankingAlgorithm):
         response_matrix: jt.Float[npt.NDArray, "S N"],
         subject_ids: list[str],
         item_ids: list[str],
-    ) -> RankingResult:
+    ) -> Beta3IrtResult:
         """Fit Beta3-IRT and rank subjects by latent ability.
 
         response_matrix entries must lie in [0, 1] (the Beta likelihood
@@ -246,7 +293,7 @@ class Beta3Irt(RankingAlgorithm):
 
             # When tail averaging is enabled, the returned parameters are not
             # the parameters from the minimum-loss training step. Evaluate the
-            # loss at the averaged parameters so self.best_loss matches the
+            # loss at the averaged parameters so best_loss matches the
             # returned fit, while still preserving the optimization minimum
             # separately in self.min_train_loss.
             original_params = {
@@ -257,40 +304,40 @@ class Beta3Irt(RankingAlgorithm):
                     current = pyro.param(name)
                     current.copy_(final_params[name].to(current))
             try:
-                self.best_loss = svi.evaluate_loss(data)
+                final_best_loss = float(svi.evaluate_loss(data))
             finally:
                 with torch.no_grad():
                     for name in _SURFACED:
                         pyro.param(name).copy_(original_params[name])
         else:
             final_params = best_params
-            self.best_loss = best_loss
+            final_best_loss = float(best_loss)
 
         # Surface the discrimination posterior. gamma lives on the real
         # line, so no transform; the posterior std is gamma_scale. With
-        # per-item gamma_n the result rides on RankingResult.discriminations
-        # (matching 2PL's convention); with the global scalar, it lands on
-        # gamma_posterior_loc / gamma_posterior_scale for the __main__
-        # saver to persist as gamma.txt.
+        # per-item gamma_n it rides on Beta3IrtResult.discriminations
+        # (matching 2PL's convention); with the global scalar, it lands
+        # on gamma_loc / gamma_scale and is persisted as gamma.txt.
         if self.gamma_per_item:
             discriminations = final_params["gamma_loc"].numpy().astype(np.float32)
             discrimination_uncertainty = (
                 final_params["gamma_scale"].numpy().astype(np.float32)
             )
+            gamma_loc_out: float | None = None
+            gamma_scale_out: float | None = None
             log.info(
                 f"Beta3-IRT fitted per-item gamma: "
                 f"mean loc={float(discriminations.mean()):.4f}, "
                 f"mean scale={float(discrimination_uncertainty.mean()):.4f}"
             )
         else:
-            self.gamma_posterior_loc = float(final_params["gamma_loc"])
-            self.gamma_posterior_scale = float(final_params["gamma_scale"])
+            gamma_loc_out = float(final_params["gamma_loc"])
+            gamma_scale_out = float(final_params["gamma_scale"])
             discriminations = None
             discrimination_uncertainty = None
             log.info(
                 f"Beta3-IRT fitted gamma: "
-                f"loc={self.gamma_posterior_loc:.4f}, "
-                f"scale={self.gamma_posterior_scale:.4f}"
+                f"loc={gamma_loc_out:.4f}, scale={gamma_scale_out:.4f}"
             )
 
         # Point estimates: push the posterior means through sigmoid to
@@ -311,7 +358,7 @@ class Beta3Irt(RankingAlgorithm):
         # Best subjects first.
         order = np.argsort(-abilities)
 
-        return RankingResult(
+        return Beta3IrtResult(
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),
@@ -320,6 +367,9 @@ class Beta3Irt(RankingAlgorithm):
             difficulty_uncertainty=difficulty_std,
             discriminations=discriminations,
             discrimination_uncertainty=discrimination_uncertainty,
+            best_loss=final_best_loss,
+            gamma_loc=gamma_loc_out,
+            gamma_scale=gamma_scale_out,
         )
 
 
