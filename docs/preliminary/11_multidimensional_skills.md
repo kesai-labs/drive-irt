@@ -12,17 +12,17 @@ Multidimensional IRT (MIRT) {cite}`Reckase2009Book` addresses this by lifting th
 
 ## Compensatory MIRT
 
-The smallest change is to let $\theta_s$ become $\vec\theta_s \in \mathbb{R}^D$ and the per-item discrimination $\alpha_n$ become a non-negative vector $\vec\alpha_n \in \mathbb{R}^D_+$. The 2PL link generalises to
+```{margin}
+**Two parameterisations.** Compensatory MIRT is written either with a vector difficulty as above, or with a scalar intercept: $\sigma(\vec\alpha_n^\top \vec\theta_s - b_n)$, equivalent to Reckase's $\sigma(\vec\alpha_n^\top \vec\theta_s + d_n)$ {cite}`Reckase2009Book`. The two are equivalent up to $b_n = \vec\alpha_n^\top \vec\beta_n$: only this scalar projection enters the likelihood, so a free $\vec\beta_n$ has $D-1$ unidentified directions per item. We keep the vector form for notational symmetry with $\vec\theta_s$ and more ease in development; the scalar-intercept form is the identified version and is more common.
+```
 
-$$P(X_{s,n} = 1 \mid \vec\theta_s, \beta_n, \vec\alpha_n) = \sigma\!\bigl(\vec\alpha_n^\top (\vec\theta_s - \beta_n)\bigr).$$
+The smallest change is to let $\theta_s$ become $\vec\theta_s \in \mathbb{R}^D$, the per-item discrimination $\alpha_n$ become a non-negative vector $\vec\alpha_n \in \mathbb{R}^D_+$, and the per-item difficulty $\beta_n$ become a vector $\vec\beta_n \in \mathbb{R}^D$. The 2PL link generalises to
+
+$$P(X_{s,n} = 1 \mid \vec\theta_s, \vec\beta_n, \vec\alpha_n) = \sigma\!\bigl(\vec\alpha_n^\top (\vec\theta_s - \vec\beta_n)\bigr).$$
 
 Strength on one skill compensates for weakness on another. A driving policy with high lane-keeping ability and low intersection ability still gets credit on an intersection route through whatever lane-keeping component the route exercises. The Beta-IRT and $\beta^3$-IRT generalisations follow the same pattern.
 
 ## Non-Compensatory MIRT
-
-```{margin}
-**Names.** "Non-compensatory", "partially compensatory", and "conjunctive" MIRT all refer to the multiplicative form below. Reckase favours "partially compensatory"; Bolt and Lall {cite}`Bolt2003APM` and the cognitive-diagnosis literature use "non-compensatory". They are the same model.
-```
 
 Compensatory MIRT lets a high score on one axis make up for a low score on another. For safety-critical driving that does not match reality: a driving policy that is perfect at lane-keeping but cannot navigate intersections will still crash at every intersection no matter how good the lane-keeping is. The relevant logical operation between skills is closer to AND than to a weighted sum.
 
@@ -30,7 +30,7 @@ Non-compensatory MIRT enforces the AND geometry by multiplying per-skill pass pr
 
 $$P(X_{s,n} = 1 \mid \vec\theta_s, \vec\beta_n, \vec\alpha_n) = \prod_{d=1}^D \sigma\!\bigl(\alpha_{n,d}(\theta_{s,d} - \beta_{n,d})\bigr).$$
 
-Each route now carries a per-skill difficulty $\beta_{n,d}$, and the route is passed only when every required skill clears its own threshold. The cost is a per-route, per-skill difficulty vector instead of a single $\beta_n$, which is harder to identify when the per-route subject count is small.
+Each route now carries a per-skill difficulty $\beta_{n,d}$, and the route is passed only when every required skill clears its own threshold. Unlike the compensatory form, every component of $\vec\beta_n$ enters the likelihood independently and is identified separately, so all $D$ thresholds per route must be estimated, which is harder when the per-route subject count is small.
 
 ## How Many Skills?
 
