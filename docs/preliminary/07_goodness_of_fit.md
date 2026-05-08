@@ -10,12 +10,28 @@ A fitted IRT model returns ability and difficulty estimates, but it says nothing
 
 | Diagnostic                                       | Asks                                                                    | Output                                                  | Limit                                                |
 | ------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
+| Route network connectivity                       | Can the response matrix be jointly scaled at all?                       | Number of connected components, minimum edge weight     | Pre-fit only; trivial when no entries are missing    |
 | Synthetic data recovery                          | Does the estimator recover ground truth and reproduce the response matrix? | Scatter, RMSE, Spearman, coverage, residual / PIT plots | Validates the algorithm; real-data validity needs the rest |
 | Confident-violation count $g_{s,n}$              | Does the posterior ordering agree with the responses?                  | Per-subject and per-item sums                           | Disjoint-CI gate is conservative                     |
 | Classification metrics                           | Does the binarised mean recover the binary outcome matrix?              | Accuracy, precision, recall, F1                         | Mixes label noise and systematic misfit              |
 | Continuous violation magnitude $\tilde g_{s,n}$ | Same as $g$, graded for continuous $X \in [0, 1]$                       | Per-subject and per-item sums                           | Loses the sign of the over- vs under-shoot           |
 
-Run synthetic recovery first: it is the only setting in which the estimator is checked against ground truth.
+Run network connectivity first: if the matrix splits into disjoint blocks, no later diagnostic produces comparable estimates. Run synthetic recovery next: it is the only setting in which the estimator is checked against ground truth.
+
+## Route network connectivity
+
+A response matrix with missing entries can split into disjoint blocks. If two clusters of routes share no driving policy, IRT scales each block on a separate latent dimension, and abilities estimated from one block are not comparable to abilities from the other. The network analysis of {cite}`Zopluoglu2024DuolingoTutorial` checks for this before fitting.
+
+Construct a graph $G = (V, E)$ with routes as nodes. Two routes are connected by an edge if at least one driving policy has a response on both. The edge weight equals the number of such linking policies. Two readouts:
+
+| Quantity                       | Reads as                                                                                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number of connected components | More than one means the matrix is unscalable. Each component must be fit separately, and the resulting abilities cannot be placed on a common scale. |
+| Minimum edge weight            | A bottleneck route pair linked by only a few policies. Even when the graph is connected, a thin link inflates the uncertainty of estimates that depend on it. |
+
+The dual graph (driving policies as nodes, edges between policies sharing a route) carries the same content from the other side, and is the version to inspect when missingness is policy-driven rather than route-driven.
+
+For NavHard with no missing entries the graph is complete and the analysis is a sanity check. The diagnostic is informative once routes are sub-sampled per policy (Section 2) or when policies skip routes for cost or availability reasons.
 
 ## Synthetic data recovery
 
