@@ -249,7 +249,6 @@ def main() -> None:
             linewidth=1.0,
             label="Empirical",
         )
-        ax.set_yscale("log")
         ax.set_xlabel("Component Index")
         ax.set_title(f"Residual Eigvals: {m.upper()}")
         ax.set_axisbelow(True)
@@ -312,7 +311,6 @@ def main() -> None:
             linewidth=1.0,
             label="Empirical",
         )
-        ax.set_yscale("log")
         ax.set_xlabel("Component Index")
         ax.set_title(title)
         ax.set_axisbelow(True)
