@@ -229,14 +229,12 @@ def main() -> None:
             env,
             color=colors.TASK_COLOR,
             alpha=0.2,
-            label="Permuted 95% Envelope",
         )
         ax.plot(
             x,
             env,
             color=colors.TASK_COLOR,
             linewidth=1.0,
-            label="Envelope Edge",
         )
         ax.plot(
             x,
@@ -247,7 +245,6 @@ def main() -> None:
             markeredgecolor="black",
             markeredgewidth=0.4,
             linewidth=1.0,
-            label="Empirical",
         )
         ax.set_xlabel("Component Index")
         ax.set_title(f"Residual Eigvals: {m.upper()}")
@@ -279,7 +276,6 @@ def main() -> None:
             ),
         )
     axes[0, 0].set_ylabel("Eigenvalue")
-    axes[0, 0].legend(fontsize=8, loc="lower left")
 
     # Bottom row: parallel analysis on raw X (binary + continuous), and
     # a textual headline panel.
@@ -297,7 +293,6 @@ def main() -> None:
             env,
             color=colors.TASK_COLOR,
             alpha=0.2,
-            label="Permuted 95% Envelope",
         )
         ax.plot(x, env, color=colors.TASK_COLOR, linewidth=1.0)
         ax.plot(
@@ -309,7 +304,6 @@ def main() -> None:
             markeredgecolor="black",
             markeredgewidth=0.4,
             linewidth=1.0,
-            label="Empirical",
         )
         ax.set_xlabel("Component Index")
         ax.set_title(title)
@@ -340,36 +334,7 @@ def main() -> None:
         )
     axes[1, 0].set_ylabel("Eigenvalue")
 
-    # Spare panel: a compact textual headline so the figure stands alone.
-    summary_ax = axes[1, 2]
-    summary_ax.axis("off")
-    lines = ["Recommended D"]
-    lines.append("")
-    lines.append(f"Residual PA ceiling: D = 11 (1PL/2PL/Beta)")
-    lines.append(f"Binary X PA:          D = {pa_results['binary']['retained_D']}")
-    lines.append(f"Continuous X PA:      D = {pa_results['continuous']['retained_D']}")
-    lines.append("")
-    lines.append("Robust signal (ratio > 2):")
-    lines.append("  D = 3 across all panels")
-    lines.append("")
-    lines.append("Marginal tail (ratio 1.1-1.6):")
-    lines.append("  components 4-15 are likely")
-    lines.append("  shared-team / shared-scenario")
-    lines.append("  artifacts on a 91 x 225 matrix")
-    lines.append("")
-    lines.append("Recommendation: D = 3")
-    lines.append("(start at D = 2 to validate engineering)")
-    summary_ax.text(
-        0.0,
-        1.0,
-        "\n".join(lines),
-        transform=summary_ax.transAxes,
-        ha="left",
-        va="top",
-        family="monospace",
-        fontsize=9,
-        color="#222222",
-    )
+    axes[1, 2].axis("off")
 
     fig.tight_layout()
     out = REPORT_DIR / "synthesis.png"
