@@ -32,7 +32,7 @@ python -m alpasim_metric --multirun \
     hydra/launcher=joblib \
     hydra.launcher.n_jobs=64 \
     datasets=navhard_leaderboard \
-    'datasets.exclude_team=[DriveFuture,Coda,IRL-VLA]' \
+    'datasets.exclude_team=[DriveFuture,Coda,IRL-VLA,WMAA]' \
     ranking_algorithms=2pl_irt \
     ranking_algorithms.num_particles=1,2,4,8,16 \
     ranking_algorithms.seed="range(0,30)" \
