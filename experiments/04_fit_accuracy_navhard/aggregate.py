@@ -368,6 +368,11 @@ def main() -> None:
         residual = fit["X"] - p_hat
         rmse = float(np.sqrt(np.mean(residual**2)))
         mae = float(np.mean(np.abs(residual)))
+        # ECE on the same ten equal-mass deciles of p_hat that the
+        # synthesis figure uses; persisted here so the report does not
+        # have to read the value off the figure.
+        p_bin, x_bin = _calibration_curve(p_hat, fit["X"], n_bins=10)
+        ece = float(np.nanmean(np.abs(p_bin - x_bin)))
 
         global_rows.append({
             "method": label,
@@ -381,6 +386,7 @@ def main() -> None:
             f"{g_label}_total": float(g_value.sum()),
             "rmse": rmse,
             "mae": mae,
+            "ece": ece,
             "accuracy": metrics["accuracy"],
             "precision": metrics["precision"],
             "recall": metrics["recall"],
@@ -418,7 +424,8 @@ def main() -> None:
             f"  {label:6s} ({family:10s}): "
             f"rmse={rmse:.3f}, "
             f"disjoint_frac={n_disjoint / n_cells:.3f}, "
-            f"{g_label}_global={float(g_value.sum()) / n_cells:.4f}"
+            f"{g_label}_global={float(g_value.sum()) / n_cells:.4f}, "
+            f"ece={ece:.4f}"
             + (
                 f", acc={metrics['accuracy']:.3f}, f1={metrics['f1']:.3f}"
                 if family == "binary"

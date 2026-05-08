@@ -55,14 +55,14 @@ Same disjoint-CI gate as $g$. For Beta3 / ZOIB3 the latents live in $(0, 1)$, so
 
 Per-method fit-accuracy summary on the live NavHard leaderboard, single seed at YAML defaults. `disjoint_frac` is the share of cells with non-overlapping 95% CIs on $\theta$ and $\beta$ (only those cells are eligible for $g$ / $\tilde g$). `g_global` and `g_tilde_global` are the per-cell average over $S \times N$. ECE is the mean absolute gap between the binned-mean $\hat p$ and the binned-mean $X$ across the ten reliability deciles.
 
-| Method | RMSE | MAE | Disjoint Frac | g / g_tilde Global | Accuracy | F1 | ECE |
-|--------|-----:|----:|--------------:|-------------------:|---------:|---:|----:|
-| 1PL    | 0.351 | 0.287 | 0.819 | 0.0563 ($g$)       | 0.872 | 0.543 | 0.144 |
-| 2PL    | 0.351 | 0.287 | 0.824 | 0.0569 ($g$)       | 0.875 | 0.554 | 0.143 |
-| Beta   | 0.220 | 0.174 | 0.726 | 0.0819 ($\tilde g$) | n/a   | n/a   | 0.063 |
-| Beta3  | 0.221 | 0.173 | 0.437 | 0.0490 ($\tilde g$) | n/a   | n/a   | 0.066 |
-| ZOIB   | 0.215 | 0.173 | 0.594 | 0.0383 ($\tilde g$) | n/a   | n/a   | 0.067 |
-| ZOIB3  | 0.231 | 0.190 | 0.100 | 0.0019 ($\tilde g$) | n/a   | n/a   | 0.029 |
+| Method |  RMSE |   MAE | Disjoint Frac |           Violation | Accuracy |    F1 |   ECE |
+| ------ | ----: | ----: | ------------: | ------------------: | -------: | ----: | ----: |
+| 1PL    | 0.351 | 0.287 |         0.819 |        0.0563 ($g$) |    0.872 | 0.543 | 0.244 |
+| 2PL    | 0.351 | 0.287 |         0.824 |        0.0569 ($g$) |    0.875 | 0.554 | 0.243 |
+| Beta   | 0.220 | 0.174 |         0.726 | 0.0819 ($\tilde g$) |      n/a |   n/a | 0.061 |
+| Beta3  | 0.221 | 0.173 |         0.437 | 0.0490 ($\tilde g$) |      n/a |   n/a | 0.066 |
+| ZOIB   | 0.215 | 0.173 |         0.594 | 0.0383 ($\tilde g$) |      n/a |   n/a | 0.029 |
+| ZOIB3  | 0.231 | 0.190 |         0.100 | 0.0019 ($\tilde g$) |      n/a |   n/a | 0.069 |
 
 Fit walltime ranged from 15 minutes (1PL) to 66 minutes (ZOIB3) on this 256-thread box with all six jobs running in parallel.
 
@@ -76,8 +76,8 @@ Noteworthy patterns:
 
 - The two binary families (1PL, 2PL) sit on top of each other on every per-cell metric. Adding the per-item discrimination $a_n$ moves accuracy from 0.872 to 0.875 and F1 from 0.543 to 0.554. The discrimination is not buying meaningful goodness of fit on this matrix.
 - Beta-family RMSE (~0.22) is well below 1PL/2PL RMSE (~0.35). The gap is mechanical: 1PL/2PL predict a probability in $[0, 1]$ but compare against a binarised outcome in $\{0, 1\}$, so residuals concentrate at the extremes. RMSE is not directly comparable across the binary / continuous split.
-- ZOIB has the lowest $\tilde g$ among the families that pay the disjoint-CI cost meaningfully (0.0383 vs Beta 0.0819, Beta3 0.0490). The two boundary spikes absorb mass that would otherwise force $\hat p$ away from the truth.
-- ZOIB3 hits the lowest $\tilde g$ overall (0.0019) and the lowest ECE (0.029), but only because its disjoint fraction collapses to 10%. The model rarely makes confident orderings, so the gate fires on very few cells. ZOIB3's $\tilde g$ should not be read as a quality signal next to the other rows.
+- ZOIB is the strongest continuous fit on this matrix: lowest $\tilde g$ among the families that pay the disjoint-CI cost meaningfully (0.0383 vs Beta 0.0819, Beta3 0.0490) and the lowest ECE overall (0.029). The two boundary spikes absorb mass that would otherwise force $\hat p$ away from the truth.
+- ZOIB3 hits the lowest $\tilde g$ overall (0.0019) but only because its disjoint fraction collapses to 10%. The model rarely makes confident orderings, so the gate fires on very few cells. ZOIB3's $\tilde g$ should not be read as a quality signal next to the other rows; its ECE (0.069) sits at the bottom of the continuous family.
 - The reliability curves on the bottom row read as: 1PL / 2PL show the typical S shape of binarised IRT under threshold 0.7 (the bottom three deciles undershoot, top three overshoot). Beta / Beta3 / ZOIB sit close to the diagonal across the middle deciles and bend below it past $\hat p \approx 0.7$, the standard signature of a Beta-family overconfident at the upper end. ZOIB3's curve is short because $\hat p$ never spans much of $[0, 1]$.
 - Top-row scatter plots show two horizontal bands at $X \in \{0, 1\}$ for the binary families (binarisation artifact) and a diagonal cloud for the four continuous families. The ZOIB column adds a vertical strip at $X = 0$, the zero spike that the model handles separately.
 - The same handful of subjects shows up at the top of the per-row $g$ / $\tilde g$ ranking across families: three submissions from team `8b4aa439` and one from `8c94eb94`. These are candidates for the "aberrant driving policy" caveat in doc 07: a corrupted submission or a specialisation the unidim model cannot represent. $g$ alone cannot tell the two apart.
@@ -85,7 +85,7 @@ Noteworthy patterns:
 ## Conclusions
 
 - Use the binary classification metrics (accuracy 0.87, F1 0.54) as the headline goodness-of-fit number for 1PL / 2PL on this matrix. Per-cell RMSE is dominated by the binarisation, not by model fit.
-- ZOIB is the strongest continuous fit on this matrix at single seed: lowest RMSE (0.215), lowest MAE on the continuous family floor (0.173), and lowest $\tilde g$ among the families with non-trivial disjoint fraction (0.0383 at 0.594 disjoint frac).
+- ZOIB is the strongest continuous fit on this matrix at single seed: lowest RMSE (0.215), lowest MAE on the continuous family floor (0.173), lowest ECE (0.029), and lowest $\tilde g$ among the families with non-trivial disjoint fraction (0.0383 at 0.594 disjoint frac).
 - Beta3 and ZOIB3 under-resolve $\theta$ and $\beta$ on the (0, 1) scale: disjoint fractions 0.44 and 0.10. Their $\tilde g$ numbers are not directly comparable against Beta and ZOIB and should be read alongside the disjoint fraction.
 - Reliability curves for the continuous families bend below the diagonal past $\hat p \approx 0.7$. The fit is overconfident on top-end items. Either a per-item dispersion (already in Beta and ZOIB via $\phi_n$) is not enough or a heavier-tailed likelihood would absorb the bend; this is a candidate for follow-up.
 - The overlap of top-row $g$ / $\tilde g$ subjects across families flags a small set of submissions that no IRT family in this experiment fits well. Treating those as a label-quality issue (corruption check) is cheaper than treating them as a model-class issue (move to MIRT) and is the next thing to do before re-running this experiment with multidim models.
