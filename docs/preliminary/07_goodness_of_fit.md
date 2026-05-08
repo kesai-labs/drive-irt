@@ -6,32 +6,18 @@
 
 ## Overview
 
-A fitted IRT model returns ability and difficulty estimates, but it says nothing about whether those estimates explain the data. We have five diagnostics, each filling a gap that the previous one leaves:
+A fitted IRT model returns ability and difficulty estimates, but it says nothing about whether those estimates explain the data. We have six diagnostics, each filling a gap that the previous one leaves:
 
 | Diagnostic                                       | Asks                                                                    | Output                                                  | Limit                                                |
 | ------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
-| Route network connectivity                       | Can the response matrix be jointly scaled at all?                       | Number of connected components, minimum edge weight     | Pre-fit only; trivial when no entries are missing    |
 | Synthetic data recovery                          | Does the estimator recover ground truth and reproduce the response matrix? | Scatter, RMSE, Spearman, coverage, residual / PIT plots | Validates the algorithm; real-data validity needs the rest |
 | Confident-violation count $g_{s,n}$              | Does the posterior ordering agree with the responses?                  | Per-subject and per-item sums                           | Disjoint-CI gate is conservative                     |
 | Classification metrics                           | Does the binarised mean recover the binary outcome matrix?              | Accuracy, precision, recall, F1                         | Mixes label noise and systematic misfit              |
 | Continuous violation magnitude $\tilde g_{s,n}$ | Same as $g$, graded for continuous $X \in [0, 1]$                       | Per-subject and per-item sums                           | Loses the sign of the over- vs under-shoot           |
+| Unidimensionality check                          | Is a single latent skill enough?                                        | Residual eigenvalue spectrum, parallel analysis envelope | Counts missed skills, not which they are; see Section 11 |
+| Route network connectivity                       | Can the response matrix be jointly scaled at all?                       | Number of connected components, minimum edge weight     | Pre-fit only; trivial when no entries are missing    |
 
-Run network connectivity first: if the matrix splits into disjoint blocks, no later diagnostic produces comparable estimates. Run synthetic recovery next: it is the only setting in which the estimator is checked against ground truth.
-
-## Route network connectivity
-
-A response matrix with missing entries can split into disjoint blocks. If two clusters of routes share no driving policy, IRT scales each block on a separate latent dimension, and abilities estimated from one block are not comparable to abilities from the other. The network analysis of {cite}`Zopluoglu2024DuolingoTutorial` checks for this before fitting.
-
-Construct a graph $G = (V, E)$ with routes as nodes. Two routes are connected by an edge if at least one driving policy has a response on both. The edge weight equals the number of such linking policies. Two readouts:
-
-| Quantity                       | Reads as                                                                                                                                              |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Number of connected components | More than one means the matrix is unscalable. Each component must be fit separately, and the resulting abilities cannot be placed on a common scale. |
-| Minimum edge weight            | A bottleneck route pair linked by only a few policies. Even when the graph is connected, a thin link inflates the uncertainty of estimates that depend on it. |
-
-The dual graph (driving policies as nodes, edges between policies sharing a route) carries the same content from the other side, and is the version to inspect when missingness is policy-driven rather than route-driven.
-
-For NavHard with no missing entries the graph is complete and the analysis is a sanity check. The diagnostic is informative once routes are sub-sampled per policy (Section 2) or when policies skip routes for cost or availability reasons.
+Run synthetic recovery first: it is the only setting in which the estimator is checked against ground truth.
 
 ## Synthetic data recovery
 
@@ -86,6 +72,27 @@ $$
 $$
 
 A confident-ordering cell is now contradicted in proportion to how much the score over- or undershoots the prediction, instead of by a single bit. Per-subject and per-item sums carry the same interpretation as for $g$: aberrant driving policies and misfitting routes, now graded rather than counted.
+
+## Unidimensionality check
+
+The fit diagnostics above also presume the routes load on a single latent skill. If the routes split into clusters that exercise different skills, a unidim fit collapses each driving policy's profile into one $\hat\theta_s$, and the misfit shows up as correlated residuals across items within a cluster rather than as a clean failure of $g$. Two checks: residual correlation eigenvalues read the eigenvalue spectrum of the item-by-item correlation of cell residuals after a unidim fit, and parallel analysis sets a noise floor by computing the same eigenvalues on column-permuted $X$. Eigenvalues above the noise floor count missed skills.
+
+[Section 11](/preliminary/11_multidimensional_skills.md) develops both diagnostics in full and covers the MIRT extensions that take over once the unidim assumption fails.
+
+## Route network connectivity
+
+All diagnostics above, including the unidimensionality check, assume the response matrix can be scaled jointly in the first place. With missing entries that assumption can fail: if two clusters of routes share no driving policy, IRT scales each cluster on its own latent space, and estimates from one cluster are not comparable to estimates from the other. The network analysis of {cite}`Zopluoglu2024DuolingoTutorial` checks for this before fitting.
+
+Construct a graph $G = (V, E)$ with routes as nodes. Two routes are connected by an edge if at least one driving policy has a response on both. The edge weight equals the number of such linking policies. Two readouts:
+
+| Quantity                       | Reads as                                                                                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number of connected components | More than one means the matrix is unscalable. Each component must be fit separately, and the resulting abilities cannot be placed on a common scale. |
+| Minimum edge weight            | A bottleneck route pair linked by only a few policies. Even when the graph is connected, a thin link inflates the uncertainty of estimates that depend on it. |
+
+The dual graph (driving policies as nodes, edges between policies sharing a route) carries the same content from the other side, and is the version to inspect when missingness is policy-driven rather than route-driven.
+
+For NavHard with no missing entries the graph is complete and the analysis is a sanity check. The diagnostic is informative once routes are sub-sampled per policy (Section 2) or when policies skip routes for cost or availability reasons.
 
 ## References
 
