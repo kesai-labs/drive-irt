@@ -12,3 +12,4 @@ outputs/
 !outputs/navhard_evaluations/**/*_per_scene.csv
 /*.sh
 .claude/scheduled_tasks.lock
+report/_build

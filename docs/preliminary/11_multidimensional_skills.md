@@ -34,17 +34,25 @@ Each route now carries a per-skill difficulty $\beta_{n,d}$, and the route is pa
 
 ## How Many Skills?
 
+Both compensatory and non-compensatory MIRT need a choice of $D$ before anything else. Pick $D$ too small and the missed skills get squashed into the one axis we kept, blurring everyone's score. Pick $D$ too large and the extra axes are interchangeable rotations of each other with no honest interpretation. Two diagnostics on the data we already have can narrow $D$ down before any MIRT code is written, plus a third predictive check that runs once an MIRT is fitted.
+
+### Residual Correlation Eigenvalues
+
 ```{margin}
-**Residual correlation matrix.** Fit the unidimensional model, take residuals $r_{s,n} = X_{s,n} - \hat{p}_{s,n}$, and correlate item columns of $r$ to form an $N \times N$ matrix. If one skill explained the data, residuals would be uncorrelated; a large second eigenvalue exposes items co-varying along a direction the scalar fit cannot represent.
+**Why eigenvalues?** The residual correlation matrix holds $N^2$ pairwise co-variations between items, too many numbers to read directly. An eigendecomposition compresses them into $N$ (direction, strength) pairs: each direction picks out a weighted bundle of items whose residuals rise and fall together, and the eigenvalue says how strongly they do. The largest eigenvalue is the single strongest such bundle; the second largest is the strongest bundle independent of the first; and so on. One missed skill produces one big eigenvalue, two missed skills produce two, so the count of eigenvalues clearly above the noise floor is the count of missed skills.
 ```
 
-Both compensatory and non-compensatory MIRT need a choice of $D$ before anything else, and both ends of the range hurt: an under-specified $D$ collapses the precision of $\hat\theta_s$, while an over-specified $D$ adds rotation symmetries that no naming convention can easily resolve. Three diagnostics:
+Fit a one-skill model. For every (subject, item) cell, the model predicts a pass probability $\hat{p}_{s,n}$, and the residual $r_{s,n} = X_{s,n} - \hat{p}_{s,n}$ is how wrong that prediction was. If one skill really explains everything, residuals are just noise: each item's wrongness has nothing to do with any other item's wrongness. But if there is a second skill we missed (say "intersection-handling"), the items that exercise it will have *correlated* wrongnesses: subjects strong on intersections overshoot together, weak ones undershoot together. Eigendecomposing the item-by-item correlation of residuals finds the strongest such co-variation patterns and ranks them. The first eigenvalue $\lambda_1$ is the strength of the strongest pattern, $\lambda_2$ the next, and so on. Eigenvalues clearly above the noise floor are missed skills.
 
-| Method | Reads as |
-| --- | --- |
-| Eigenvalues of the residual correlation matrix after a unidimensional fit | A second eigenvalue noticeably above the noise floor signals a missed second skill |
-| Parallel analysis on $X$ {cite}`Horn1965Psychometrika` | Keep $D$ such that the empirical eigenvalues exceed those of permuted-column data |
-| Cross-validated log-likelihood across $D = 1, 2, \ldots$ | Predictive criterion when interpretability of axes is secondary |
+### Parallel Analysis
+
+We just said "above the noise floor" without saying how big the noise floor is. Parallel analysis measures it directly. Take the real $X$, destroy any real cross-item structure by shuffling, compute the eigenvalues on the shuffled data, and repeat the shuffle many times. The shuffled eigenvalues are what the spectrum looks like when there is nothing real to find. Anything in the real data that beats the shuffled envelope is a real factor; anything below is noise {cite}`Horn1965Psychometrika`.
+
+The shuffle has to break correlations between items while leaving each item's marginal alone. The way to do that is to permute each column of $X$ independently. Each item keeps its original pass rate (easy items stay easy, hard items stay hard), but the link between subject $s$'s row and item $n$'s row is randomised, killing any pattern that connected items to one another. Shuffling rows would do the opposite: it preserves cross-item structure, so the row-shuffled eigenvalues would look just like the real ones and the diagnostic would say nothing.
+
+### Reading the Two Together
+
+Residual eigenvalues diagnose what the unidim fit *missed*. Parallel analysis diagnoses what is in the raw data before any model is fit. They should agree on the dominant missed factors. They diverge when the unidim fit is partly absorbing one axis (a 2PL discrimination, for instance, can soak up a slope-like factor that parallel analysis on raw $X$ still flags as a separate eigenvalue). When that happens, take parallel analysis on continuous $X$ as the upper bound on $D$, and the residual diagnostic on the most flexible unidim baseline (Beta-1PL) as the lower bound.
 
 ## Ranking Vector Abilities
 

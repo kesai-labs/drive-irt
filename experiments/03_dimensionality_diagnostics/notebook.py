@@ -276,10 +276,6 @@ def _(mo):
     Top row: residual correlation eigenvalue scree, one panel per
     unidim baseline. Bottom row: parallel analysis on raw $X$, binary
     on the left, continuous on the right.
-
-    The y-axis on each panel is on a log scale because the leading
-    eigenvalue is typically an order of magnitude above the noise
-    floor.
     """)
     return
 
@@ -315,7 +311,6 @@ def _(
             linewidth=1.0,
         )
         _ax.axhline(1.0, color="#888888", linewidth=0.7, linestyle="--")
-        _ax.set_yscale("log")
         _ax.set_xlabel("Component Index")
         _ax.set_title(f"Residual Eigvals: {_method.upper()}")
         _ax.set_axisbelow(True)
@@ -382,7 +377,6 @@ def _(
             linewidth=1.0,
             label="Empirical",
         )
-        _ax.set_yscale("log")
         _ax.set_xlabel("Component Index")
         _ax.set_title(_title)
         _ax.legend(fontsize=8, loc="upper right")

@@ -6,7 +6,7 @@
 
 ## Overview
 
-A fitted IRT model returns ability and difficulty estimates, but it says nothing about whether those estimates explain the data. We have five diagnostics, each filling a gap that the previous one leaves:
+A fitted IRT model returns ability and difficulty estimates, but it says nothing about whether those estimates explain the data. We have six diagnostics, each filling a gap that the previous one leaves:
 
 | Diagnostic                                       | Asks                                                                    | Output                                                  | Limit                                                |
 | ------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
@@ -14,7 +14,8 @@ A fitted IRT model returns ability and difficulty estimates, but it says nothing
 | Confident-violation count $g_{s,n}$              | Does the posterior ordering agree with the responses?                  | Per-subject and per-item sums                           | Disjoint-CI gate is conservative                     |
 | Classification metrics                           | Does the binarised mean recover the binary outcome matrix?              | Accuracy, precision, recall, F1                         | Mixes label noise and systematic misfit              |
 | Continuous violation magnitude $\tilde g_{s,n}$ | Same as $g$, graded for continuous $X \in [0, 1]$                       | Per-subject and per-item sums                           | Loses the sign of the over- vs under-shoot           |
-| Outfit and Infit                                 | Are residuals on each row / column larger than the model expects?       | Per-subject and per-item statistics                     | Cutoffs are conventions, not laws                    |
+| Unidimensionality check                          | Is a single latent skill enough?                                        | Residual eigenvalue spectrum, parallel analysis envelope | Counts missed skills, not which they are; see Section 11 |
+| Route network connectivity                       | Can the response matrix be jointly scaled at all?                       | Number of connected components, minimum edge weight     | Pre-fit only; trivial when no entries are missing    |
 
 Run synthetic recovery first: it is the only setting in which the estimator is checked against ground truth.
 
@@ -72,36 +73,26 @@ $$
 
 A confident-ordering cell is now contradicted in proportion to how much the score over- or undershoots the prediction, instead of by a single bit. Per-subject and per-item sums carry the same interpretation as for $g$: aberrant driving policies and misfitting routes, now graded rather than counted.
 
-## Outfit and Infit
+## Unidimensionality check
 
-$g$ and $\tilde g$ only fire on cells with confidently-disjoint CIs. Outfit and Infit are the unconditional versions: squared-residual aggregates that summarise the misfit on every cell, so a subject or item can fit poorly without ever crossing a confidence threshold. The same machinery applies row-wise (per subject, person-fit) and column-wise (per item, item-fit).
+The fit diagnostics above also presume the routes load on a single latent skill. If the routes split into clusters that exercise different skills, a unidim fit collapses each driving policy's profile into one $\hat\theta_s$, and the misfit shows up as correlated residuals across items within a cluster rather than as a clean failure of $g$. Two checks: residual correlation eigenvalues read the eigenvalue spectrum of the item-by-item correlation of cell residuals after a unidim fit, and parallel analysis sets a noise floor by computing the same eigenvalues on column-permuted $X$. Eigenvalues above the noise floor count missed skills.
 
-The standardised residual divides by the model's predicted variance $\hat\nu_{s,n}$:
+[Section 11](/preliminary/11_multidimensional_skills.md) develops both diagnostics in full and covers the MIRT extensions that take over once the unidim assumption fails.
 
-$$z_{s,n} = \frac{X_{s,n} - \hat p_{s,n}}{\sqrt{\hat\nu_{s,n}}},$$
+## Route network connectivity
 
-where $\hat\nu_{s,n} = \hat p_{s,n}(1 - \hat p_{s,n})$ under 1PL and 2PL (Bernoulli), and $\hat\nu_{s,n} = \hat p_{s,n}(1 - \hat p_{s,n}) / (p_{s,n} + q_{s,n} + 1)$ under $\beta^3$-IRT (Beta).
+All diagnostics above, including the unidimensionality check, assume the response matrix can be scaled jointly in the first place. With missing entries that assumption can fail: if two clusters of routes share no driving policy, IRT scales each cluster on its own latent space, and estimates from one cluster are not comparable to estimates from the other. The network analysis of {cite}`Zopluoglu2024DuolingoTutorial` checks for this before fitting.
 
-Per subject (row-wise):
+Construct a graph $G = (V, E)$ with routes as nodes. Two routes are connected by an edge if at least one driving policy has a response on both. The edge weight equals the number of such linking policies. Two readouts:
 
-$$\text{Outfit}_s = \frac{1}{N}\sum_n z_{s,n}^2, \qquad \text{Infit}_s = \frac{\sum_n \hat\nu_{s,n}\, z_{s,n}^2}{\sum_n \hat\nu_{s,n}}.$$
+| Quantity                       | Reads as                                                                                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number of connected components | More than one means the matrix is unscalable. Each component must be fit separately, and the resulting abilities cannot be placed on a common scale. |
+| Minimum edge weight            | A bottleneck route pair linked by only a few policies. Even when the graph is connected, a thin link inflates the uncertainty of estimates that depend on it. |
 
-Per item (column-wise):
+The dual graph (driving policies as nodes, edges between policies sharing a route) carries the same content from the other side, and is the version to inspect when missingness is policy-driven rather than route-driven.
 
-$$\text{Outfit}_n = \frac{1}{S}\sum_s z_{s,n}^2, \qquad \text{Infit}_n = \frac{\sum_s \hat\nu_{s,n}\, z_{s,n}^2}{\sum_s \hat\nu_{s,n}}.$$
-
-```{margin}
-**Why $\hat\nu$ as the Infit weight.** The Bernoulli variance $\hat p(1 - \hat p)$ peaks at $\hat p = 0.5$ where the route is most informative and shrinks toward zero when the outcome is a foregone conclusion. Infit therefore reports misfit in the zone where the route is meant to discriminate.
-```
-
-The Outfit-vs-Infit split mirrors a familiar trade-off:
-
-| Statistic | Weight                              | Sensitive to                          | Reads as                                                 |
-| --------- | ----------------------------------- | ------------------------------------- | -------------------------------------------------------- |
-| Outfit    | Uniform across cells                | Outliers far from the latent crossing | Erratic responses anywhere on the ability scale          |
-| Infit     | $\hat\nu$, peaks at the crossing    | Misfit in the informative zone        | Misfit among subjects the item is meant to discriminate  |
-
-Both have an expected value of 1 under a well-fitting model. A value above 1 means more noise than predicted (the row or column is erratic); a value below 1 means less variance than expected (the row or column is too redundant or too easy/hard for the pool). In educational testing, $> 1.3$ flags underfit and $> 1.5$ flags serious underfit, but these cutoffs are rough guides rather than hard rules. A subject or item flagged by either statistic is a candidate for inspection or removal.
+For NavHard with no missing entries the graph is complete and the analysis is a sanity check. The diagnostic is informative once routes are sub-sampled per policy (Section 2) or when policies skip routes for cost or availability reasons.
 
 ## References
 

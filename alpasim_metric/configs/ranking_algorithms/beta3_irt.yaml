@@ -2,10 +2,10 @@ _target_: alpasim_metric.ranking_algorithms.Beta3Irt
 epochs: 1000
 lr: 0.01
 lr_decay: 0.995
-log_every: 100
+log_every: 200
 seed: 42
 device: cpu
-num_particles: 8
+num_particles: 16
 vectorize_particles: true
 clip_norm: 10.0
 average_iterate_tail_percentage: 0.025
