@@ -73,7 +73,7 @@ uv lock                                # Refresh the lock file
 
 # 4. Setup NAVSIM
 
-This step can be skipped if you do not need to work with NAVSIM data.
+This step can be skipped.
 
 ### 4.0.1. Download data
 
