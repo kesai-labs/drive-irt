@@ -1,6 +1,6 @@
 """1PL-style IRT with a Beta likelihood for continuous responses in [0, 1].
 
-Same latent structure as the 1PL Rasch model in one_pl_irt.py: each
+Same latent structure as the 1PL Rasch model in pl_irt.py (fix_a=True): each
 subject gets a single ability theta_s and each item gets a single
 difficulty b_n. Where 1PL binarizes the response and emits a
 Bernoulli at sigmoid(theta_s - b_n), this model keeps the response
@@ -32,7 +32,6 @@ import pandas as pd
 import pyro
 import pyro.distributions as dist
 import torch
-from beartype import beartype
 from pyro.infer import SVI, Trace_ELBO
 from scipy.special import betaln, expit
 
@@ -45,7 +44,6 @@ from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
 log = logging.getLogger(__name__)
 
 
-@jt.jaxtyped(typechecker=beartype)
 @dataclass
 class BetaIrtResult(RankingResult):
     """RankingResult specialization for Beta-1PL IRT.
@@ -92,7 +90,7 @@ class BetaIrtResult(RankingResult):
 
 _PRIORS = ("vague", "hierarchical")
 # Clamp the response to keep the Beta likelihood finite at the (0, 1)
-# boundaries; matches beta3_irt's _EPS.
+# boundaries.
 _EPS = 1e-6
 # Surfaced guide params eligible for tail averaging. Same names as the
 # 1PL guide for the latent axes so external code that reads them does
@@ -110,7 +108,6 @@ _SURFACED = (
 class BetaIrt(RankingAlgorithm):
     RESULT_CLS = BetaIrtResult
 
-    @beartype
     def __init__(
         self,
         epochs: int,
@@ -181,7 +178,6 @@ class BetaIrt(RankingAlgorithm):
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
 
-    @jt.jaxtyped(typechecker=beartype)
     def fit(
         self,
         response_matrix: jt.Float[npt.NDArray, "S N"],
@@ -211,7 +207,7 @@ class BetaIrt(RankingAlgorithm):
         dev = torch.device(self.device)
         S, N = response_matrix.shape
         # Clip away from {0, 1} so the Beta log-pdf stays finite on
-        # exact-pass / exact-fail cells. _EPS matches beta3_irt.
+        # exact-pass / exact-fail cells.
         clipped = np.clip(response_matrix, _EPS, 1.0 - _EPS).astype(np.float32)
         data = torch.tensor(clipped, dtype=torch.float32, device=dev)
 
@@ -360,7 +356,7 @@ def _build_vague(
 ) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
     """Vague-prior 1PL Beta: Normal(0, 1) ability, Normal(0, 1e3) difficulty.
 
-    Mirrors one_pl_irt._build_vague but emits a Beta likelihood whose mean
+    Mirrors pl_irt._build_vague (fix_a=True) but emits a Beta likelihood whose mean
     is sigmoid(theta - b). The precision is sampled in log space under a
     fixed Normal(0, 1) prior as an iid length-N vector.
     """
@@ -393,7 +389,7 @@ def _build_hierarchical(
 ) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
     """Hierarchical 1PL Beta: Normal-Gamma hyperprior on theta and b.
 
-    Mirrors one_pl_irt._build_hierarchical: Normal(0, 1e6) hyperpriors on
+    Mirrors pl_irt._build_hierarchical (fix_a=True): Normal(0, 1e6) hyperpriors on
     the population means, Gamma(1, 1) on the precisions, and 1/u as the
     Normal std on theta and b (kept this way for parity with py-irt). The
     log-precision phi keeps a fixed Normal(0, 1) prior (no hyperprior on

@@ -15,7 +15,6 @@ from typing import Any
 import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
-from beartype import beartype
 
 from alpasim_metric.datasets.abstract_dataset import Dataset
 
@@ -41,24 +40,20 @@ class SyntheticDatasetBase(Dataset):
         self._metas_dict: dict[str, Any] | None = None
 
     @property
-    @jt.jaxtyped(typechecker=beartype)
     def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
         if self._response_matrix is None:
             raise ValueError("Call load() before accessing.")
         return self._response_matrix
 
     @property
-    @beartype
     def subject_ids(self) -> list[str]:
         return self._subject_ids
 
     @property
-    @beartype
     def item_ids(self) -> list[str]:
         return self._item_ids
 
     @property
-    @beartype
     def metas_dict(self) -> dict[str, Any]:
         if self._metas_dict is None:
             raise ValueError("Call load() before accessing.")

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import logging
 
-from beartype import beartype
-
 from alpasim_metric.common.logging import setup_logging
 from alpasim_metric.datasets.abstract_dataset import Dataset
 from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import (
@@ -26,7 +24,6 @@ class AlpasimMetric:
         dataset: Source of the response matrix and associated IDs.
     """
 
-    @beartype
     def __init__(
         self,
         ranking_algorithm: RankingAlgorithm,

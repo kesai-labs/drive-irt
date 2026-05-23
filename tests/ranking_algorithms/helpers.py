@@ -54,7 +54,7 @@ def gt_theta_aligned(
 
 
 def toy_matrix() -> tuple[npt.NDArray[np.float32], list[str], list[str]]:
-    """Tiny deterministic response matrix for exact AvgEpdms checks.
+    """Tiny deterministic response matrix for exact Average checks.
 
     Row means are 0.75, 0.50, 0.25 so the ranking is unambiguous.
     """

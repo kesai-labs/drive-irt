@@ -11,10 +11,8 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
-from beartype import beartype
 
 
-@jt.jaxtyped(typechecker=beartype)
 @dataclass
 class RankingResult:
     """Output of a ranking algorithm.

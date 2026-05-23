@@ -137,27 +137,7 @@ And save submisions plots to `outputs/submission_visualizations`
 python3 scripts/visualize_submissions.py
 ```
 
-# 5. Marimo Notebooks
-
-Experiments under [experiments/](experiments/) are [marimo](https://marimo.io) notebooks (pure Python, reactive). Inside VSCode, the official [marimo extension](https://marketplace.visualstudio.com/items?itemName=marimo-team.vscode-marimo) opens these `.py` files in a Jupyter-style editor.
-
-Alternatively, open one with:
-
-```bash
-marimo edit experiments/01_1pl_prototype/01_1pl_prototype.py
-```
-
-Each experiment ships its commands as bash scripts alongside the notebook. Run the script, then paste the resulting path into the corresponding cell. Every downstream cell re-runs automatically.
-
-Marimo specifics worth knowing:
-
-- Each variable must be defined in exactly one cell. Reassigning across cells errors.
-- Cell order on disk does not matter; the dep graph is inferred from each cell's function signature.
-- Replace `ipywidgets` with [`mo.ui`](https://docs.marimo.io/api/inputs/) widgets, then read `widget.value` from a downstream cell to react to changes.
-- `marimo run notebook.py` serves a read-only dashboard.
-
-
-# 6. Build the Docs
+# 5. Build the Docs
 
 The [docs/](docs/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model formulation.
 
