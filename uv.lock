@@ -30,7 +30,7 @@ wheels = [
 ]
 
 [[package]]
-name = "alpasim-metric"
+name = "drive-irt"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [

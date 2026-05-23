@@ -16,9 +16,9 @@ NavHard scores live in $[0, 1]$ and are not smoothly distributed across that ran
    import numpy as np
    import matplotlib.pyplot as plt
 
-   from alpasim_metric.common import colors
-   from alpasim_metric.common.help import setup_plot_style
-   from alpasim_metric.datasets import NavHardLeaderboard
+   from drive_irt.common import colors
+   from drive_irt.common.help import setup_plot_style
+   from drive_irt.datasets import NavHardLeaderboard
 
    setup_plot_style()
 

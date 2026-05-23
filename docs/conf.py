@@ -1,6 +1,6 @@
-"""Sphinx configuration for the Alpasim Metric documentation."""
+"""Sphinx configuration for the DriveIRT documentation."""
 
-project = "Alpasim Metric"
+project = "DriveIRT"
 author = "Long Nguyen"
 copyright = "2026, Long Nguyen"
 
@@ -54,13 +54,13 @@ templates_path = ["_templates"]
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "_includes"]
 
 html_theme = "sphinx_book_theme"
-html_title = "Alpasim Metric"
+html_title = "DriveIRT"
 html_static_path = ["_static"]
 html_css_files = ["custom.css"]
 html_show_sourcelink = False
 
 html_theme_options = {
-    "repository_url": "https://github.com/ln2697/alpasim-metric",
+    "repository_url": "https://github.com/ln2697/drive-irt",
     "repository_branch": "main",
     "path_to_docs": "docs/",
     "use_repository_button": True,

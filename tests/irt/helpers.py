@@ -15,10 +15,10 @@ import numpy.typing as npt
 from hydra.utils import instantiate
 from omegaconf import OmegaConf
 
-import alpasim_metric
-from alpasim_metric.irt import IRTAlgorithm
+import drive_irt
+from drive_irt.irt import IRTAlgorithm
 
-_IRT_CFG_DIR = Path(alpasim_metric.__file__).parent / "configs" / "irt"
+_IRT_CFG_DIR = Path(drive_irt.__file__).parent / "configs" / "irt"
 
 # Defaults applied to every IRT instantiation: the YAML configs pin
 # device="cuda", and the default log_every prints a Pyro/py-irt training

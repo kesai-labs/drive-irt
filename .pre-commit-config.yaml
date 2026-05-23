@@ -62,7 +62,7 @@ repos:
             --allow-init-docstring=true,
             --check-return-types=false,
             --check-yield-types=false,
-            src/alpasim_metric/,
+            src/drive_irt/,
           ]
         pass_filenames: false
         always_run: true

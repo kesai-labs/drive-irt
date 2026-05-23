@@ -1,4 +1,4 @@
-"""Tests for ``alpasim_metric.datasets.synthetic.irt``."""
+"""Tests for ``drive_irt.datasets.synthetic.irt``."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.stats import spearmanr
 
-from alpasim_metric.datasets.synthetic import IRTSyntheticDataset
+from drive_irt.datasets.synthetic import IRTSyntheticDataset
 
 
 class TestIRTSyntheticDataset:

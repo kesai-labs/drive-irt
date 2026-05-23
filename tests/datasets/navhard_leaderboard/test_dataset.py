@@ -15,8 +15,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from alpasim_metric.datasets.navhard_leaderboard import NavHardLeaderboard
-from alpasim_metric.datasets.navhard_leaderboard.help import (
+from drive_irt.datasets.navhard_leaderboard import NavHardLeaderboard
+from drive_irt.datasets.navhard_leaderboard.help import (
     Submission,
     _dedup_submissions,
     load_bundled_submissions,

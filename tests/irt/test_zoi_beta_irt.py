@@ -1,4 +1,4 @@
-"""Tests for ``alpasim_metric.irt.zoi_beta_irt``."""
+"""Tests for ``drive_irt.irt.zoi_beta_irt``."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ import numpy.typing as npt
 import pytest
 from scipy.stats import spearmanr
 
-from alpasim_metric.datasets.synthetic import (
+from drive_irt.datasets.synthetic import (
     IRTSyntheticDataset,
     ZeroOneInflatedSyntheticDataset,
 )
-from alpasim_metric.irt import ZoiBetaIrt
+from drive_irt.irt import ZoiBetaIrt
 from tests.irt.helpers import (
     IRT_OVERRIDES,
     build_algo,

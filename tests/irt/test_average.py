@@ -1,4 +1,4 @@
-"""Tests for ``alpasim_metric.irt.average``.
+"""Tests for ``drive_irt.irt.average``.
 
 Average is deterministic, so behaviour is checked exactly against a
 hand-built response matrix. Only the matrix differs from the IRT-test
@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from alpasim_metric.irt import Average
+from drive_irt.irt import Average
 from tests.irt.helpers import build_algo, toy_matrix
 
 
