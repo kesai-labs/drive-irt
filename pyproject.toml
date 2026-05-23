@@ -41,13 +41,13 @@ docs = [
 
 [tool.setuptools]
 package-data.alpasim_metric = [ "**/*" ]
-packages.find.where = [ "." ]
+packages.find.where = [ "src" ]
 packages.find.include = [ "alpasim_metric*",]
 packages.find.exclude = [ "outputs*", "docs*", "tests*" ]
 
 [tool.ruff]
 line-length = 88
-include = [ "alpasim_metric/**/*.py", "tests/**/*.py" ]
+include = [ "src/**/*.py", "tests/**/*.py" ]
 format.quote-style = "double"
 lint.select = [ "B", "E", "F", "I", "UP" ]
 lint.ignore = [ "B905", "E501", "E722", "F722" ]

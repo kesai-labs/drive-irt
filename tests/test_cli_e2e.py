@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from alpasim_metric.ranking_algorithms.abstract_ranking_algorithm import RankingResult
+from alpasim_metric.irt.abstract_irt import IRTResult
 
 N_SUBJECTS = 4
 N_ITEMS = 8
@@ -38,27 +38,27 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
         ("average", [], False),
         (
             "1pl_irt",
-            ["ranking_algorithms.epochs=10", "ranking_algorithms.device=cpu"],
+            ["irt.epochs=10", "irt.device=cpu"],
             True,
         ),
         (
             "2pl_irt",
-            ["ranking_algorithms.epochs=10", "ranking_algorithms.device=cpu"],
+            ["irt.epochs=10", "irt.device=cpu"],
             True,
         ),
         (
             "beta_irt",
             [
-                "ranking_algorithms.epochs=10",
-                "ranking_algorithms.device=cpu",
+                "irt.epochs=10",
+                "irt.device=cpu",
             ],
             True,
         ),
         (
             "zoi_beta_irt",
             [
-                "ranking_algorithms.epochs=10",
-                "ranking_algorithms.device=cpu",
+                "irt.epochs=10",
+                "irt.device=cpu",
             ],
             True,
         ),
@@ -77,7 +77,7 @@ def test_cli_writes_expected_files(
             "datasets=synthetic",
             f"datasets.n_subjects={N_SUBJECTS}",
             f"datasets.n_items={N_ITEMS}",
-            f"ranking_algorithms={algorithm}",
+            f"irt={algorithm}",
             *extra_overrides,
         ],
     )
@@ -89,10 +89,10 @@ def test_cli_writes_expected_files(
     if expects_loss:
         assert (tmp_path / "loss.txt").exists()
 
-    # Round-trip: the saved CSVs must reload via RankingResult.load and
+    # Round-trip: the saved CSVs must reload via IRTResult.load and
     # carry the full set of subject / item ids the synthetic dataset
     # produced (subject_0..subject_{N-1}, item_0..item_{N-1}).
-    loaded = RankingResult.load(tmp_path)
+    loaded = IRTResult.load(tmp_path)
     assert len(loaded.subject_ids) == N_SUBJECTS
     assert len(loaded.item_ids) == N_ITEMS
     assert set(loaded.subject_ids) == {f"subject_{i}" for i in range(N_SUBJECTS)}
@@ -112,7 +112,7 @@ def test_cli_writes_expected_files(
         ("average", [], False),
         (
             "1pl_irt",
-            ["ranking_algorithms.epochs=10", "ranking_algorithms.device=cpu"],
+            ["irt.epochs=10", "irt.device=cpu"],
             True,
         ),
     ],
@@ -127,13 +127,13 @@ def test_cli_navhard_writes_expected_files(
 
     Subject / item counts come from the per-scene CSVs and metadata
     checked into the repo, so we only assert non-emptiness and that
-    saved CSV shapes round-trip via RankingResult.load.
+    saved CSV shapes round-trip via IRTResult.load.
     """
     result = _run_cli(
         run_dir=tmp_path,
         overrides=[
             "datasets=navhard_leaderboard",
-            f"ranking_algorithms={algorithm}",
+            f"irt={algorithm}",
             *extra_overrides,
         ],
     )
@@ -145,7 +145,7 @@ def test_cli_navhard_writes_expected_files(
     if expects_loss:
         assert (tmp_path / "loss.txt").exists()
 
-    loaded = RankingResult.load(tmp_path)
+    loaded = IRTResult.load(tmp_path)
     n_subjects = len(loaded.subject_ids)
     n_items = len(loaded.item_ids)
     assert n_subjects > 0

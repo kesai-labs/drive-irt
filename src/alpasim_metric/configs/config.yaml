@@ -1,0 +1,13 @@
+defaults:
+  - irt: 1pl_irt
+  - datasets: navhard_leaderboard
+  - _self_
+
+experiment_name: ???
+
+hydra:
+  run:
+    dir: outputs/experiments/${experiment_name}
+  sweep:
+    dir: outputs/experiments/${experiment_name}
+    subdir: ${hydra.job.num}
