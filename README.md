@@ -1,4 +1,4 @@
-# alpasim-met
+# alpasim-metric
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![CI](https://github.com/ln2697/alpasim-metric/actions/workflows/ci.yml/badge.svg)](https://github.com/ln2697/alpasim-metric/actions/workflows/ci.yml)
@@ -9,9 +9,8 @@
 
 ## Table of contents
 
-- [alpasim-met](#alpasim-met)
+- [alpasim-metric](#alpasim-metric)
   - [Table of contents](#table-of-contents)
-  - [Features](#features)
   - [Installation](#installation)
   - [Development](#development)
   - [Documentation](#documentation)
