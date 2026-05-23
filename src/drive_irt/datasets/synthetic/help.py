@@ -1,11 +1,11 @@
 """Shared helpers for the synthetic dataset classes.
 
-The three concrete dataset classes (IRTSyntheticDataset,
-ZeroOneInflatedSyntheticDataset, NavhardSyntheticDataset) each live
-in their own module and share this small surface: a base class that
-implements the Dataset boilerplate, plus three reusable base-draw
-helpers (draw_beta for the 1PL Beta-IRT generator that stays
-strictly in (0, 1)..
+The two concrete synthetic dataset classes (IRTSyntheticDataset,
+ZeroOneInflatedSyntheticDataset) live together in dataset.py and share
+this small surface: a base class that implements the Dataset
+boilerplate, plus the reusable base-draw helpers (draw_beta for the 1PL
+Beta-IRT generator that stays strictly in (0, 1), and draw_poisson for
+the Poisson-IRT count generator).
 """
 
 from __future__ import annotations
