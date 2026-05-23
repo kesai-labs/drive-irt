@@ -1,5 +1,3 @@
-"""NavHard leaderboard dataset."""
-
 from __future__ import annotations
 
 import logging
@@ -39,41 +37,17 @@ class NavHardLeaderboard(Dataset):
         """NavHard leaderboard evaluations.
 
         Args:
-            deduplicate_submissions: Collapse same-team submissions with
-                identical per-scene score vectors. Keeps the later one.
+            deduplicate_submissions: Collapse same-team submissions with identical scores (keep later).
             exclude_submission: List of eval_dir names to drop.
-            exclude_no_timestamp: Drop submissions whose submitted_at is
-                missing (orphaned eval dirs with no metadata entry).
-                Required for any study that needs a well-defined temporal
-                order.
-            team_names_conversion: {old_name: new_name} overrides applied
-                to team_name after loading.
-            exclude_team: List of canonical team names to drop. Names are
-                matched against team_name AFTER team_names_conversion, so
-                pass the post-conversion form (e.g. "DrivoR", not
-                "**DrivoR**"). Useful for reproducing a snapshot of the
-                leaderboard as it was before specific teams submitted.
-            include_teams: Whitelist counterpart of exclude_team. If set,
-                keep ONLY submissions whose canonical (post-conversion)
-                team_name is in the list. Applied before exclude_team.
-                None keeps all teams.
-            n_first_by_time: Keep only the first N submissions in
-                submitted_at order (applied after dedup and exclusion).
-                None keeps all.
-            number_submissions: If True, append a per-team temporal index
-                to each team_name (e.g. "Davar-1", "Davar-2"), ordered by
-                submitted_at; submissions without a timestamp sort last.
-                Applied after team_names_conversion and n_first_by_time.
-            best_per_team: If True, keep only the single best submission
-                per team (highest mean score across scenes). Applied
-                after n_first_by_time and before number_submissions.
-            threshold: If set, binarize the response matrix as
-                score >= threshold. Mutually exclusive with
-                automatic_threshold.
-            automatic_threshold: If True, pick the threshold that
-                maximizes the mean per-task Bernoulli entropy of the
-                binarized matrix and apply it. Ignored when threshold is
-                set.
+            exclude_no_timestamp: Drop submissions whose submitted_at is missing.
+            team_names_conversion: {old_name: new_name} overrides applied to team_name.
+            exclude_team: Canonical (post-conversion) team names to drop.
+            include_teams: Whitelist of canonical team names to keep (applied before exclude_team).
+            n_first_by_time: Keep only the first N submissions in submitted_at order.
+            number_submissions: Append a per-team temporal index to team_name (e.g. "Davar-1").
+            best_per_team: Keep only each team's highest-mean-score submission.
+            threshold: If set, binarize as score >= threshold (mutually exclusive with automatic_threshold).
+            automatic_threshold: Pick the threshold maximizing mean per-item Bernoulli entropy.
         """
         if threshold is not None and automatic_threshold:
             raise ValueError(
@@ -223,16 +197,8 @@ class NavHardLeaderboard(Dataset):
         """Side-channel metadata produced by load().
 
         Keys:
-            submissions (list[Submission]): One entry per row of
-                response_matrix, in the same order as subject_ids.
-                Reflects every filter applied during load().
-
-            chosen_threshold (float | None): The threshold actually
-                applied to produce a binary response_matrix. Equals the
-                user-supplied threshold when set; otherwise the
-                entropy-maximizing threshold computed by
-                automatic_threshold; None when neither was requested and
-                response_matrix holds the raw scores.
+            submissions (list[Submission]): One per response_matrix row, in subject_ids order.
+            chosen_threshold (float | None): Threshold applied to binarize, or None if unbinarized.
         """
         if self._metas_dict is None:
             raise ValueError("Call load() before accessing.")

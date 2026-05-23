@@ -9,10 +9,7 @@ import numpy.typing as npt
 import pytest
 from scipy.stats import spearmanr
 
-from drive_irt.datasets.synthetic import (
-    IRTSyntheticDataset,
-    ZeroOneInflatedSyntheticDataset,
-)
+from drive_irt.datasets.synthetic import IRTSyntheticDataset
 from drive_irt.irt import BetaIrt
 from tests.irt.helpers import (
     IRT_OVERRIDES,
@@ -38,7 +35,7 @@ class TestBetaIrt:
         zero_frac: float,
         one_frac: float = 0.0,
     ) -> tuple[npt.NDArray[np.float32], list[str], list[str]]:
-        d = ZeroOneInflatedSyntheticDataset(
+        d = IRTSyntheticDataset(
             n_subjects=n_subjects,
             n_items=n_items,
             seed=seed,
@@ -150,7 +147,7 @@ class TestBetaIrt:
         bar is the same Spearman > 0.95 as the clean case (the inflated
         likelihood is built to absorb the spikes).
         """
-        d = ZeroOneInflatedSyntheticDataset(
+        d = IRTSyntheticDataset(
             n_subjects=30,
             n_items=120,
             seed=0,

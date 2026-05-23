@@ -8,4 +8,4 @@ device: cpu
 num_particles: 16
 vectorize_particles: true
 clip_norm: 10.0
-average_iterate_tail_percentage: 0.1
+average_iterate_tail_percentage: 0.025

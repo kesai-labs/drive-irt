@@ -1,5 +1,3 @@
-"""Baseline ranking: average score across all items."""
-
 from __future__ import annotations
 
 import jaxtyping as jt
@@ -31,9 +29,7 @@ class Average(IRTAlgorithm):
     ) -> IRTResult:
         """Rank subjects by mean per-item score, best first.
 
-        Per-item difficulty is reported as 1 - mean_score, so an item
-        that everyone solves has difficulty 0 and an item that nobody
-        solves has difficulty 1.
+        Per-item difficulty is 1 - mean pass rate (0 = everyone solves, 1 = nobody does).
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "

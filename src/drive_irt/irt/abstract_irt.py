@@ -1,5 +1,3 @@
-"""Abstract base classes for IRT algorithms."""
-
 from __future__ import annotations
 
 import logging
@@ -22,34 +20,21 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class IRTResult:
-    """Output of an IRT algorithm.
+    """Output of an IRT algorithm; round-trips to a directory of CSVs via save / load.
 
-    Holds ability estimates for S subjects (sorted best-first) and
-    fitted difficulty for N items (in the order passed to
-    IRTAlgorithm.fit). The two *_uncertainty fields carry posterior
-    std when the algorithm exposes it, and are None otherwise. Use
-    save / load to round-trip through a directory of CSVs.
+    Subjects are sorted best-first; items keep the order passed to fit. Subclasses add
+    extra params (precision, pi0, pi1, ...) by extending save and _base_kwargs.
 
     Attributes:
         subject_ids: Subject identifiers, sorted best-first.
-        scores: Ability estimate per subject; higher = better. Aligned
-            with subject_ids.
+        scores: Ability per subject (higher = better), aligned with subject_ids.
         item_ids: Item identifiers, in caller-provided order.
-        difficulties: Difficulty per item; higher = harder. Aligned with
-            item_ids.
+        difficulties: Difficulty per item (higher = harder), aligned with item_ids.
         score_uncertainty: Posterior std of scores, or None.
         difficulty_uncertainty: Posterior std of difficulties, or None.
-        discriminations: Per-item discrimination (slope) for 2PL-style
-            models. None for algorithms that do not estimate it.
-            Aligned with item_ids.
-        discrimination_uncertainty: Posterior std of discriminations,
-            or None.
-        best_loss: Negative log-likelihood at the fitted point estimates.
-            Set by IRT-family fits; None for closed-form baselines.
-            Persisted as loss.txt.
-
-    Subclasses add their own extra parameters (precision, pi0, pi1, ...)
-    by extending save and _base_kwargs.
+        discriminations: Per-item discrimination (slope) for 2PL-style models, else None.
+        discrimination_uncertainty: Posterior std of discriminations, or None.
+        best_loss: Negative log-likelihood at the fitted estimates (None for baselines).
     """
 
     subject_ids: list[str]
@@ -63,12 +48,9 @@ class IRTResult:
     best_loss: float | None = None
 
     def save(self, directory: Path) -> None:
-        """Write the result to ranking.csv, item_params.csv, loss.txt.
+        """Write the result to ranking.csv, item_params.csv, and loss.txt.
 
-        Subject scores go to ranking.csv, item difficulties to
-        item_params.csv. Uncertainty arrays, when present, are written
-        as score_std / difficulty_std columns; when None, those columns
-        are omitted. best_loss, when set, is written as loss.txt.
+        Uncertainty arrays and best_loss are written only when present.
         """
         # Make the output directory (and any parents).
         directory = Path(directory)
@@ -102,11 +84,9 @@ class IRTResult:
 
     @classmethod
     def _base_kwargs(cls, directory: Path) -> dict[str, Any]:
-        """Read the common files (ranking.csv, item_params.csv, loss.txt).
+        """Read the common files (ranking.csv, item_params.csv, loss.txt) into cls(**kwargs).
 
-        Returned dict can be passed straight to cls(**kwargs).
-        Subclasses override and call super()._base_kwargs(directory)
-        to extend with their own extras (phi, gamma, pi0, pi1, ...).
+        Subclasses override and call super()._base_kwargs(directory) to add their extras.
         """
         directory = Path(directory)
         ranking_df = pd.read_csv(directory / "ranking.csv")
@@ -148,19 +128,16 @@ class IRTResult:
     def load(cls, directory: Path) -> IRTResult:
         """Reconstruct an IRTResult from the files written by save().
 
-        Subclass-aware: BetaIrtResult.load(dir) returns a BetaIrtResult
-        with its extra params populated.
+        Subclass-aware: BetaIrtResult.load(dir) returns a populated BetaIrtResult.
         """
         return cls(**cls._base_kwargs(directory))
 
 
 class IRTAlgorithm(ABC):
-    """Base class that all IRT algorithms must subclass.
+    """Base class for all IRT algorithms.
 
-    Subclasses set RESULT_CLS to the matching IRTResult
-    subclass that fit returns. Callers that load runs without
-    knowing the algo's concrete result class (e.g. multi-algo
-    diagnostics notebooks) can dispatch via algo_cls.RESULT_CLS.load.
+    Subclasses set RESULT_CLS to the IRTResult subclass fit returns, so callers can
+    dispatch loading via algo_cls.RESULT_CLS.load without knowing the concrete type.
     """
 
     RESULT_CLS: ClassVar[type[IRTResult]] = IRTResult
@@ -188,9 +165,8 @@ class IRTAlgorithm(ABC):
 class SviIrtAlgorithm(IRTAlgorithm):
     """Base for IRT algorithms fit by Pyro variational inference.
 
-    Holds the SVI hyperparameters and the shared training loop (_fit_svi).
-    Subclasses build their own (model, guide), call _fit_svi, and turn the
-    fitted params into an IRTResult in fit.
+    Holds the shared SVI hyperparameters and training loop (_fit_svi); subclasses
+    build their (model, guide) and assemble the IRTResult in fit.
     """
 
     def __init__(
@@ -208,23 +184,18 @@ class SviIrtAlgorithm(IRTAlgorithm):
     ) -> None:
         """Store the SVI hyperparameters shared by every variational algorithm.
 
-        Subclasses call this, then set their own extras (threshold, fix_a, ...).
-
         Args:
             epochs: Number of training iterations.
-            lr: Initial learning rate for the Adam optimizer.
+            lr: Initial Adam learning rate.
             lr_decay: Per-epoch learning-rate decay factor.
-            log_every: Log training progress every N epochs.
-            seed: Random seed for reproducibility.
+            log_every: Log progress every N epochs.
+            seed: Random seed.
             device: Torch device string, e.g. "cpu" or "cuda".
-            num_particles: Monte Carlo samples per gradient step; more
-                reduces noise but runs slower.
-            vectorize_particles: Batch the particles instead of looping over
-                them. Faster when num_particles > 1.
-            clip_norm: Per-step gradient-norm clip applied by the optimizer.
-            average_iterate_tail_percentage: If set in (0, 1], average the
-                params over that final fraction of epochs to smooth out SVI
-                noise. None keeps the single lowest-loss step instead.
+            num_particles: Monte Carlo samples per gradient step.
+            vectorize_particles: Batch the particles instead of looping over them.
+            clip_norm: Per-step gradient-norm clip.
+            average_iterate_tail_percentage: If in (0, 1], average params over that
+                final fraction of epochs; None keeps the lowest-loss step.
         """
         if average_iterate_tail_percentage is not None and not (
             0.0 < average_iterate_tail_percentage <= 1.0
@@ -252,11 +223,10 @@ class SviIrtAlgorithm(IRTAlgorithm):
         label: str,
         *step_args: torch.Tensor,
     ) -> dict[str, npt.NDArray]:
-        """Run SVI and return the requested guide params as numpy arrays.
+        """Run SVI and return the surfaced guide params as numpy arrays.
 
-        Returns either the average over the last epochs (when
-        average_iterate_tail_percentage is set) or the lowest-loss step.
-        step_args are passed to the guide and to each SVI step.
+        Returns the tail-average (when average_iterate_tail_percentage is set) or the
+        lowest-loss step.
 
         Args:
             model_fn: Pyro model closure.
@@ -266,7 +236,7 @@ class SviIrtAlgorithm(IRTAlgorithm):
             *step_args: Tensors passed to the guide and each SVI step.
 
         Returns:
-            The fitted value of each surfaced param, as a numpy array.
+            Dict of surfaced guide params as numpy arrays.
         """
         # Adam with gradient-norm clipping and per-step learning-rate decay.
         optim = pyro.optim.ClippedAdam(

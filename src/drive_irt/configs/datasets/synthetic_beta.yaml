@@ -1,7 +1,7 @@
 _target_: drive_irt.datasets.IRTSyntheticDataset
 
 # Canonical 1PL Beta-IRT synthetic draw at NavHard-comparable shape.
-# 30 x 120 mirrors synthetic_zero_one_inflated.yaml so 03's
+# 30 x 120 mirrors synthetic_beta_zero_one_inflated.yaml so 03's
 # inflated stress test and 04's clean baseline use the same
 # dimensions and stay apples-to-apples. mode=beta routes through
 # draw_beta: every cell strictly in (0, 1), no zero or one spike.

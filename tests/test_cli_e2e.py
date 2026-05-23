@@ -66,7 +66,7 @@ def test_cli_writes_expected_files(
     result = _run_cli(
         run_dir=tmp_path,
         overrides=[
-            "datasets=synthetic",
+            "datasets=synthetic_beta",
             f"datasets.n_subjects={N_SUBJECTS}",
             f"datasets.n_items={N_ITEMS}",
             f"irt={algorithm}",

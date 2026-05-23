@@ -19,36 +19,29 @@ from drive_irt.irt.help import (
     sample_iid_normal,
 )
 
-# Guide params returned from training (same names as the PL model).
 _SURFACED = ("loc_ability", "scale_ability", "loc_diff", "scale_diff")
-
-# Clamp the log-rate before exp so a bad draw can't blow up to inf.
 _LOG_RATE_MIN = -30.0
 _LOG_RATE_MAX = 15.0
 
 
 class PoissonIrt(SviIrtAlgorithm):
-    """Rank subjects using a Poisson IRT model on count responses.
+    """Rank subjects using a Poisson IRT model on non-negative count responses.
 
-    Response matrix entries must be non-negative counts (stored as
-    float32). Higher count = worse, so the model orients ability with
-    higher theta = better (= lower expected count).
+    Higher count = worse, so the model orients ability with higher theta = better
+    (= lower expected count).
 
     Args:
         epochs: Number of training iterations.
-        lr: Initial learning rate for the Adam optimizer.
+        lr: Initial Adam learning rate.
         lr_decay: Per-epoch learning-rate decay factor.
-        log_every: Log training progress every N epochs.
-        seed: Random seed for reproducibility.
+        log_every: Log progress every N epochs.
+        seed: Random seed.
         device: Torch device string, e.g. "cpu" or "cuda".
-        num_particles: Monte Carlo samples per gradient step; more reduces
-            noise but runs slower.
-        vectorize_particles: Batch the particles instead of looping over
-            them. Faster when num_particles > 1.
-        clip_norm: Per-step gradient-norm clip applied by the optimizer.
-        average_iterate_tail_percentage: If set in (0, 1], average the
-            params over that final fraction of epochs to smooth out SVI
-            noise. None keeps the single lowest-loss step instead.
+        num_particles: Monte Carlo samples per gradient step.
+        vectorize_particles: Batch the particles instead of looping over them.
+        clip_norm: Per-step gradient-norm clip.
+        average_iterate_tail_percentage: If in (0, 1], average params over that
+            final fraction of epochs; None keeps the lowest-loss step.
     """
 
     def __init__(
@@ -85,17 +78,11 @@ class PoissonIrt(SviIrtAlgorithm):
         item_ids: list[str],
         route_lengths: jt.Float[npt.NDArray, " N"] | None = None,
     ) -> IRTResult:
-        """Fit Poisson IRT and rank subjects by latent ability.
+        """Fit Poisson IRT and rank subjects best-first (highest theta = fewest expected counts).
 
-        response_matrix entries must be non-negative integer counts
-        (stored as float32; the Poisson likelihood is undefined for
-        negative or non-integer values). Returns subjects best-first
-        (highest theta = fewest expected infractions). Difficulties are
-        in caller-provided item_ids order. Both score_uncertainty and
-        difficulty_uncertainty are populated from the Pyro guide.
-
-        route_lengths is reserved for a future variable-exposure extension
-        and must be None for now (all routes are assumed equal length).
+        response_matrix must be non-negative integer counts; difficulties keep
+        caller-provided item_ids order. route_lengths is reserved for a future
+        variable-exposure extension and must be None.
         """
         if route_lengths is not None:
             raise NotImplementedError(
@@ -155,10 +142,7 @@ class PoissonIrt(SviIrtAlgorithm):
 def _build_model(
     S: int, N: int, dev: torch.device
 ) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
-    """Build (model, guide) for Poisson IRT.
-
-    Ability and difficulty both get Normal(0, 1) priors.
-    """
+    """Build the (model, guide) pair for Poisson IRT (Normal(0, 1) priors on ability and difficulty)."""
 
     def model(data: torch.Tensor) -> None:
         ability = sample_iid_normal("theta", S, dev)

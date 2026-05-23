@@ -1,5 +1,3 @@
-"""Centralized logging configuration for drive_irt."""
-
 import logging
 import sys
 

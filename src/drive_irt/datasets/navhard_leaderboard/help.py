@@ -1,13 +1,3 @@
-"""Helpers for the NavHard leaderboard dataset.
-
-The dataset is shipped frozen inside the package as two files next to this
-module: ``response_matrix.csv`` (subjects x items raw per-scene scores) and
-``meta.json`` (per-submission metadata). They are produced offline by
-``scripts/bundle_navhard_leaderboard.py`` from the raw evaluation outputs;
-nothing here touches ``outputs/`` or ``3rd_party/`` at runtime, so the
-package depends only on Python.
-"""
-
 from __future__ import annotations
 
 import json
@@ -27,11 +17,10 @@ META_PATH = BUNDLE_DIR / "meta.json"
 
 @dataclass
 class Submission:
-    """A single evaluated submission with all available metadata and scores.
+    """A single evaluated submission with its metadata and per-scene scores.
 
     Attributes:
-        eval_dir: Full evaluation directory name, formatted as
-            "{team_id}-{commit_hash}__{run_uuid}".
+        eval_dir: Evaluation directory name, "{team_id}-{commit_hash}__{run_uuid}".
         team_id: Team UUID prefix extracted from eval_dir.
         team_name: Human-readable team name from teams.json.
         submission_id: The "{commit_hash}__{run_uuid}" part of eval_dir.
@@ -39,9 +28,9 @@ class Submission:
         submitted_at: Submission timestamp; None when metadata is missing.
         selected: Whether the submission was selected on the leaderboard.
         comment: Free-text submission comment.
-        public_score: Public leaderboard sub-metric dict (19 keys, or empty).
+        public_score: Public leaderboard sub-metric dict.
         private_score: Private leaderboard sub-metric dict.
-        scores: Per-scene driving scores, index = scene token, values = float.
+        scores: Per-scene driving scores (index = scene token).
     """
 
     eval_dir: str
@@ -61,13 +50,7 @@ def load_bundled_submissions(
     matrix_path: Path = RESPONSE_MATRIX_PATH,
     meta_path: Path = META_PATH,
 ) -> list[Submission]:
-    """Reconstruct the full raw submission list from the bundled files.
-
-    Reads the response matrix and metadata shipped inside the package and
-    rebuilds one Submission per row, in the file's order. No filtering is
-    applied here; ``NavHardLeaderboard.load`` layers the dataset-level
-    filters on top of this raw list.
-    """
+    """Reconstruct the full raw (unfiltered) submission list from the bundled files."""
     matrix = pd.read_csv(matrix_path, index_col="eval_dir")
     with open(meta_path) as f:
         records = json.load(f)
@@ -105,20 +88,10 @@ def max_entropy_threshold_sweep(
     response_matrix: jt.Float[npt.NDArray, "S N"],
     n_candidates: int = 101,
 ) -> tuple[jt.Float[npt.NDArray, " K"], jt.Float[npt.NDArray, " K"]]:
-    """Entropy curve for a grid of candidate thresholds.
+    """Mean per-item Bernoulli entropy for a grid of candidate thresholds.
 
-    For each candidate tau, binarize the response matrix as
-    score >= tau and compute the mean per-item Bernoulli entropy:
-
-        mean_n H(p_n) = mean_n [-p_n log p_n - (1-p_n) log(1-p_n)]
-
-    where p_n is the fraction of subjects passing item n. Items where
-    everyone passes or everyone fails contribute zero entropy.
-    Candidates are equally spaced over the [min, max] range of the
-    response matrix.
-
-    Returns (taus, entropies): the candidate thresholds and their
-    matching mean per-item Bernoulli entropy.
+    For each tau, binarize as score >= tau and average H(p_n) over items (p_n = pass rate);
+    candidates span [min, max] of the matrix. Returns (taus, entropies).
     """
     # Build the candidate grid spanning the full score range.
     lo = float(response_matrix.min())
@@ -141,26 +114,15 @@ def max_entropy_threshold(
     response_matrix: jt.Float[npt.NDArray, "S N"],
     n_candidates: int = 101,
 ) -> float:
-    """Pick the threshold that maximizes mean per-item Bernoulli entropy.
-
-    Wraps max_entropy_threshold_sweep and returns the argmax tau. This
-    is the threshold that produces the most "informative" pass/fail
-    split: items are most evenly divided between subjects who pass and
-    subjects who fail.
-    """
+    """Pick the threshold maximizing mean per-item Bernoulli entropy (most informative split)."""
     taus, entropies = max_entropy_threshold_sweep(response_matrix, n_candidates)
     return float(taus[int(np.argmax(entropies))])
 
 
 def _dedup_submissions(submissions: list[Submission]) -> list[Submission]:
-    """Drop same-team submissions with identical per-scene score vectors.
+    """Drop same-team submissions with identical per-scene scores, keeping the later one.
 
-    When two submissions from the same team have exactly the same
-    scores on every scene, only one is kept: the one with the later
-    submitted_at, falling back to eval_dir sort order when no
-    timestamp is available.
-
-    Original input order is preserved among the kept entries.
+    Falls back to eval_dir order when no timestamp; original input order is preserved among kept entries.
     """
     # Map (team_id, scores_bytes) to the index of the chosen survivor
     # so we can do constant-time duplicate detection.

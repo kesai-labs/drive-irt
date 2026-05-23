@@ -33,14 +33,6 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class BetaIrtResult(IRTResult):
-    """Result for the zero-and-one-inflated Beta-1PL model.
-
-    Carries per-item precision (phi) plus the zero / one inflation
-    probabilities pi0 / pi1, each a length-N array (one entry per item).
-    precision is persisted as precision.csv; pi0 / pi1 as pi0.csv /
-    pi1.csv, all keyed by item_id.
-    """
-
     precision: jt.Float[npt.NDArray, " N"] | None = None
     precision_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
     pi0_loc: jt.Float[npt.NDArray, " N"] | None = None
@@ -123,17 +115,7 @@ _SURFACED = (
 
 
 class BetaIrt(SviIrtAlgorithm):
-    """Rank subjects using a zero-and-one-inflated Beta 1PL IRT model.
-
-    Continuous responses in [0, 1] are modelled directly: the mean of
-    the Beta is sigmoid(theta - b), exactly the 1PL probability, and a
-    per-item precision vector phi_n controls dispersion. Per-item zero /
-    one inflation spikes (pi0 / pi1) sit on top to absorb exact-0 and
-    exact-1 responses.
-
-    Construction takes the shared SVI hyperparameters; see
-    SviIrtAlgorithm.__init__ for their meaning.
-    """
+    """Rank subjects using a zero-and-one-inflated Beta-IRT model."""
 
     RESULT_CLS = BetaIrtResult
 
@@ -143,11 +125,10 @@ class BetaIrt(SviIrtAlgorithm):
         subject_ids: list[str],
         item_ids: list[str],
     ) -> BetaIrtResult:
-        """Fit the zero-and-one-inflated Beta-1PL model and rank by ability.
+        """Fit the zero-and-one-inflated Beta-1PL model and rank subjects best-first.
 
-        Returns subjects best-first. Difficulties are in caller-provided
-        item order. Per-item phi rides on BetaIrtResult.precision; pi0 and
-        pi1 land on pi0_loc / pi0_scale / pi1_loc / pi1_scale.
+        Difficulties are in caller-provided item order; phi rides on precision and the
+        inflation spikes on pi0_loc/pi0_scale/pi1_loc/pi1_scale.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -260,11 +241,7 @@ def _sample_latents(
 
 
 def _latent_guide(S: int, N: int, dev: torch.device) -> None:
-    """Mean-field Normal posterior on theta, b, and log_phi.
-
-    log_phi starts at 0 (phi = 1) with a tight guide so the precision
-    doesn't blow up before theta and b settle.
-    """
+    """Mean-field Normal posterior on theta, b, and log_phi."""
     guide_mean_field_normal("theta", "ability", S, dev)
     guide_mean_field_normal("b", "diff", N, dev)
     guide_mean_field_normal("log_phi", "log_phi", N, dev, scale_init=0.1)
@@ -281,11 +258,7 @@ def _build_zero_one_inflated(
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
     Callable[[torch.Tensor, torch.Tensor, torch.Tensor], None],
 ]:
-    """Zero-and-one-inflated Beta-1PL model/guide.
-
-    theta and b get a Normal-Gamma hyperprior; phi, pi0, pi1 each keep a
-    fixed Normal(0, 1) prior (in log / logit space).
-    """
+    """Build the zero-and-one-inflated Beta-1PL (model, guide) pair."""
 
     def model(data: torch.Tensor, is_zero: torch.Tensor, is_one: torch.Tensor) -> None:
         ability, diff = _sample_latents(S, N, dev)
@@ -323,14 +296,10 @@ def _emit_zero_one_inflated(
     is_zero: torch.Tensor,
     is_one: torch.Tensor,
 ) -> None:
-    """Zero-and-one-inflated Beta likelihood, added via pyro.factor.
+    """Zero-and-one-inflated Beta log-likelihood, added via pyro.factor.
 
-    Per-cell log-likelihood:
-        zeros:      log(pi0)
-        ones:       log(1 - pi0) + log(pi1)
-        continuous: log(1 - pi0) + log(1 - pi1) + log Beta(x; alpha, beta)
-
-    A cell is a zero if X <= _ZERO_CUTOFF and a one if X >= _ONE_CUTOFF.
+    Per cell: log(pi0) for zeros, log(1-pi0)+log(pi1) for ones, else
+    log(1-pi0)+log(1-pi1)+log Beta(x) (zero if X<=_ZERO_CUTOFF, one if X>=_ONE_CUTOFF).
     """
     mu = torch.sigmoid(theta.unsqueeze(-1) - diff.unsqueeze(-2))
     phi = log_phi.exp().unsqueeze(-2)  # [..., N] -> [..., 1, N]
