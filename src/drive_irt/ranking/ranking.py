@@ -1,5 +1,3 @@
-"""Aggregate per-seed ranking runs onto a chess-Elo scale."""
-
 from __future__ import annotations
 
 from enum import Enum
@@ -32,16 +30,9 @@ class RankSpreadMethod(str, Enum):
 class Ranking:
     """Per-seed ranking runs aggregated onto a chess-Elo scale.
 
-    The anchor seed (first sorted subdirectory of directory) pins
-    anchor_low to elo_low and anchor_high to elo_high; every other seed
-    is LSQ-aligned to it. Items are LSQ-aligned to the anchor seed's
-    difficulties without chess pinning. `rank_lo` / `rank_hi` (the best
-    and worst plausible position) are derived from each row's (mean,
-    std) under `rank_spread_method`. The constructor stores the
-    aggregated tables as `subjects` (subject_id, score, score_std, rank,
-    rank_lo, rank_hi; best-first), `items` (item_id, difficulty,
-    difficulty_std, rank, rank_lo, rank_hi; hardest-first), `n_seeds`,
-    `anchor_low`, and `anchor_high`.
+    The anchor seed pins anchor_low/anchor_high to elo_low/elo_high and every other seed
+    is LSQ-aligned to it. Exposes `subjects` (best-first) and `items` (hardest-first)
+    tables plus `n_seeds`, `anchor_low`, and `anchor_high`.
     """
 
     def __init__(
@@ -60,23 +51,16 @@ class Ranking:
         """Build the ranking.
 
         Args:
-            directory: Path containing per-seed subdirectories, each with
-                ranking.csv and item_params.csv.
+            directory: Path with per-seed subdirs, each holding ranking.csv and item_params.csv.
             anchor_low: subject_id whose anchor-seed score maps to elo_low.
             anchor_high: subject_id whose anchor-seed score maps to elo_high.
             elo_low: Anchor low value on the chess-Elo scale.
             elo_high: Anchor high value on the chess-Elo scale.
             rank_lo_quantile: Lower quantile for the rank CI.
             rank_hi_quantile: Upper quantile for the rank CI.
-            uncertainty: Which variance feeds the std column. One of
-                "posterior" (mean posterior variance), "seed" (between-seed
-                variance), or "total" (both, via law of total variance).
-            rank_spread_method: How rank_lo / rank_hi are derived from
-                each row's (mean, std). "monte_carlo" samples
-                N(mean, std**2) and ranks within draws; "analytic" uses
-                the Gaussian-CDF pairwise win formula under independence.
-            rank_spread_n_samples: MC draws per id (ignored when method
-                is "analytic").
+            uncertainty: Variance feeding the std column: "posterior", "seed", or "total".
+            rank_spread_method: rank_lo/rank_hi method: "monte_carlo" or "analytic".
+            rank_spread_n_samples: MC draws per id (ignored for "analytic").
         """
         directory = Path(directory)
         uncertainty = Uncertainty(uncertainty).value

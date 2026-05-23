@@ -1,19 +1,3 @@
-"""Unified 1PL / 2PL Item Response Theory ranking via Pyro variational inference.
-
-A single model with a per-item discrimination a_n:
-
-    P(correct | s, n) = sigmoid(a_n * (theta_s - b_n)).
-
-``fix_a`` selects the parameterization:
-
-- ``fix_a=True`` holds a_n = 1 for every item (the 1PL / Rasch model).
-- ``fix_a=False`` gives each item its own discrimination a_n, sampled in
-  log space (the 2PL model).
-
-1PL and 2PL share the same priors, guide, and training loop; they differ
-only in whether the discrimination a_n is sampled and surfaced.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -37,12 +21,16 @@ from drive_irt.irt.help import (
     sample_normal_gamma_axis,
 )
 
-# Guide params returned from training; the discrimination pair only under 2PL.
 _SURFACED_1PL = ("loc_ability", "scale_ability", "loc_diff", "scale_diff")
 _SURFACED_2PL = (*_SURFACED_1PL, "loc_disc", "scale_disc")
 
 
 class PLIrt(SviIrtAlgorithm):
+    """1PL/2PL IRT ranking via Pyro SVI: P(correct) = sigmoid(a_n * (theta_s - b_n)).
+
+    fix_a=True holds a_n = 1 (1PL/Rasch); fix_a=False learns a per-item a_n (2PL).
+    """
+
     def __init__(
         self,
         threshold: float,
@@ -58,29 +46,22 @@ class PLIrt(SviIrtAlgorithm):
         average_iterate_tail_percentage: float | None,
         fix_a: bool,
     ) -> None:
-        """Rank subjects using a 1PL or 2PL IRT model.
-
-        Continuous scores are binarized before fitting: pass = score >=
-        threshold.
+        """Rank subjects with a 1PL or 2PL IRT model (binarized as pass = score >= threshold).
 
         Args:
             threshold: Binarization cutoff for pass/fail responses.
             epochs: Number of training iterations.
-            lr: Initial learning rate for the Adam optimizer.
+            lr: Initial Adam learning rate.
             lr_decay: Per-epoch learning-rate decay factor.
-            log_every: Log training progress every N epochs.
-            seed: Random seed for reproducibility.
+            log_every: Log progress every N epochs.
+            seed: Random seed.
             device: Torch device string, e.g. "cpu" or "cuda".
-            num_particles: Monte Carlo samples per gradient step; more
-                reduces noise but runs slower.
-            vectorize_particles: Batch the particles instead of looping over
-                them. Faster when num_particles > 1.
-            clip_norm: Per-step gradient-norm clip applied by the optimizer.
-            average_iterate_tail_percentage: If set in (0, 1], average the
-                params over that final fraction of epochs to smooth out SVI
-                noise. None keeps the single lowest-loss step instead.
-            fix_a: If True, hold the per-item discrimination at a_n = 1
-                (1PL). If False, learn a per-item discrimination a_n (2PL).
+            num_particles: Monte Carlo samples per gradient step.
+            vectorize_particles: Batch the particles instead of looping over them.
+            clip_norm: Per-step gradient-norm clip.
+            average_iterate_tail_percentage: If in (0, 1], average params over that
+                final fraction of epochs; None keeps the lowest-loss step.
+            fix_a: True holds a_n = 1 (1PL); False learns a per-item a_n (2PL).
         """
         super().__init__(
             epochs=epochs,
@@ -103,13 +84,10 @@ class PLIrt(SviIrtAlgorithm):
         subject_ids: list[str],
         item_ids: list[str],
     ) -> IRTResult:
-        """Fit the IRT model and rank subjects by latent ability.
+        """Fit and rank subjects best-first by latent ability.
 
-        Returns subjects in best-first order. Difficulties (and, under 2PL,
-        per-item discriminations) are in caller-provided item_ids order.
-        Discriminations are reported on the natural a_n scale (not log
-        space) via IRTResult.discriminations / discrimination_uncertainty,
-        and are None when fix_a is True.
+        Difficulties (and 2PL per-item discriminations, None under 1PL) are in
+        caller-provided item_ids order; discriminations use the natural a_n scale.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -174,12 +152,7 @@ class PLIrt(SviIrtAlgorithm):
 def _build_model(
     S: int, N: int, dev: torch.device, fix_a: bool
 ) -> tuple[Callable[[torch.Tensor], None], Callable[[torch.Tensor], None]]:
-    """PL model/guide with a Normal-Gamma hyperprior on each latent axis.
-
-    Normal(0, 1e6) priors on the population means, Gamma(1, 1) on the
-    precisions, and 1/u as the Normal std. Under 2PL the same recipe extends
-    to the log-discrimination axis.
-    """
+    """Build the (model, guide) pair with a Normal-Gamma hyperprior on each latent axis."""
 
     def model(data: torch.Tensor) -> None:
         ability = sample_normal_gamma_axis("theta", S, dev)
@@ -203,22 +176,14 @@ def _emit_likelihood(
     log_a: torch.Tensor | None,
     data: torch.Tensor,
 ) -> None:
-    """Bernoulli likelihood on the [S, N] grid.
-
-    logits[s, n] = a_n * (theta_s - b_n), with a_n = exp(log_a_n) under 2PL
-    or a_n = 1 under 1PL.
-    """
+    """Bernoulli likelihood on the [S, N] grid: logits[s, n] = a_n * (theta_s - b_n)."""
     delta = theta.unsqueeze(-1) - diff.unsqueeze(-2)
     logits = delta if log_a is None else log_a.exp().unsqueeze(-2) * delta
     pyro.sample("obs", dist.Bernoulli(logits=logits).to_event(2), obs=data)
 
 
 def _logits_guide(S: int, N: int, dev: torch.device, fix_a: bool) -> None:
-    """Mean-field Normal posterior on theta, b, and (under 2PL) log_a.
-
-    Under 2PL, log_a starts at 0 (a_n = 1) with a tight guide so the
-    discrimination doesn't blow up before theta and b settle.
-    """
+    """Mean-field Normal posterior on theta, b, and (under 2PL) log_a."""
     guide_mean_field_normal("theta", "ability", S, dev)
     guide_mean_field_normal("b", "diff", N, dev)
     if not fix_a:

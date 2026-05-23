@@ -1,5 +1,3 @@
-"""IRT algorithms for drive-irt."""
-
 from drive_irt.irt.abstract_irt import (
     IRTAlgorithm,
     IRTResult,

@@ -1,5 +1,3 @@
-"""Miscellaneous helpers for drive_irt."""
-
 from __future__ import annotations
 
 import os
@@ -11,14 +9,7 @@ import torch
 
 
 def set_seed(seed: int, deterministic: bool = True) -> None:
-    """Seed all RNGs and configure torch for maximum determinism.
-
-    Seeds Python's random, NumPy, PyTorch (CPU + CUDA), and Pyro so that
-    downstream training runs are reproducible. When deterministic is True,
-    also forces cuDNN into deterministic mode, disables its benchmark
-    autotuner, sets CUBLAS_WORKSPACE_CONFIG for deterministic cuBLAS GEMMs,
-    and enables PyTorch's deterministic algorithms — at the cost of some
-    performance.
+    """Seed Python, NumPy, PyTorch, and Pyro; optionally force torch into deterministic mode.
 
     Args:
         seed: Random seed shared across all RNGs.

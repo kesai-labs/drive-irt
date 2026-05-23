@@ -6,11 +6,7 @@ import torch
 
 
 def sample_iid_normal(site_name: str, size: int, dev: torch.device) -> torch.Tensor:
-    """Sample a length-`size` iid vector at site_name under a Normal(0, 1) prior.
-
-    Used for weak per-item priors in log / logit space (e.g. log_phi, the
-    inflation logits) and for the Poisson latents.
-    """
+    """Sample a length-`size` iid vector at site_name under a Normal(0, 1) prior."""
     loc = torch.tensor(0.0, device=dev)
     scale = torch.tensor(1.0, device=dev)
     return pyro.sample(site_name, dist.Normal(loc, scale).expand([size]).to_event(1))
@@ -19,12 +15,10 @@ def sample_iid_normal(site_name: str, size: int, dev: torch.device) -> torch.Ten
 def sample_normal_gamma_axis(
     site_name: str, size: int, dev: torch.device
 ) -> torch.Tensor:
-    """Sample a latent vector under a Normal-Gamma hyperprior.
+    """Sample a length-`size` latent under a Normal-Gamma hyperprior.
 
-    Population mean mu ~ Normal(0, 1e6), precision u ~ Gamma(1, 1), and the
-    length-`size` latent ~ Normal(mu, 1/u). The hyperprior sites are named
-    ``mu_<site_name>`` / ``u_<site_name>``. The unsqueeze keeps the leading
-    particle dim when the ELBO vectorizes particles.
+    Population mean mu ~ Normal(0, 1e6), precision u ~ Gamma(1, 1), latent ~
+    Normal(mu, 1/u); hyperprior sites are named mu_<site_name> / u_<site_name>.
     """
     mu = pyro.sample(
         f"mu_{site_name}",
@@ -43,12 +37,7 @@ def sample_normal_gamma_axis(
 
 
 def guide_normal_gamma_axis(name: str, dev: torch.device) -> None:
-    """Mean-field guide for one Normal-Gamma hyperprior axis.
-
-    Registers loc/scale for the population mean and Gamma alpha/beta for the
-    precision, then samples ``mu_<name>`` / ``u_<name>``. Pairs with
-    sample_normal_gamma_axis.
-    """
+    """Mean-field guide for one Normal-Gamma hyperprior axis; pairs with sample_normal_gamma_axis."""
     loc_mu = pyro.param(f"loc_mu_{name}", torch.tensor(0.0, device=dev))
     scale_mu = pyro.param(
         f"scale_mu_{name}",
@@ -78,10 +67,8 @@ def guide_mean_field_normal(
 ) -> None:
     """Mean-field Normal guide for one latent-vector site.
 
-    Registers ``loc_<param_prefix>`` (init 0) and ``scale_<param_prefix>``
-    (init scale_init, positive-constrained), then samples site_name.
-    param_prefix differs from site_name for the historical names
-    theta -> ability, b -> diff, log_a -> disc.
+    Registers loc_<param_prefix> (init 0) and scale_<param_prefix> (init scale_init,
+    positive); param_prefix differs from site_name (theta->ability, b->diff, log_a->disc).
     """
     loc = pyro.param(f"loc_{param_prefix}", torch.zeros(size, device=dev))
     scale = pyro.param(

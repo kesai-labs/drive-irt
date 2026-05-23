@@ -1,5 +1,3 @@
-"""Helpers for the ranking module."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -59,10 +57,8 @@ def rank_stats_monte_carlo(
 ) -> tuple[jt.Float[npt.NDArray, " N"], jt.Float[npt.NDArray, " N"]]:
     """Per-id rank band via MC sampling from N(mean, std**2).
 
-    For each MC draw, every id is ranked descending (1 = best). Returns
-    (rank_lo, rank_hi): the rank_lo_quantile / rank_hi_quantile of each
-    id's rank distribution across samples. rank_lo is the best position
-    the id plausibly holds; rank_hi is the worst.
+    Each draw ranks all ids descending (1 = best); returns (rank_lo, rank_hi), the given
+    quantiles of each id's rank distribution (best and worst plausible position).
     """
     rng = np.random.default_rng(seed)
     n = len(mean_value)
@@ -83,11 +79,8 @@ def rank_stats_analytic(
 ) -> tuple[jt.Float[npt.NDArray, " N"], jt.Float[npt.NDArray, " N"]]:
     """Gaussian-CDF rank band under independence.
 
-    Treats each id's score as N(mean, std**2). Pairwise win probability
-    P(theta_j > theta_i) = Phi((mu_j - mu_i) / sqrt(sigma_i^2 + sigma_j^2)).
-    Rank of i = 1 + sum_{j != i} Bernoulli(p_ij), so under independence
-    expected_rank_i = 1 + sum p_ij and var_i = sum p_ij * (1 - p_ij). The
-    rank lo/hi is read off a Gaussian with that mean and std.
+    Pairwise win prob P(theta_j > theta_i) = Phi((mu_j - mu_i) / sqrt(sig_i^2 + sig_j^2));
+    rank_i ~ Gaussian with mean 1 + sum_j p_ij and var sum_j p_ij(1 - p_ij), read off at lo/hi.
     """
     diff = mean_value[None, :] - mean_value[:, None]
     var_sum = std[:, None] ** 2 + std[None, :] ** 2
@@ -116,14 +109,10 @@ def aggregate(
     rank_spread_method: str,
     rank_spread_n_samples: int,
 ) -> pd.DataFrame:
-    """Align each seed onto the anchor seed's scale and aggregate per id.
+    """Align each seed onto the anchor seed's scale and aggregate per id, sorted highest-first.
 
-    Anchor seed uses anchor_affine; other seeds LSQ-fit value_col onto the
-    anchor's scaled values. Output std depends on `uncertainty`: "posterior"
-    = sqrt(mean posterior variance), "seed" = sqrt(between-seed variance),
-    "total" = sqrt(both). Rank lo/hi/std/spread are derived from the
-    aggregated (mean, std) via the chosen `rank_spread_method`
-    ("monte_carlo" or "analytic"). Output is sorted highest-first.
+    Anchor seed uses anchor_affine; other seeds LSQ-fit onto its scaled values. Output std
+    follows `uncertainty` ("posterior"/"seed"/"total") and rank lo/hi follow `rank_spread_method`.
     """
     a0, b0 = anchor_affine
     anchor = frames[0]

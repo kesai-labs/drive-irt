@@ -1,5 +1,3 @@
-"""drive-irt: ranking autonomous driving submissions."""
-
 import os
 
 # Runtime type checking is opt-in. Set DRIVE_IRT_RUNTIME_TYPECHECK to a truthy

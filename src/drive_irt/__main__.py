@@ -1,5 +1,3 @@
-"""Entry point: python -m drive_irt."""
-
 from __future__ import annotations
 
 import logging

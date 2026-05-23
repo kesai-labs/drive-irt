@@ -1,13 +1,3 @@
-"""Shared helpers for the synthetic dataset classes.
-
-The two concrete synthetic dataset classes (IRTSyntheticDataset,
-ZeroOneInflatedSyntheticDataset) live together in dataset.py and share
-this small surface: a base class that implements the Dataset
-boilerplate, plus the reusable base-draw helpers (draw_beta for the 1PL
-Beta-IRT generator that stays strictly in (0, 1), and draw_poisson for
-the Poisson-IRT count generator).
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -20,14 +10,10 @@ from drive_irt.datasets.abstract_dataset import Dataset
 
 
 class SyntheticDatasetBase(Dataset):
-    """Common Dataset boilerplate shared by the three synthetic classes.
+    """Common Dataset boilerplate for the synthetic dataset class.
 
-    Holds n_subjects / n_items / seed, materializes the
-    canonical subject_<i> and item_<i> ids, and exposes
-    response_matrix / subject_ids / item_ids / metas_dict
-    properties that read from private attrs filled in by each subclass's
-    load(). Subclasses are responsible only for setting
-    self._response_matrix and self._metas_dict.
+    Holds n_subjects/n_items/seed, builds canonical subject_<i>/item_<i> ids, and exposes the
+    Dataset properties; subclasses only set self._response_matrix and self._metas_dict in load().
     """
 
     def __init__(self, n_subjects: int, n_items: int, seed: int) -> None:
@@ -65,16 +51,8 @@ def draw_beta(
 ) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.float32], npt.NDArray[np.float32]]:
     """1PL Beta-IRT base draw: bounded real-line latents, Beta(mu*phi, (1-mu)*phi).
 
-    Returns (response_matrix, theta, b) with theta and b drawn from
-    Uniform(-1, 1), mu = sigmoid(theta - b), and the response matrix
-    sampled from Beta(mu * phi, (1 - mu) * phi) at a fixed phi = 30.
-    The (-1, 1) latent range keeps mu inside (0.12, 0.88) and phi =
-    30 keeps both Beta concentrations above 3.6, so every per-cell
-    Beta is strictly unimodal around its mean. The marginal histogram
-    across all cells is therefore a smooth blend with thin tails (no
-    boundary spikes). A final EPS-clip is a belt-and-suspenders
-    guarantee that every cell sits strictly in (0, 1) so the Beta
-    likelihood the fit code uses is finite at every observation.
+    Returns (response_matrix, theta, b) with theta, b ~ Uniform(-1, 1), mu = sigmoid(theta - b),
+    and responses ~ Beta(mu*phi, (1-mu)*phi) at phi = 30, EPS-clipped to stay strictly in (0, 1).
     """
     theta = rng.uniform(-1.0, 1.0, n_subjects).astype(np.float32)
     b = rng.uniform(-1.0, 1.0, n_items).astype(np.float32)
@@ -91,10 +69,7 @@ def draw_poisson(
 ) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.float32], npt.NDArray[np.float32]]:
     """Poisson-IRT base draw: Normal(0, 1) latents, count = Poisson(exp(b - t)).
 
-    Returns (response_matrix, theta, beta) with both latents Standard
-    Normal and counts sampled from a Poisson with rate
-    exp(beta - theta). Higher theta gives a lower expected count
-    ("more = worse" semantics).
+    Returns (response_matrix, theta, beta); higher theta gives a lower expected count.
     """
     theta = rng.standard_normal(n_subjects).astype(np.float32)
     beta = rng.standard_normal(n_items).astype(np.float32)
