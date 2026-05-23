@@ -32,8 +32,6 @@ from drive_irt.irt.abstract_irt import (
     SviIrtAlgorithm,
 )
 from drive_irt.irt.help import (
-    check_shape,
-    check_unit_interval,
     guide_mean_field_normal,
     guide_normal_gamma_axis,
     sample_normal_gamma_axis,
@@ -113,8 +111,13 @@ class PLIrt(SviIrtAlgorithm):
         space) via IRTResult.discriminations / discrimination_uncertainty,
         and are None when fix_a is True.
         """
-        check_shape(response_matrix, subject_ids, item_ids)
-        check_unit_interval(response_matrix)
+        assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
+            f"response_matrix shape {response_matrix.shape} does not match "
+            f"({len(subject_ids)}, {len(item_ids)})"
+        )
+        assert ((response_matrix >= 0.0) & (response_matrix <= 1.0)).all(), (
+            "response_matrix entries must lie in [0, 1] before binarization"
+        )
 
         # Reset Pyro's param store so a previous fit doesn't leak in.
         set_seed(self.seed)

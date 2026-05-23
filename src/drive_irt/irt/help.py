@@ -1,41 +1,8 @@
-"""Shared building blocks for the IRT algorithms.
-
-Two groups of helpers:
-
-- Input validation (``check_shape`` / ``check_unit_interval``) used by every
-  algorithm's ``fit`` to guard the response matrix.
-- Pyro model/guide fragments (``sample_*`` / ``guide_*``) that the SVI
-  algorithms compose. Each fragment keeps the historical Pyro site and param
-  names so a saved param store round-trips unchanged, and samples its sites
-  in a fixed order so seeded fits stay reproducible.
-"""
-
 from __future__ import annotations
 
-import jaxtyping as jt
-import numpy.typing as npt
 import pyro
 import pyro.distributions as dist
 import torch
-
-
-def check_shape(
-    response_matrix: jt.Float[npt.NDArray, "S N"],
-    subject_ids: list[str],
-    item_ids: list[str],
-) -> None:
-    """Assert the response matrix is (len(subject_ids), len(item_ids))."""
-    assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
-        f"response_matrix shape {response_matrix.shape} does not match "
-        f"({len(subject_ids)}, {len(item_ids)})"
-    )
-
-
-def check_unit_interval(response_matrix: jt.Float[npt.NDArray, "S N"]) -> None:
-    """Assert every response matrix entry lies in [0, 1]."""
-    assert ((response_matrix >= 0.0) & (response_matrix <= 1.0)).all(), (
-        "response_matrix entries must lie in [0, 1]"
-    )
 
 
 def sample_iid_normal(site_name: str, size: int, dev: torch.device) -> torch.Tensor:

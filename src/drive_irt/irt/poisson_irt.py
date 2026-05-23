@@ -15,7 +15,6 @@ from drive_irt.irt.abstract_irt import (
     SviIrtAlgorithm,
 )
 from drive_irt.irt.help import (
-    check_shape,
     guide_mean_field_normal,
     sample_iid_normal,
 )
@@ -103,7 +102,10 @@ class PoissonIrt(SviIrtAlgorithm):
                 "route_lengths is not yet supported. Poisson IRT currently "
                 "assumes equal-length routes; pass route_lengths=None."
             )
-        check_shape(response_matrix, subject_ids, item_ids)
+        assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
+            f"response_matrix shape {response_matrix.shape} does not match "
+            f"({len(subject_ids)}, {len(item_ids)})"
+        )
         assert (response_matrix >= 0.0).all(), (
             "response_matrix entries must be non-negative for the Poisson likelihood"
         )

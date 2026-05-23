@@ -7,13 +7,6 @@
 
 ---
 
-## Table of contents
-
-- [DriveIRT](#driveirt)
-  - [Table of contents](#table-of-contents)
-  - [Installation](#installation)
-  - [Development](#development)
-
 ## Installation
 
 Requires **Python 3.10+**.

@@ -11,7 +11,6 @@ from drive_irt.irt.abstract_irt import (
     IRTAlgorithm,
     IRTResult,
 )
-from drive_irt.irt.help import check_shape, check_unit_interval
 
 
 class Average(IRTAlgorithm):
@@ -36,8 +35,13 @@ class Average(IRTAlgorithm):
         that everyone solves has difficulty 0 and an item that nobody
         solves has difficulty 1.
         """
-        check_shape(response_matrix, subject_ids, item_ids)
-        check_unit_interval(response_matrix)
+        assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
+            f"response_matrix shape {response_matrix.shape} does not match "
+            f"({len(subject_ids)}, {len(item_ids)})"
+        )
+        assert ((response_matrix >= 0.0) & (response_matrix <= 1.0)).all(), (
+            "response_matrix entries must lie in [0, 1]"
+        )
 
         # set_seed is a no-op here, but call it so the RNG state matches the
         # other algorithms.

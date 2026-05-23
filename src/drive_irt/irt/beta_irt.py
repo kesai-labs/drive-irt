@@ -22,8 +22,6 @@ from drive_irt.irt.abstract_irt import (
     SviIrtAlgorithm,
 )
 from drive_irt.irt.help import (
-    check_shape,
-    check_unit_interval,
     guide_mean_field_normal,
     guide_normal_gamma_axis,
     sample_iid_normal,
@@ -151,8 +149,13 @@ class BetaIrt(SviIrtAlgorithm):
         item order. Per-item phi rides on BetaIrtResult.precision; pi0 and
         pi1 land on pi0_loc / pi0_scale / pi1_loc / pi1_scale.
         """
-        check_shape(response_matrix, subject_ids, item_ids)
-        check_unit_interval(response_matrix)
+        assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
+            f"response_matrix shape {response_matrix.shape} does not match "
+            f"({len(subject_ids)}, {len(item_ids)})"
+        )
+        assert ((response_matrix >= 0.0) & (response_matrix <= 1.0)).all(), (
+            "response_matrix entries must lie in [0, 1] for the Beta likelihood"
+        )
 
         set_seed(self.seed)
         pyro.clear_param_store()
