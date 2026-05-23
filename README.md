@@ -13,7 +13,6 @@
   - [Table of contents](#table-of-contents)
   - [Installation](#installation)
   - [Development](#development)
-  - [Documentation](#documentation)
 
 ## Installation
 
@@ -58,28 +57,7 @@ uv sync --active --extra dev --group docs
 pre-commit install
 ```
 
-Common tasks:
-
-```bash
-pytest tests/ -q                # run the test suite
-ruff check . && ruff format .   # lint + format
-pre-commit run --all-files      # everything CI runs
-```
-
-`uv` cheatsheet:
-
-```bash
-uv add --active <pkg>                 # add a runtime dependency
-uv add --active --optional dev <pkg>  # add a dev dependency
-uv sync --active --extra dev          # re-install from pyproject.toml + uv.lock
-uv lock                               # refresh the lock file
-```
-
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs pre-commit and the test suite on every push and pull request.
-
-## Documentation
-
-The [docs/](docs/) directory holds the project's research write-up: the theoretical motivation for the DriveIRT and the IRT model formulations. Sources are [Sphinx](https://www.sphinx-doc.org/) plus MyST and are published to GitHub Pages on every change to `docs/`.
+Documentation
 
 ```bash
 make -C docs html      # build HTML into docs/_build/html
