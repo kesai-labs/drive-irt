@@ -1,0 +1,14 @@
+_target_: drive_irt.irt.PLIrt
+fix_a: true
+threshold: 0.7
+epochs: 1000
+lr: 0.1
+lr_decay: 0.995
+priors: hierarchical
+log_every: 100
+seed: 42
+device: cpu
+num_particles: 16
+vectorize_particles: true
+clip_norm: 10.0
+average_iterate_tail_percentage: 0.025

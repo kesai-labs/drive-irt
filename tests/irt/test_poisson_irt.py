@@ -1,4 +1,4 @@
-"""Tests for ``alpasim_metric.irt.poisson_irt``."""
+"""Tests for ``drive_irt.irt.poisson_irt``."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 from scipy.stats import spearmanr
 
-from alpasim_metric.datasets.synthetic import IRTSyntheticDataset
-from alpasim_metric.irt import PoissonIrt
+from drive_irt.datasets.synthetic import IRTSyntheticDataset
+from drive_irt.irt import PoissonIrt
 from tests.irt.helpers import (
     IRT_OVERRIDES,
     build_algo,

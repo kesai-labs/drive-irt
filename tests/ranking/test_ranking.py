@@ -1,4 +1,4 @@
-"""Tests for alpasim_metric.ranking.
+"""Tests for drive_irt.ranking.
 
 Synthetic per-seed ranking CSVs are written to a tmp_path so each test
 exercises the full read -> align -> aggregate path end-to-end without
@@ -13,8 +13,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alpasim_metric.ranking import Ranking, Uncertainty
-from alpasim_metric.ranking.help import (
+from drive_irt.ranking import Ranking, Uncertainty
+from drive_irt.ranking.help import (
     anchor_affine,
     find_seed_dirs,
     fit_affine,

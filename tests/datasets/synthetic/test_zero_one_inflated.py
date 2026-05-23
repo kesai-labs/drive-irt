@@ -1,10 +1,10 @@
-"""Tests for ``alpasim_metric.datasets.synthetic.zero_one_inflated``."""
+"""Tests for ``drive_irt.datasets.synthetic.zero_one_inflated``."""
 
 from __future__ import annotations
 
 import pytest
 
-from alpasim_metric.datasets.synthetic import ZeroOneInflatedSyntheticDataset
+from drive_irt.datasets.synthetic import ZeroOneInflatedSyntheticDataset
 
 
 class TestZeroOneInflatedSyntheticDataset:

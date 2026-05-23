@@ -1,4 +1,4 @@
-"""End-to-end smoke tests for `python -m alpasim_metric`.
+"""End-to-end smoke tests for `python -m drive_irt`.
 
 Runs the Hydra CLI as a subprocess against each supported dataset for each
 ranking algorithm and only checks that the expected output files appear.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from alpasim_metric.irt.abstract_irt import IRTResult
+from drive_irt.irt.abstract_irt import IRTResult
 
 N_SUBJECTS = 4
 N_ITEMS = 8
@@ -24,7 +24,7 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
     cmd = [
         sys.executable,
         "-m",
-        "alpasim_metric",
+        "drive_irt",
         f"hydra.run.dir={run_dir}",
         "hydra.output_subdir=null",
         *overrides,

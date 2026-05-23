@@ -1,7 +1,7 @@
 ---
 myst:
   html_meta:
-    description: "Documentation for Alpasim Metric."
+    description: "Documentation for DriveIRT."
 ---
 
 # Leaderboard Design

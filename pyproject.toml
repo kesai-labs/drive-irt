@@ -3,9 +3,9 @@ build-backend = "setuptools.build_meta"
 requires = [ "setuptools>=61" ]
 
 [project]
-name = "alpasim_metric"
+name = "drive-irt"
 version = "0.0.1"
-description = "Alpasim Metric"
+description = "DriveIRT"
 readme = "README.md"
 requires-python = ">=3.10"
 classifiers = [
@@ -28,6 +28,9 @@ optional-dependencies.dev = [
   "pytest==9.0.3",
 ]
 
+[project.scripts]
+drive-irt = "drive_irt.__main__:main"
+
 [dependency-groups]
 docs = [
   "myst-parser>=3.0",
@@ -40,9 +43,9 @@ docs = [
 ]
 
 [tool.setuptools]
-package-data.alpasim_metric = [ "**/*" ]
+package-data.drive_irt = [ "**/*" ]
 packages.find.where = [ "src" ]
-packages.find.include = [ "alpasim_metric*",]
+packages.find.include = [ "drive_irt*",]
 packages.find.exclude = [ "outputs*", "docs*", "tests*" ]
 
 [tool.ruff]
