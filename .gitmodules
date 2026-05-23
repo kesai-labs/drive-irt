@@ -1,3 +1,0 @@
-[submodule "data/navhard"]
-	path = 3rd_party/navhard
-	url = git@hf.co:datasets/AGC2025/e2e-driving-navhard

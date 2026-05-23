@@ -11,7 +11,6 @@ ZeroOneInflatedSyntheticDataset.
 from __future__ import annotations
 
 import numpy as np
-from beartype import beartype
 
 from alpasim_metric.datasets.synthetic.help import (
     SyntheticDatasetBase,
@@ -23,7 +22,6 @@ _IRT_MODES = ("beta", "poisson")
 
 
 class IRTSyntheticDataset(SyntheticDatasetBase):
-    @beartype
     def __init__(
         self,
         n_subjects: int,

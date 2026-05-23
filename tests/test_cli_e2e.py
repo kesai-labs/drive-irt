@@ -35,7 +35,7 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
 @pytest.mark.parametrize(
     ("algorithm", "extra_overrides", "expects_loss"),
     [
-        ("avg_epdms", [], False),
+        ("average", [], False),
         (
             "1pl_irt",
             ["ranking_algorithms.epochs=10", "ranking_algorithms.device=cpu"],
@@ -44,14 +44,6 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
         (
             "2pl_irt",
             ["ranking_algorithms.epochs=10", "ranking_algorithms.device=cpu"],
-            True,
-        ),
-        (
-            "beta3_irt",
-            [
-                "ranking_algorithms.epochs=10",
-                "ranking_algorithms.device=cpu",
-            ],
             True,
         ),
         (
@@ -64,14 +56,6 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
         ),
         (
             "zoi_beta_irt",
-            [
-                "ranking_algorithms.epochs=10",
-                "ranking_algorithms.device=cpu",
-            ],
-            True,
-        ),
-        (
-            "zoi_beta3_irt",
             [
                 "ranking_algorithms.epochs=10",
                 "ranking_algorithms.device=cpu",
@@ -125,18 +109,10 @@ def test_cli_writes_expected_files(
 @pytest.mark.parametrize(
     ("algorithm", "extra_overrides", "expects_loss"),
     [
-        ("avg_epdms", [], False),
+        ("average", [], False),
         (
             "1pl_irt",
             ["ranking_algorithms.epochs=10", "ranking_algorithms.device=cpu"],
-            True,
-        ),
-        (
-            "beta3_irt",
-            [
-                "ranking_algorithms.epochs=10",
-                "ranking_algorithms.device=cpu",
-            ],
             True,
         ),
     ],

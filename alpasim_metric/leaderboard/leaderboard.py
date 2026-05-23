@@ -6,7 +6,6 @@ from enum import Enum
 from pathlib import Path
 
 import pandas as pd
-from beartype import beartype
 
 from alpasim_metric.leaderboard.help import (
     aggregate,
@@ -45,7 +44,6 @@ class Leaderboard:
     `anchor_low`, and `anchor_high`.
     """
 
-    @beartype
     def __init__(
         self,
         directory: str | Path,

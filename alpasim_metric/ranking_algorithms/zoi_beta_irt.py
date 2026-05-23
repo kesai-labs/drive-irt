@@ -38,7 +38,6 @@ import pyro
 import pyro.distributions as dist
 import torch
 import torch.nn.functional as F
-from beartype import beartype
 from pyro.infer import SVI, Trace_ELBO
 from scipy.special import betaln, expit
 
@@ -51,7 +50,6 @@ from alpasim_metric.ranking_algorithms.beta_irt import BetaIrtResult
 log = logging.getLogger(__name__)
 
 
-@jt.jaxtyped(typechecker=beartype)
 @dataclass
 class ZoiBetaIrtResult(BetaIrtResult):
     """Result for ZOIB-Beta-1PL: BetaIrtResult plus per-item pi0 / pi1.
@@ -106,7 +104,7 @@ _PRIORS = ("vague", "hierarchical")
 # Clamp the response to keep the Beta likelihood finite at the (0, 1)
 # boundaries. The spike branches absorb the boundary mass, so EPS only
 # matters for cells in the open (0, 1) interval; the conventional 1e-6
-# matches beta_irt / beta3_irt.
+# matches beta_irt.
 _EPS = 1e-6
 # Cells with X <= _ZERO_CUTOFF route through the zero spike; cells with
 # X >= 1 - _ZERO_CUTOFF route through the one spike. The generous cutoff
@@ -132,7 +130,6 @@ _SURFACED = (
 class ZoiBetaIrt(RankingAlgorithm):
     RESULT_CLS = ZoiBetaIrtResult
 
-    @beartype
     def __init__(
         self,
         epochs: int,
@@ -196,7 +193,6 @@ class ZoiBetaIrt(RankingAlgorithm):
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
 
-    @jt.jaxtyped(typechecker=beartype)
     def fit(
         self,
         response_matrix: jt.Float[npt.NDArray, "S N"],

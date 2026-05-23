@@ -9,13 +9,12 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
-from beartype import beartype
 
 from alpasim_metric.datasets.abstract_dataset import Dataset
 from alpasim_metric.datasets.navhard_leaderboard.help import (
-    EVALS_DIR,
     Submission,
-    load_submissions,
+    _dedup_submissions,
+    load_bundled_submissions,
     max_entropy_threshold,
 )
 
@@ -23,7 +22,6 @@ log = logging.getLogger(__name__)
 
 
 class NavHardLeaderboard(Dataset):
-    @beartype
     def __init__(
         self,
         deduplicate_submissions: bool = False,
@@ -31,6 +29,7 @@ class NavHardLeaderboard(Dataset):
         exclude_no_timestamp: bool = False,
         team_names_conversion: dict[str, str] | None = None,
         exclude_team: list[str] | None = None,
+        include_teams: list[str] | None = None,
         n_first_by_time: int | None = None,
         number_submissions: bool = True,
         best_per_team: bool = False,
@@ -54,6 +53,10 @@ class NavHardLeaderboard(Dataset):
                 pass the post-conversion form (e.g. "DrivoR", not
                 "**DrivoR**"). Useful for reproducing a snapshot of the
                 leaderboard as it was before specific teams submitted.
+            include_teams: Whitelist counterpart of exclude_team. If set,
+                keep ONLY submissions whose canonical (post-conversion)
+                team_name is in the list. Applied before exclude_team.
+                None keeps all teams.
             n_first_by_time: Keep only the first N submissions in
                 submitted_at order (applied after dedup and exclusion).
                 None keeps all.
@@ -76,12 +79,12 @@ class NavHardLeaderboard(Dataset):
             raise ValueError(
                 "`threshold` and `automatic_threshold` are mutually exclusive"
             )
-        self.evals_dir = EVALS_DIR
         self.deduplicate_submissions = deduplicate_submissions
         self.exclude_submission = set(exclude_submission or [])
         self.exclude_no_timestamp = exclude_no_timestamp
         self.team_names_conversion = team_names_conversion or {}
         self.exclude_team = set(exclude_team or [])
+        self.include_teams = set(include_teams or [])
         self.n_first_by_time = n_first_by_time
         self.number_submissions = number_submissions
         self.best_per_team = best_per_team
@@ -93,11 +96,12 @@ class NavHardLeaderboard(Dataset):
         self._metas_dict: dict[str, Any] | None = None
 
     def load(self) -> None:
-        """Scan evals_dir and build the (S, T) response matrix."""
-        # One Submission per eval dir, joined with team names and metadata.
-        submissions = load_submissions(
-            self.evals_dir, dedup=self.deduplicate_submissions
-        )
+        """Read the bundled leaderboard and build the (S, T) response matrix."""
+        # Full raw submission list reconstructed from the files shipped in
+        # the package; every filter below is applied on top of it.
+        submissions = load_bundled_submissions()
+        if self.deduplicate_submissions:
+            submissions = _dedup_submissions(submissions)
         n_before_exclude = len(submissions)
 
         # Drop user-specified eval_dirs.
@@ -112,6 +116,10 @@ class NavHardLeaderboard(Dataset):
         for s in submissions:
             if s.team_name in self.team_names_conversion:
                 s.team_name = self.team_names_conversion[s.team_name]
+
+        # Keep only whitelisted teams by canonical (post-conversion) name.
+        if self.include_teams:
+            submissions = [s for s in submissions if s.team_name in self.include_teams]
 
         # Drop whole teams by canonical (post-conversion) name. Used to
         # snapshot the leaderboard as it was before specific teams joined.
@@ -193,28 +201,24 @@ class NavHardLeaderboard(Dataset):
         )
 
     @property
-    @jt.jaxtyped(typechecker=beartype)
     def response_matrix(self) -> jt.Float[npt.NDArray, "S N"]:
         if self._response_matrix is None:
             raise ValueError("Call load() before accessing.")
         return self._response_matrix
 
     @property
-    @beartype
     def subject_ids(self) -> list[str]:
         if self._subject_ids is None:
             raise ValueError("Call load() before accessing.")
         return self._subject_ids
 
     @property
-    @beartype
     def item_ids(self) -> list[str]:
         if self._item_ids is None:
             raise ValueError("Call load() before accessing.")
         return self._item_ids
 
     @property
-    @beartype
     def metas_dict(self) -> dict[str, Any]:
         """Side-channel metadata produced by load().
 

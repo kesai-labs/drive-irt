@@ -31,7 +31,6 @@ import numpy.typing as npt
 import pyro
 import pyro.distributions as dist
 import torch
-from beartype import beartype
 from pyro.infer import SVI, Trace_ELBO
 
 from alpasim_metric.common.help import set_seed
@@ -84,7 +83,6 @@ class PoissonIrt(RankingAlgorithm):
             values: 0.1-0.2. None preserves the best-loss snapshot.
     """
 
-    @beartype
     def __init__(
         self,
         epochs: int,
@@ -116,7 +114,6 @@ class PoissonIrt(RankingAlgorithm):
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
 
-    @jt.jaxtyped(typechecker=beartype)
     def fit(
         self,
         response_matrix: jt.Float[npt.NDArray, "S N"],

@@ -1,9 +1,16 @@
-"""Private helpers for the NavHard leaderboard dataset."""
+"""Helpers for the NavHard leaderboard dataset.
+
+The dataset is shipped frozen inside the package as two files next to this
+module: ``response_matrix.csv`` (subjects x items raw per-scene scores) and
+``meta.json`` (per-submission metadata). They are produced offline by
+``scripts/bundle_navhard_leaderboard.py`` from the raw evaluation outputs;
+nothing here touches ``outputs/`` or ``3rd_party/`` at runtime, so the
+package depends only on Python.
+"""
 
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -12,13 +19,10 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
-from beartype import beartype
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-
-EVALS_DIR = _REPO_ROOT / "outputs/navhard_evaluations"
-TEAMS_PATH = _REPO_ROOT / "3rd_party/navhard_metas/teams.json"
-INFO_DIR = _REPO_ROOT / "3rd_party/navhard_metas/submission_info"
+BUNDLE_DIR = Path(__file__).resolve().parent
+RESPONSE_MATRIX_PATH = BUNDLE_DIR / "response_matrix.csv"
+META_PATH = BUNDLE_DIR / "meta.json"
 
 
 @dataclass
@@ -53,149 +57,50 @@ class Submission:
     scores: pd.Series
 
 
-def _clean_team_name(name: str) -> str:
-    """Strip HTML anchors and Markdown links from a team name.
-
-    Team names in teams.json sometimes contain wrapping <a href=...>
-    tags or [text](url) markdown links from the upstream leaderboard.
-    """
-    # Drop <a ...>text</a> wrappers, keeping the inner text.
-    name = re.sub(r"<a[^>]*>([^<]*)</a\s*>?", r"\1", name)
-    # Drop optional bold-wrapped markdown links: **[text](url)** or [text](url).
-    name = re.sub(r"\*?\*?\[([^\]]+)\]\([^)]+\)\*?\*?", r"\1", name)
-    return name.strip()
-
-
-def _extract_team_id(eval_dir: str) -> str:
-    """Extract the 5-part UUID team ID from an eval_dir name.
-
-    eval_dir is "{uuid}-{commit_hash}__{run_uuid}". A UUID has 5 dash-
-    separated groups (8-4-4-4-12 hex), so the team ID is the first 5
-    pieces after splitting on "-".
-    """
-    parts = eval_dir.split("-")
-    return "-".join(parts[:5])
-
-
-def _extract_submission_id(eval_dir: str, team_id: str) -> str:
-    """Return the "{commit_hash}__{run_uuid}" suffix of eval_dir.
-
-    Strips the team_id prefix and the dash that separates it.
-    """
-    return eval_dir[len(team_id) + 1 :]
-
-
-def _read_team_names(teams_path: Path = TEAMS_PATH) -> dict[str, str]:
-    """Return {team_id: cleaned_name} from teams.json."""
-    with open(teams_path) as f:
-        raw: dict[str, dict] = json.load(f)
-    return {tid: _clean_team_name(info["name"]) for tid, info in raw.items()}
-
-
-def _read_submission_info(info_dir: Path = INFO_DIR) -> dict[str, dict]:
-    """Read all per-team submission_info JSONs into one dict.
-
-    info_dir contains one {team_id}.json per team, each holding a list
-    of that team's submissions. We flatten everything into a single
-    {submission_id: metadata} map; metadata fields are repo,
-    submitted_at, selected, comment, public_score, private_score.
-    """
-    result: dict[str, dict] = {}
-    for info_file in info_dir.glob("*.json"):
-        with open(info_file) as f:
-            data = json.load(f)
-        for sub in data.get("submissions", []):
-            # submission_id is unique across teams, so collisions are not
-            # expected. Last write wins if they ever happen.
-            result[sub["submission_id"]] = {
-                "repo": sub.get("submission_repo", ""),
-                "submitted_at": _parse_submission_datetime(sub["datetime"]),
-                "selected": sub.get("selected"),
-                "comment": sub.get("submission_comment", ""),
-                "public_score": sub.get("public_score", {}),
-                "private_score": sub.get("private_score", {}),
-            }
-    return result
-
-
-def _read_scores(eval_dir: Path) -> pd.Series:
-    """Read per-scene scores from an evaluation directory.
-
-    Returns a Series indexed by scene_id with float scores. Raises
-    FileNotFoundError if the eval dir has no *_per_scene.csv.
-    """
-    csvs = list(eval_dir.glob("*_per_scene.csv"))
-    if not csvs:
-        raise FileNotFoundError(f"No *_per_scene.csv in {eval_dir}")
-    # Each eval dir is expected to hold exactly one *_per_scene.csv.
-    # If multiple ever appear we just use the first match.
-    df = pd.read_csv(csvs[0], usecols=["scene_id", "score"])
-    return df.set_index("scene_id")["score"]
-
-
-def load_submissions(
-    evals_dir: Path,
-    teams_path: Path = TEAMS_PATH,
-    info_dir: Path = INFO_DIR,
-    dedup: bool = False,
+def load_bundled_submissions(
+    matrix_path: Path = RESPONSE_MATRIX_PATH,
+    meta_path: Path = META_PATH,
 ) -> list[Submission]:
-    """Load all evaluated submissions, joining teams, metadata, and scores.
+    """Reconstruct the full raw submission list from the bundled files.
 
-    Returns one Submission per eval_dir that contains a *_per_scene.csv,
-    sorted by eval_dir name. Submissions with no matching metadata in
-    info_dir are still returned, with empty/None metadata fields. If
-    dedup is True, drops same-team submissions with identical per-scene
-    score vectors.
+    Reads the response matrix and metadata shipped inside the package and
+    rebuilds one Submission per row, in the file's order. No filtering is
+    applied here; ``NavHardLeaderboard.load`` layers the dataset-level
+    filters on top of this raw list.
     """
-    # Pre-load team names and submission metadata so the per-eval-dir
-    # loop can do dict lookups instead of re-reading JSON each time.
-    team_names = _read_team_names(teams_path)
-    sub_info = _read_submission_info(info_dir)
+    matrix = pd.read_csv(matrix_path, index_col="eval_dir")
+    with open(meta_path) as f:
+        records = json.load(f)
 
     submissions: list[Submission] = []
-    for sub_dir in sorted(evals_dir.iterdir()):
-        # Skip stray files and any eval dir that has no per-scene CSV
-        # (incomplete run, partial download, etc.).
-        if not sub_dir.is_dir():
-            continue
-        csvs = list(sub_dir.glob("*_per_scene.csv"))
-        if not csvs:
-            continue
-
-        # Parse the directory name into team_id + submission_id parts
-        # so we can look up the team name and metadata separately.
-        eval_dir = sub_dir.name
-        team_id = _extract_team_id(eval_dir)
-        submission_id = _extract_submission_id(eval_dir, team_id)
-
-        # "unknown" / {} fall-through means the eval dir is on disk but
-        # the team or submission was never registered in metadata.
-        team_name = team_names.get(team_id, "unknown")
-        meta = sub_info.get(submission_id, {})
-        scores = _read_scores(sub_dir)
-
+    for rec in records:
+        # Drop scenes this submission was not evaluated on (NaN columns) so
+        # each Submission.scores holds only its real per-scene results, the
+        # same shape load_submissions used to return from disk.
+        scores = matrix.loc[rec["eval_dir"]].dropna()
+        submitted_at = (
+            datetime.fromisoformat(rec["submitted_at"])
+            if rec["submitted_at"] is not None
+            else None
+        )
         submissions.append(
             Submission(
-                eval_dir=eval_dir,
-                team_id=team_id,
-                team_name=team_name,
-                submission_id=submission_id,
-                repo=meta.get("repo", ""),
-                submitted_at=meta.get("submitted_at"),
-                selected=meta.get("selected"),
-                comment=meta.get("comment", ""),
-                public_score=meta.get("public_score", {}),
-                private_score=meta.get("private_score", {}),
+                eval_dir=rec["eval_dir"],
+                team_id=rec["team_id"],
+                team_name=rec["team_name"],
+                submission_id=rec["submission_id"],
+                repo=rec["repo"],
+                submitted_at=submitted_at,
+                selected=rec["selected"],
+                comment=rec["comment"],
+                public_score=rec["public_score"],
+                private_score=rec["private_score"],
                 scores=scores,
             )
         )
-
-    if dedup:
-        submissions = _dedup_submissions(submissions)
     return submissions
 
 
-@jt.jaxtyped(typechecker=beartype)
 def max_entropy_threshold_sweep(
     response_matrix: jt.Float[npt.NDArray, "S N"],
     n_candidates: int = 101,
@@ -232,7 +137,6 @@ def max_entropy_threshold_sweep(
     return taus, entropies
 
 
-@jt.jaxtyped(typechecker=beartype)
 def max_entropy_threshold(
     response_matrix: jt.Float[npt.NDArray, "S N"],
     n_candidates: int = 101,
@@ -246,11 +150,6 @@ def max_entropy_threshold(
     """
     taus, entropies = max_entropy_threshold_sweep(response_matrix, n_candidates)
     return float(taus[int(np.argmax(entropies))])
-
-
-def _parse_submission_datetime(dt_str: str) -> datetime:
-    """Parse the "YYYY-MM-DD HH:MM:SS" format used in submission info."""
-    return datetime.strptime(dt_str, "%Y-%m-%d %H:%M:%S")
 
 
 def _dedup_submissions(submissions: list[Submission]) -> list[Submission]:

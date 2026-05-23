@@ -8,11 +8,9 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
-from beartype import beartype
 from scipy.stats import norm
 
 
-@beartype
 def fit_affine(
     x: jt.Float[npt.NDArray, " K"],
     y: jt.Float[npt.NDArray, " K"],
@@ -22,7 +20,6 @@ def fit_affine(
     return float(a), float(b)
 
 
-@beartype
 def anchor_affine(
     theta_low: float, theta_high: float, elo_low: float, elo_high: float
 ) -> tuple[float, float]:
@@ -32,7 +29,6 @@ def anchor_affine(
     return a, b
 
 
-@beartype
 def find_seed_dirs(directory: Path) -> list[Path]:
     """Subdirectories of directory containing ranking.csv + item_params.csv.
 
@@ -53,7 +49,6 @@ def find_seed_dirs(directory: Path) -> list[Path]:
     return candidates
 
 
-@beartype
 def rank_stats_monte_carlo(
     mean_value: jt.Float[npt.NDArray, " N"],
     std: jt.Float[npt.NDArray, " N"],
@@ -80,7 +75,6 @@ def rank_stats_monte_carlo(
     return rank_lo, rank_hi
 
 
-@beartype
 def rank_stats_analytic(
     mean_value: jt.Float[npt.NDArray, " N"],
     std: jt.Float[npt.NDArray, " N"],
@@ -110,7 +104,6 @@ def rank_stats_analytic(
     return rank_lo, rank_hi
 
 
-@beartype
 def aggregate(
     frames: list[pd.DataFrame],
     id_col: str,

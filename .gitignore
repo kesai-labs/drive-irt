@@ -1,15 +1,5 @@
 *.egg-info
-/*.sh
-/*.py
-3rd_party/navsim_workspace/dataset
-3rd_party/navsim_workspace/exp
-data/navhard
-outputs/
 *.out
 **/__pycache__/
 **/.ipynb_checkpoints/
-.understand-anything
-!outputs/navhard_evaluations/**/*_per_scene.csv
-/*.sh
-.claude/scheduled_tasks.lock
 report/_build

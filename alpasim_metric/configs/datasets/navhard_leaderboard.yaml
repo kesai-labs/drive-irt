@@ -35,6 +35,10 @@ team_names_conversion: {
 # submitted. null keeps all teams.
 exclude_team: null
 
+# Keep ONLY these teams by canonical (post-conversion) name. Whitelist
+# counterpart of exclude_team; applied before it. null keeps all teams.
+include_teams: null
+
 # Keep only the first N submissions sorted by submitted_at. null keeps all.
 # Used to sweep temporal snapshots of the leaderboard via Hydra multirun.
 n_first_by_time: null

@@ -10,7 +10,6 @@ catastrophic-failure noise and a (typically smaller) fraction to exactly
 from __future__ import annotations
 
 import numpy as np
-from beartype import beartype
 
 from alpasim_metric.datasets.synthetic.help import (
     SyntheticDatasetBase,
@@ -19,7 +18,6 @@ from alpasim_metric.datasets.synthetic.help import (
 
 
 class ZeroOneInflatedSyntheticDataset(SyntheticDatasetBase):
-    @beartype
     def __init__(
         self,
         n_subjects: int,
