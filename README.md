@@ -3,32 +3,13 @@
 - [1. Table of Content](#1-table-of-content)
 - [2. Setup Repository](#2-setup-repository)
 - [3. Conda Environment](#3-conda-environment)
-- [4. Setup NAVSIM](#4-setup-navsim)
-    - [4.0.1. Download data](#401-download-data)
-  - [4.1. Evaluate submissions](#41-evaluate-submissions)
-  - [4.2. Visualize NAVSIM Data](#42-visualize-navsim-data)
-- [5. Marimo Notebooks](#5-marimo-notebooks)
-- [6. Build the Docs](#6-build-the-docs)
-
-This guide covers reproducing or extending the research in [docs/](docs/): setting up NAVSIM, evaluating submissions, and running the experiment notebooks.
+- [4. Build the Docs](#4-build-the-docs)
 
 # 2. Setup Repository
 
 ```bash
 git clone git@github.com:ln2697/alpasim-metric.git alpasim-metric
 cd alpasim-metric
-
-# Download navhard leaderboard data
-git submodule update --init --recursive
-
-# Sync the navhard leaderboard's meta datas to this repository
-bash scripts/sync_navhard_metas.sh
-```
-
-Source the hook in `~/.bashrc`:
-
-```bash
-echo 'source '"$(pwd)"'/scripts/main.sh' >> ~/.bashrc
 ```
 
 # 3. Conda Environment
@@ -71,73 +52,7 @@ uv sync --active --extra dev           # Re-install from pyproject.toml + uv.loc
 uv lock                                # Refresh the lock file
 ```
 
-# 4. Setup NAVSIM
-
-### 4.0.1. Download data
-
-Download NavSim's required splits
-
-```bash
-mkdir -p 3rd_party/navsim_workspace/dataset/
-cd 3rd_party/navsim_workspace/dataset/
-bash 3rd_party/navsim_workspace/navsim/download/download_maps.sh
-bash 3rd_party/navsim_workspace/navsim/download/download_test_parallel.sh
-bash 3rd_party/navsim_workspace/navsim/download/download_navhard_two_stage.sh
-```
-
-And restructure the structure
-
-```bash
-mkdir -p 3rd_party/navsim_workspace/dataset/navsim_logs/
-
-mv 3rd_party/navsim_workspace/dataset/test_navsim_logs/test \
-   3rd_party/navsim_workspace/dataset/navsim_logs/test
-
-mkdir -p 3rd_party/navsim_workspace/dataset/sensor_blobs/
-
-mv 3rd_party/navsim_workspace/dataset/test_sensor_blobs/test \
-   3rd_party/navsim_workspace/dataset/sensor_blobs/test
-
-rm -r 3rd_party/navsim_workspace/dataset/test_sensor_blobs
-rm -r 3rd_party/navsim_workspace/dataset/test_navsim_logs
-```
-
-## 4.1. Evaluate submissions
-
-> [!NOTE]
-> This step can be skipped if the submissions are up-to-date. The evaluations' results are already stored in `outputs/navhard_evaluations`.
-
-Caches map-based sub-metrics for each scene.
-
-```bash
-bash 3rd_party/navsim_workspace/navsim/scripts/evaluation/run_metric_caching_navhard_two_stage.sh
-```
-
-Expected: `Completed dataset caching! All 5912 features and targets were cached successfully.`
-
-Run NAVHARD evaluations for all submissions. This evaluates every `.pkl` in `3rd_party/navhard/submissions/` and writes per-route EPDMS scores.
-
-```bash
-bash scripts/submit_all_navhard_evaluations.sh
-```
-
-Outputs are saved to `outputs/navhard_evaluations/`.
-
-## 4.2. Visualize NAVSIM Data
-
-Plot the ground truths to `outputs/gt_visualizations_bev`
-
-```bash
-python3 scripts/visualize_gt.py
-```
-
-And save submisions plots to `outputs/submission_visualizations`
-
-```bash
-python3 scripts/visualize_submissions.py
-```
-
-# 5. Build the Docs
+# 4. Build the Docs
 
 The [docs/](docs/) directory holds the project's written research output: theoretical motivation for the Alpasim metric, IRT model formulation.
 
@@ -147,7 +62,7 @@ The Sphinx sources live in [docs/](docs/). Build the HTML output to `docs/_build
 make -C docs html
 ```
 
-Or serve it locally at http://localhost:8000:
+Or serve it locally at http://localhost:8000:a
 
 ```bash
 make -C docs serve
