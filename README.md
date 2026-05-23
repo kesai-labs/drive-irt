@@ -63,7 +63,7 @@ res.discriminations    # per-item slope a (None for 1PL)
 res.score_uncertainty  # posterior std of each score (likewise difficulty_uncertainty)
 ```
 
-**Zero-and-one-inflated Beta 1PL IRT** models scores in `[0, 1]` directly.
+**Beta-IRT** models scores in `[0, 1]` directly.
 
 ```python
 beta = instantiate(OmegaConf.load(CFG / "beta_irt.yaml"))
