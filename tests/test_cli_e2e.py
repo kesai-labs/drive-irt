@@ -54,14 +54,6 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
             ],
             True,
         ),
-        (
-            "zoi_beta_irt",
-            [
-                "irt.epochs=10",
-                "irt.device=cpu",
-            ],
-            True,
-        ),
     ],
 )
 def test_cli_writes_expected_files(

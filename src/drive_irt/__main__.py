@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from pathlib import Path
 
@@ -12,9 +13,9 @@ from hydra.utils import instantiate
 from omegaconf import DictConfig, OmegaConf
 
 from drive_irt.common.logging import setup_logging
-from drive_irt.metric import DriveIRT
 
 setup_logging()
+log = logging.getLogger(__name__)
 
 
 @hydra.main(
@@ -40,12 +41,14 @@ def main(cfg: DictConfig) -> None:
     dataset = instantiate(cfg.datasets)
     dataset.load()
     output_dir = Path(HydraConfig.get().runtime.output_dir)
-    metric = DriveIRT(
-        irt=irt,
-        dataset=dataset,
-    )
+
+    log.info(f"Fitting with {type(irt).__name__}")
     fit_start = time.perf_counter()
-    result = metric.fit()
+    result = irt.fit(
+        dataset.response_matrix,
+        dataset.subject_ids,
+        dataset.item_ids,
+    )
     walltime_s = time.perf_counter() - fit_start
 
     for rank, (sid, score) in enumerate(

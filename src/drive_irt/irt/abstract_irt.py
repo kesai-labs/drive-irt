@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
@@ -11,6 +13,11 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+import pyro
+import torch
+from pyro.infer import SVI, Trace_ELBO
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -41,12 +48,8 @@ class IRTResult:
             Set by IRT-family fits; None for closed-form baselines.
             Persisted as loss.txt.
 
-    Subclasses (one per IRT-family algorithm) extend save / load
-    to round-trip extra posterior parameters (precision, pi0, pi1, ...)
-    that do not fit on the common subject / item grid. The base load
-    classmethod uses cls(**cls._base_kwargs(directory)) so a subclass
-    that overrides _base_kwargs to add its extras gets typed loading
-    for free.
+    Subclasses add their own extra parameters (precision, pi0, pi1, ...)
+    by extending save and _base_kwargs.
     """
 
     subject_ids: list[str]
@@ -67,8 +70,7 @@ class IRTResult:
         as score_std / difficulty_std columns; when None, those columns
         are omitted. best_loss, when set, is written as loss.txt.
         """
-        # Create the output directory (and any missing parents) so the
-        # caller can pass a fresh path.
+        # Make the output directory (and any parents).
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
 
@@ -81,9 +83,8 @@ class IRTResult:
             ranking_cols["score_std"] = self.score_uncertainty
         pd.DataFrame(ranking_cols).to_csv(directory / "ranking.csv", index=False)
 
-        # Item parameters: item_id, difficulty, and optional std /
-        # discrimination columns. Discrimination is only present for 2PL-
-        # style algorithms; absence means a 1PL-equivalent slope of 1.
+        # Item params: item_id, difficulty, and optional std / discrimination.
+        # Discrimination is only written for 2PL-style algorithms.
         item_cols: dict[str, object] = {
             "item_id": self.item_ids,
             "difficulty": self.difficulties,
@@ -111,9 +112,7 @@ class IRTResult:
         ranking_df = pd.read_csv(directory / "ranking.csv")
         item_df = pd.read_csv(directory / "item_params.csv")
 
-        # IDs are coerced to str so a CSV that wrote integer-looking
-        # IDs (e.g. "42") still loads as the string "42", matching what
-        # fit() received from DriveIRT.fit().
+        # Read ids as str so integer-looking ids load back as strings.
         loss_path = directory / "loss.txt"
         return {
             "subject_ids": ranking_df["subject_id"].astype(str).tolist(),
@@ -147,11 +146,10 @@ class IRTResult:
 
     @classmethod
     def load(cls, directory: Path) -> IRTResult:
-        """Reconstruct a IRTResult from the files written by save().
+        """Reconstruct an IRTResult from the files written by save().
 
-        Subclass-aware: BetaIrtResult.load(dir) returns a typed
-        BetaIrtResult with phi populated, etc., because each subclass
-        extends _base_kwargs.
+        Subclass-aware: BetaIrtResult.load(dir) returns a BetaIrtResult
+        with its extra params populated.
         """
         return cls(**cls._base_kwargs(directory))
 
@@ -185,3 +183,137 @@ class IRTAlgorithm(ABC):
             Result with subjects ordered best-first.
         """
         ...
+
+
+class SviIrtAlgorithm(IRTAlgorithm):
+    """Base for IRT algorithms fit by Pyro variational inference.
+
+    Holds the SVI hyperparameters and the shared training loop (_fit_svi).
+    Subclasses build their own (model, guide), call _fit_svi, and turn the
+    fitted params into an IRTResult in fit.
+    """
+
+    def __init__(
+        self,
+        epochs: int,
+        lr: float,
+        lr_decay: float,
+        log_every: int,
+        seed: int,
+        device: str,
+        num_particles: int,
+        vectorize_particles: bool,
+        clip_norm: float,
+        average_iterate_tail_percentage: float | None,
+    ) -> None:
+        """Store the SVI hyperparameters shared by every variational algorithm.
+
+        Subclasses call this, then set their own extras (threshold, fix_a, ...).
+
+        Args:
+            epochs: Number of training iterations.
+            lr: Initial learning rate for the Adam optimizer.
+            lr_decay: Per-epoch learning-rate decay factor.
+            log_every: Log training progress every N epochs.
+            seed: Random seed for reproducibility.
+            device: Torch device string, e.g. "cpu" or "cuda".
+            num_particles: Monte Carlo samples per gradient step; more
+                reduces noise but runs slower.
+            vectorize_particles: Batch the particles instead of looping over
+                them. Faster when num_particles > 1.
+            clip_norm: Per-step gradient-norm clip applied by the optimizer.
+            average_iterate_tail_percentage: If set in (0, 1], average the
+                params over that final fraction of epochs to smooth out SVI
+                noise. None keeps the single lowest-loss step instead.
+        """
+        if average_iterate_tail_percentage is not None and not (
+            0.0 < average_iterate_tail_percentage <= 1.0
+        ):
+            raise ValueError(
+                "average_iterate_tail_percentage must be in (0, 1] or None, "
+                f"got {average_iterate_tail_percentage!r}"
+            )
+        self.epochs = epochs
+        self.lr = lr
+        self.lr_decay = lr_decay
+        self.log_every = log_every
+        self.seed = seed
+        self.device = device
+        self.num_particles = num_particles
+        self.vectorize_particles = vectorize_particles
+        self.clip_norm = clip_norm
+        self.average_iterate_tail_percentage = average_iterate_tail_percentage
+
+    def _fit_svi(
+        self,
+        model_fn: Callable[..., None],
+        guide_fn: Callable[..., None],
+        surfaced: tuple[str, ...],
+        label: str,
+        *step_args: torch.Tensor,
+    ) -> dict[str, npt.NDArray]:
+        """Run SVI and return the requested guide params as numpy arrays.
+
+        Returns either the average over the last epochs (when
+        average_iterate_tail_percentage is set) or the lowest-loss step.
+        step_args are passed to the guide and to each SVI step.
+
+        Args:
+            model_fn: Pyro model closure.
+            guide_fn: Pyro guide closure.
+            surfaced: Guide param names to return.
+            label: Prefix for the progress log line.
+            *step_args: Tensors passed to the guide and each SVI step.
+
+        Returns:
+            The fitted value of each surfaced param, as a numpy array.
+        """
+        # Adam with gradient-norm clipping and per-step learning-rate decay.
+        optim = pyro.optim.ClippedAdam(
+            {"lr": self.lr, "lrd": self.lr_decay, "clip_norm": self.clip_norm}
+        )
+        elbo = Trace_ELBO(
+            num_particles=self.num_particles,
+            vectorize_particles=self.vectorize_particles,
+        )
+        svi = SVI(model_fn, guide_fn, optim, loss=elbo)
+
+        # Run the guide once so all params exist before we snapshot them.
+        guide_fn(*step_args)
+
+        # First epoch to include in the tail average (at least one step).
+        if self.average_iterate_tail_percentage is not None:
+            tail_len = int(np.ceil(self.epochs * self.average_iterate_tail_percentage))
+            tail_start: int | None = self.epochs - tail_len
+        else:
+            tail_start = None
+
+        best_train_loss = float("inf")
+        best_params: dict[str, torch.Tensor] = {}
+        sum_params: dict[str, torch.Tensor] = {}
+        tail_count = 0
+        for epoch in range(self.epochs):
+            loss = svi.step(*step_args)
+            if tail_start is not None:
+                if epoch >= tail_start:
+                    for name in surfaced:
+                        p = pyro.param(name).detach().cpu().clone()
+                        if name in sum_params:
+                            sum_params[name].add_(p)
+                        else:
+                            sum_params[name] = p
+                    tail_count += 1
+            elif loss < best_train_loss:
+                best_train_loss = loss
+                # Keep the lowest-loss step's params; clone so later steps
+                # don't overwrite them.
+                for name in surfaced:
+                    best_params[name] = pyro.param(name).detach().cpu().clone()
+            if (epoch + 1) % self.log_every == 0 or epoch == 0:
+                log.info(f"{label} epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
+
+        if tail_start is not None:
+            final_params = {name: sum_params[name] / tail_count for name in surfaced}
+        else:
+            final_params = best_params
+        return {name: final_params[name].numpy() for name in surfaced}

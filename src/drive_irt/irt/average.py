@@ -43,13 +43,11 @@ class Average(IRTAlgorithm):
             "response_matrix entries must lie in [0, 1]"
         )
 
-        # set_seed is a no-op for the math here, but we still call it so
-        # any side-channel randomness (numpy, torch global RNG) stays
-        # reproducible across algorithms in a benchmark sweep.
+        # set_seed is a no-op here, but call it so the RNG state matches the
+        # other algorithms.
         set_seed(self.seed)
 
-        # Subject score = mean across items. argsort with negated scores
-        # gives descending order (best first).
+        # Subject score = mean across items; sort best-first.
         mean_scores = response_matrix.mean(axis=1)
         order = np.argsort(-mean_scores)
 

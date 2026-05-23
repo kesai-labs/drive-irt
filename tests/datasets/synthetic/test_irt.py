@@ -1,4 +1,4 @@
-"""Tests for ``drive_irt.datasets.synthetic.irt``."""
+"""Tests for ``IRTSyntheticDataset`` (in ``drive_irt.datasets.synthetic.dataset``)."""
 
 from __future__ import annotations
 

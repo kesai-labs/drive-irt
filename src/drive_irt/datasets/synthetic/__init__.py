@@ -1,7 +1,7 @@
 """Synthetic IRT datasets."""
 
-from drive_irt.datasets.synthetic.irt import IRTSyntheticDataset
-from drive_irt.datasets.synthetic.zero_one_inflated import (
+from drive_irt.datasets.synthetic.dataset import (
+    IRTSyntheticDataset,
     ZeroOneInflatedSyntheticDataset,
 )
 

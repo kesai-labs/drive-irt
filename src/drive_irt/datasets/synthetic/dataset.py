@@ -1,10 +1,18 @@
-"""Beta3-IRT base draw with i.i.d. Bernoulli zero- and one-spikes layered on top.
+"""Synthetic IRT datasets: the clean 1PL draw and its inflated stress test.
 
-Stress-test for ZOIB-flavor likelihoods: the underlying continuous
-distribution is the Beta3 generator (with its boundary-hugging shape),
-but a chosen fraction of cells is stamped to exactly 0 to simulate
-catastrophic-failure noise and a (typically smaller) fraction to exactly
-1 to simulate clean-run noise.
+Two generators share the SyntheticDatasetBase boilerplate and the
+base-draw helpers in help.py, so they live together here. They keep
+separate Hydra configs (synthetic.yaml / synthetic_zero_one_inflated.yaml).
+
+IRTSyntheticDataset -- the first thing to reach for when sanity-checking
+an IRT-flavor model on data it was theoretically designed to fit.
+mode="beta" draws strictly inside (0, 1) so the Beta likelihood is finite
+at every cell (no boundary spikes from gamma-ratio underflow); mode="poisson"
+draws integer counts.
+
+ZeroOneInflatedSyntheticDataset -- the boundary-hugging Beta3 stress test:
+the same continuous base draw with i.i.d. Bernoulli zero- and one-spikes
+layered on top to simulate catastrophic-failure and clean-run noise.
 """
 
 from __future__ import annotations
@@ -14,7 +22,47 @@ import numpy as np
 from drive_irt.datasets.synthetic.help import (
     SyntheticDatasetBase,
     draw_beta,
+    draw_poisson,
 )
+
+_IRT_MODES = ("beta", "poisson")
+
+
+class IRTSyntheticDataset(SyntheticDatasetBase):
+    def __init__(
+        self,
+        n_subjects: int,
+        n_items: int,
+        seed: int,
+        mode: str = "beta",
+    ) -> None:
+        """Canonical 1PL Beta-IRT or Poisson-IRT synthetic dataset.
+
+        - "beta" (default): Uniform(-2, 2) abilities and difficulties,
+          mu = sigmoid(theta - b), response Beta(mu * phi,
+          (1 - mu) * phi) at phi = 10. Cells stay strictly in
+          (0, 1).
+        - "poisson": Normal(0, 1) abilities and difficulties, count
+          response Poisson(exp(beta - theta)) ("more = worse").
+
+        Ground truth lives at metas_dict["ground_truth"]["theta"]
+        and ["beta"] after load() (the "beta" key holds
+        b under mode="beta"; same name for both modes so
+        downstream notebooks read it uniformly).
+        """
+        if mode not in _IRT_MODES:
+            raise ValueError(f"mode must be one of {_IRT_MODES}, got {mode!r}")
+        super().__init__(n_subjects, n_items, seed)
+        self.mode = mode
+
+    def load(self) -> None:
+        rng = np.random.default_rng(self.seed)
+        if self.mode == "beta":
+            rm, theta, beta = draw_beta(rng, self.n_subjects, self.n_items)
+        else:
+            rm, theta, beta = draw_poisson(rng, self.n_subjects, self.n_items)
+        self._response_matrix = rm
+        self._metas_dict = {"ground_truth": {"theta": theta, "beta": beta}}
 
 
 class ZeroOneInflatedSyntheticDataset(SyntheticDatasetBase):
