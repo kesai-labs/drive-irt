@@ -1,4 +1,4 @@
-# drive-irt
+# DriveIRT
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![CI](https://github.com/ln2697/drive-irt/actions/workflows/ci.yml/badge.svg)](https://github.com/ln2697/drive-irt/actions/workflows/ci.yml)
@@ -9,7 +9,7 @@
 
 ## Table of contents
 
-- [drive-irt](#drive-irt)
+- [DriveIRT](#driveirt)
   - [Table of contents](#table-of-contents)
   - [Installation](#installation)
   - [Development](#development)
