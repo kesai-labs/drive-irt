@@ -49,10 +49,20 @@ class SyntheticDatasetBase(Dataset):
 def draw_beta(
     rng: np.random.Generator, n_subjects: int, n_items: int
 ) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.float32], npt.NDArray[np.float32]]:
-    """1PL Beta-IRT base draw: bounded real-line latents, Beta(mu*phi, (1-mu)*phi).
+    """Generate synthetic continuous-score responses with a simple 1PL Beta-IRT model.
 
-    Returns (response_matrix, theta, b) with theta, b ~ Uniform(-1, 1), mu = sigmoid(theta - b),
-    and responses ~ Beta(mu*phi, (1-mu)*phi) at phi = 30, EPS-clipped to stay strictly in (0, 1).
+    Each subject gets a random ability and each item a random difficulty. A subject tends to
+    score higher on items that are easy relative to their ability; the score is a noisy value
+    that stays strictly between 0 and 1.
+
+    Args:
+        rng: A numpy random generator.
+        n_subjects: The number of subjects to simulate.
+        n_items: The number of items to simulate.
+
+    Returns:
+        The score matrix (subjects by items), the per-subject abilities, and the
+        per-item difficulties.
     """
     theta = rng.uniform(-1.0, 1.0, n_subjects).astype(np.float32)
     b = rng.uniform(-1.0, 1.0, n_items).astype(np.float32)

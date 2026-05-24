@@ -184,9 +184,6 @@ class SviIrtAlgorithm(IRTAlgorithm):
     ) -> None:
         """Store the SVI hyperparameters shared by every variational algorithm.
 
-        Defaults match the shared SVI settings in ``configs/irt`` (lr / lr_decay
-        are overridden per algorithm).
-
         Args:
             epochs: Number of training iterations.
             lr: Initial Adam learning rate.
