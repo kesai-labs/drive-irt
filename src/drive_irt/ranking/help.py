@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 import jaxtyping as jt
@@ -147,7 +148,10 @@ def aggregate(
 
     mean_value = np.nanmean(value_matrix, axis=1)
     between_var = np.nanvar(value_matrix, axis=1, ddof=0)
-    with np.errstate(invalid="ignore"):
+    # An algorithm with no posterior std (e.g. Average) gives an all-NaN row,
+    # so nanmean warns "Mean of empty slice"; that NaN is replaced with 0 below.
+    with warnings.catch_warnings(), np.errstate(invalid="ignore"):
+        warnings.simplefilter("ignore", category=RuntimeWarning)
         mean_post_var = np.nanmean(std_matrix**2, axis=1)
     # Algorithms without posterior std contribute zero to the total: the
     # between-seed term still carries seed-induced uncertainty.

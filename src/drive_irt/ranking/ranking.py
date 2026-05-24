@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from enum import Enum
 from pathlib import Path
 
@@ -135,6 +136,37 @@ class Ranking:
         self.n_seeds = len(results)
         self.anchor_low = anchor_low
         self.anchor_high = anchor_high
+
+    def to_dict(self) -> dict:
+        """Ranking as JSON-ready dicts: anchors plus subject and item tables.
+
+        Subjects and items are lists of records with the aggregate columns
+        (id, value, value_std, rank, rank_lo, rank_hi); NaNs become null.
+        """
+        return {
+            "anchor_low": self.anchor_low,
+            "anchor_high": self.anchor_high,
+            "n_seeds": int(self.n_seeds),
+            "subjects": json.loads(self.subjects.to_json(orient="records")),
+            "items": json.loads(self.items.to_json(orient="records")),
+        }
+
+    def write(self, path: str | Path, meta: dict | None = None) -> Path:
+        """Write the ranking to a JSON file.
+
+        Args:
+            path: Destination ``.json`` path; parent directories are created.
+            meta: Optional dict merged at the top level (e.g. run settings,
+                timestamps) alongside the ranking tables.
+
+        Returns:
+            The path written.
+        """
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {**(meta or {}), **self.to_dict()}
+        path.write_text(json.dumps(payload, indent=2))
+        return path
 
     @classmethod
     def from_directory(cls, directory: str | Path, **kwargs: object) -> Ranking:
