@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
 import jaxtyping as jt
@@ -10,6 +11,8 @@ import pandas as pd
 
 from drive_irt.datasets.abstract_dataset import Dataset
 from drive_irt.datasets.navhard_leaderboard.help import (
+    META_PATH,
+    RESPONSE_MATRIX_PATH,
     Submission,
     _dedup_submissions,
     load_bundled_submissions,
@@ -33,6 +36,7 @@ class NavHardLeaderboard(Dataset):
         best_per_team: bool = False,
         threshold: float | None = None,
         automatic_threshold: bool = False,
+        data_dir: str | Path | None = None,
     ) -> None:
         """NavHard leaderboard evaluations.
 
@@ -48,6 +52,8 @@ class NavHardLeaderboard(Dataset):
             best_per_team: Keep only each team's highest-mean-score submission.
             threshold: If set, binarize as score >= threshold (mutually exclusive with automatic_threshold). Default None, recommend value 0.7.
             automatic_threshold: Pick the threshold maximizing mean per-item Bernoulli entropy.
+            data_dir: Directory holding response_matrix.csv + meta.json to read instead
+                of the package-bundled frozen snapshot. None uses the bundled files.
         """
         if threshold is not None and automatic_threshold:
             raise ValueError(
@@ -64,6 +70,13 @@ class NavHardLeaderboard(Dataset):
         self.best_per_team = best_per_team
         self.threshold = threshold
         self.automatic_threshold = automatic_threshold
+        if data_dir is not None:
+            data_dir = Path(data_dir)
+            self._matrix_path = data_dir / "response_matrix.csv"
+            self._meta_path = data_dir / "meta.json"
+        else:
+            self._matrix_path = RESPONSE_MATRIX_PATH
+            self._meta_path = META_PATH
         self._response_matrix: npt.NDArray | None = None
         self._subject_ids: list[str] | None = None
         self._item_ids: list[str] | None = None
@@ -73,7 +86,7 @@ class NavHardLeaderboard(Dataset):
         """Read the bundled leaderboard and build the (S, T) response matrix."""
         # Full raw submission list reconstructed from the files shipped in
         # the package; every filter below is applied on top of it.
-        submissions = load_bundled_submissions()
+        submissions = load_bundled_submissions(self._matrix_path, self._meta_path)
         if self.deduplicate_submissions:
             submissions = _dedup_submissions(submissions)
         n_before_exclude = len(submissions)
