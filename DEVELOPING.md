@@ -3,7 +3,7 @@
 We use Miniconda as container and [`uv`](https://docs.astral.sh/uv/) for Python dependency management.
 
 ```bash
-git clone https://github.com/ln2697/drive-irt.git
+git clone https://github.com/kesai-labs/drive-irt.git
 cd drive-irt
 
 # Create the environment with Python + system tools.
