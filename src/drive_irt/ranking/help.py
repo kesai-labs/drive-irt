@@ -6,7 +6,6 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
-from scipy.stats import norm
 
 
 def fit_affine(
@@ -71,32 +70,6 @@ def rank_stats_monte_carlo(
     return rank_lo, rank_hi
 
 
-def rank_stats_analytic(
-    mean_value: jt.Float[npt.NDArray, " N"],
-    std: jt.Float[npt.NDArray, " N"],
-    rank_lo_quantile: float,
-    rank_hi_quantile: float,
-) -> tuple[jt.Float[npt.NDArray, " N"], jt.Float[npt.NDArray, " N"]]:
-    """Gaussian-CDF rank band under independence.
-
-    Pairwise win prob P(theta_j > theta_i) = Phi((mu_j - mu_i) / sqrt(sig_i^2 + sig_j^2));
-    rank_i ~ Gaussian with mean 1 + sum_j p_ij and var sum_j p_ij(1 - p_ij), read off at lo/hi.
-    """
-    diff = mean_value[None, :] - mean_value[:, None]
-    var_sum = std[:, None] ** 2 + std[None, :] ** 2
-    se = np.sqrt(var_sum)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        p = np.where(se > 0, norm.cdf(diff / se), (diff > 0).astype(float))
-    np.fill_diagonal(p, 0.0)
-    expected_rank = 1.0 + p.sum(axis=1)
-    rank_std = np.sqrt((p * (1.0 - p)).sum(axis=1))
-    z_lo = norm.ppf(rank_lo_quantile)
-    z_hi = norm.ppf(rank_hi_quantile)
-    rank_lo = expected_rank + z_lo * rank_std
-    rank_hi = expected_rank + z_hi * rank_std
-    return rank_lo, rank_hi
-
-
 def aggregate(
     frames: list[pd.DataFrame],
     id_col: str,
@@ -106,13 +79,13 @@ def aggregate(
     rank_lo_quantile: float,
     rank_hi_quantile: float,
     uncertainty: str,
-    rank_spread_method: str,
     rank_spread_n_samples: int,
 ) -> pd.DataFrame:
     """Align each seed onto the anchor seed's scale and aggregate per id, sorted highest-first.
 
     Anchor seed uses anchor_affine; other seeds LSQ-fit onto its scaled values. Output std
-    follows `uncertainty` ("posterior"/"seed"/"total") and rank lo/hi follow `rank_spread_method`.
+    follows `uncertainty` ("posterior"/"seed"/"total") and rank lo/hi come from a Monte-Carlo
+    band over (mean, std).
     """
     a0, b0 = anchor_affine
     anchor = frames[0]
@@ -190,26 +163,13 @@ def aggregate(
             f"uncertainty={uncertainty!r} must be 'posterior', 'seed', or 'total'",
         )
 
-    if rank_spread_method == "monte_carlo":
-        rank_lo, rank_hi = rank_stats_monte_carlo(
-            mean_value=mean_value,
-            std=std,
-            n_samples=rank_spread_n_samples,
-            rank_lo_quantile=rank_lo_quantile,
-            rank_hi_quantile=rank_hi_quantile,
-        )
-    elif rank_spread_method == "analytic":
-        rank_lo, rank_hi = rank_stats_analytic(
-            mean_value=mean_value,
-            std=std,
-            rank_lo_quantile=rank_lo_quantile,
-            rank_hi_quantile=rank_hi_quantile,
-        )
-    else:
-        raise ValueError(
-            f"rank_spread_method={rank_spread_method!r} must be "
-            f"'monte_carlo' or 'analytic'",
-        )
+    rank_lo, rank_hi = rank_stats_monte_carlo(
+        mean_value=mean_value,
+        std=std,
+        n_samples=rank_spread_n_samples,
+        rank_lo_quantile=rank_lo_quantile,
+        rank_hi_quantile=rank_hi_quantile,
+    )
     point_rank = np.argsort(np.argsort(-mean_value)) + 1
 
     return (

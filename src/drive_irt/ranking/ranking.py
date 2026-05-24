@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from drive_irt.irt import IRTResult
 from drive_irt.ranking.help import (
     aggregate,
     anchor_affine,
@@ -20,38 +21,53 @@ class Uncertainty(str, Enum):
     TOTAL = "total"
 
 
-class RankSpreadMethod(str, Enum):
-    """How rank_lo / rank_hi / rank_std are derived from (score, score_std)."""
+def _subject_frame(result: IRTResult) -> pd.DataFrame:
+    """Subject scores (+ optional std) as the frame `aggregate` consumes."""
+    cols: dict[str, object] = {
+        "subject_id": result.subject_ids,
+        "score": result.scores,
+    }
+    if result.score_uncertainty is not None:
+        cols["score_std"] = result.score_uncertainty
+    return pd.DataFrame(cols)
 
-    MONTE_CARLO = "monte_carlo"
-    ANALYTIC = "analytic"
+
+def _item_frame(result: IRTResult) -> pd.DataFrame:
+    """Item difficulties (+ optional std) as the frame `aggregate` consumes."""
+    cols: dict[str, object] = {
+        "item_id": result.item_ids,
+        "difficulty": result.difficulties,
+    }
+    if result.difficulty_uncertainty is not None:
+        cols["difficulty_std"] = result.difficulty_uncertainty
+    return pd.DataFrame(cols)
 
 
 class Ranking:
-    """Per-seed ranking runs aggregated onto a chess-Elo scale.
+    """Aggregate multiple IRT-fit results into a unified ELO scale.
 
-    The anchor seed pins anchor_low/anchor_high to elo_low/elo_high and every other seed
-    is LSQ-aligned to it. Exposes `subjects` (best-first) and `items` (hardest-first)
-    tables plus `n_seeds`, `anchor_low`, and `anchor_high`.
+    Ranks both subjects (by ability) and items (by difficulty): each gets a
+    point estimate, a std column, and a rank band (rank / rank_lo / rank_hi).
     """
 
     def __init__(
         self,
-        directory: str | Path,
+        results: list[IRTResult],
         anchor_low: str,
         anchor_high: str,
-        elo_low: float,
-        elo_high: float,
-        rank_lo_quantile: float,
-        rank_hi_quantile: float,
-        uncertainty: Uncertainty | str,
-        rank_spread_method: RankSpreadMethod | str,
-        rank_spread_n_samples: int,
+        elo_low: float = 1000.0,
+        elo_high: float = 1600.0,
+        rank_lo_quantile: float = 0.025,
+        rank_hi_quantile: float = 0.975,
+        uncertainty: Uncertainty | str = Uncertainty.TOTAL,
+        rank_spread_n_samples: int = 1000,
     ) -> None:
         """Build the ranking.
 
         Args:
-            directory: Path with per-seed subdirs, each holding ranking.csv and item_params.csv.
+            results: One IRTResult per seed. results[0] is the anchor seed,
+                whose scale every other seed is affine-aligned onto. Must be
+                non-empty.
             anchor_low: subject_id whose anchor-seed score maps to elo_low.
             anchor_high: subject_id whose anchor-seed score maps to elo_high.
             elo_low: Anchor low value on the chess-Elo scale.
@@ -59,30 +75,21 @@ class Ranking:
             rank_lo_quantile: Lower quantile for the rank CI.
             rank_hi_quantile: Upper quantile for the rank CI.
             uncertainty: Variance feeding the std column: "posterior", "seed", or "total".
-            rank_spread_method: rank_lo/rank_hi method: "monte_carlo" or "analytic".
-            rank_spread_n_samples: MC draws per id (ignored for "analytic").
+            rank_spread_n_samples: Monte-Carlo draws per id for the rank band.
         """
-        directory = Path(directory)
         uncertainty = Uncertainty(uncertainty).value
-        rank_spread_method = RankSpreadMethod(rank_spread_method).value
-        seed_dirs = find_seed_dirs(directory)
-        if len(seed_dirs) == 0:
-            raise FileNotFoundError(
-                f"No subdirectories with ranking.csv + item_params.csv found "
-                f"under {directory}",
-            )
+        if len(results) == 0:
+            raise ValueError("results must contain at least one IRTResult")
 
-        subj_frames = [pd.read_csv(d / "ranking.csv") for d in seed_dirs]
-        item_frames = [pd.read_csv(d / "item_params.csv") for d in seed_dirs]
+        subj_frames = [_subject_frame(r) for r in results]
+        item_frames = [_item_frame(r) for r in results]
 
         anchor_subj = subj_frames[0]
         sids = anchor_subj["subject_id"].astype(str)
         if anchor_low not in sids.values:
-            raise KeyError(f"anchor_low={anchor_low!r} not in anchor seed ranking.csv")
+            raise KeyError(f"anchor_low={anchor_low!r} not in anchor seed subjects")
         if anchor_high not in sids.values:
-            raise KeyError(
-                f"anchor_high={anchor_high!r} not in anchor seed ranking.csv"
-            )
+            raise KeyError(f"anchor_high={anchor_high!r} not in anchor seed subjects")
         theta_low = float(anchor_subj.loc[sids == anchor_low, "score"].iloc[0])
         theta_high = float(anchor_subj.loc[sids == anchor_high, "score"].iloc[0])
         theta_delta = theta_high - theta_low
@@ -112,7 +119,6 @@ class Ranking:
             rank_lo_quantile=rank_lo_quantile,
             rank_hi_quantile=rank_hi_quantile,
             uncertainty=uncertainty,
-            rank_spread_method=rank_spread_method,
             rank_spread_n_samples=rank_spread_n_samples,
         )
         self.items = aggregate(
@@ -124,9 +130,34 @@ class Ranking:
             rank_lo_quantile=rank_lo_quantile,
             rank_hi_quantile=rank_hi_quantile,
             uncertainty=uncertainty,
-            rank_spread_method=rank_spread_method,
             rank_spread_n_samples=rank_spread_n_samples,
         )
-        self.n_seeds = len(seed_dirs)
+        self.n_seeds = len(results)
         self.anchor_low = anchor_low
         self.anchor_high = anchor_high
+
+    @classmethod
+    def from_directory(cls, directory: str | Path, **kwargs: object) -> Ranking:
+        """Build a Ranking from a directory of per-seed IRTResult subdirs.
+
+        Each subdir must hold ranking.csv + item_params.csv (as written by
+        IRTResult.save); they are loaded in seed order via IRTResult.load and
+        passed to __init__. All other arguments are forwarded unchanged.
+
+        Args:
+            directory: Path with per-seed subdirs, each holding ranking.csv and
+                item_params.csv.
+            **kwargs: The remaining __init__ arguments (anchor_low, anchor_high,
+                elo_low, elo_high, ...).
+
+        Returns:
+            The Ranking built from the loaded per-seed results.
+        """
+        seed_dirs = find_seed_dirs(Path(directory))
+        if len(seed_dirs) == 0:
+            raise FileNotFoundError(
+                f"No subdirectories with ranking.csv + item_params.csv found "
+                f"under {directory}",
+            )
+        results = [IRTResult.load(d) for d in seed_dirs]
+        return cls(results, **kwargs)  # type: ignore[arg-type]

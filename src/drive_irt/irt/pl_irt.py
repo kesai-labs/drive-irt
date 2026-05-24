@@ -82,12 +82,7 @@ class PLIrt(SviIrtAlgorithm):
         subject_ids: list[str],
         item_ids: list[str],
     ) -> IRTResult:
-        """Fit and rank subjects best-first by latent ability.
-
-        ``response_matrix`` must be binary ({0, 1}). Difficulties (and 2PL
-        per-item discriminations, None under 1PL) are in caller-provided
-        item_ids order; discriminations use the natural a_n scale.
-        """
+        """Fit and rank subjects best-first by latent ability."""
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
             f"({len(subject_ids)}, {len(item_ids)})"

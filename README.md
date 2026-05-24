@@ -38,6 +38,8 @@ subject_ids = [f"model_{s}" for s in range(S)]   # length S
 item_ids = [f"scenario_{n}" for n in range(N)]   # length N
 ```
 
+### Scoring
+
 **2PL logistic IRT** expects a *binary* response matrix and learns a per-item slope. Pass
 `fix_a=True` for 1PL / Rasch (no per-item slope).
 
@@ -68,7 +70,27 @@ bres.pi0_loc       # per-item P(exact 0) inflation spike
 bres.pi1_loc       # per-item P(exact 1) inflation spike
 ```
 
-The YAML configs under `configs/irt/` carry the same defaults for Hydra-driven workflows.
+### Ranking
+
+Aggregate one `IRTResult` per seed onto a shared Elo scale, ranking subjects and items.
+Two anchor subjects pin the scale; `results[0]` is the anchor seed.
+
+```python
+from drive_irt.ranking import Ranking
+
+# One IRTResult per seed; results[0] is the anchor.
+results = [PLIrt(fix_a=False, seed=s).fit(binary, subject_ids, item_ids) for s in range(5)]
+
+board = Ranking(
+    results,
+    anchor_low="model_0",   # pinned to elo_low  (default 1000)
+    anchor_high="model_1",  # pinned to elo_high (default 1600)
+)
+
+board.subjects  # pd.DataFrame: subject_id, score, score_std, rank, rank_lo, rank_hi (best-first)
+board.items     # pd.DataFrame: item_id, difficulty, difficulty_std, rank, rank_lo, rank_hi (hardest-first)
+board.n_seeds   # number of results aggregated
+```
 
 
 ## Development
