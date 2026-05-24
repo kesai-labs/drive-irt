@@ -40,14 +40,13 @@ item_ids = [f"scenario_{n}" for n in range(N)]   # length N
 
 ### Scoring
 
-**2PL logistic IRT** expects a *binary* response matrix and learns a per-item slope. Pass
-`fix_a=True` for 1PL / Rasch (no per-item slope).
+For a binary response matrix, 1PL/2PL IRT is the default choice.
 
 ```python
 from drive_irt.irt import PLIrt
 
 binary = (response_matrix >= 0.5).astype("float32")  # threshold continuous scores
-res = PLIrt(fix_a=False).fit(binary, subject_ids, item_ids)
+res = PLIrt(fix_a=False).fit(binary, subject_ids, item_ids) # fix_a=True for 1PL; otherwise 2PL
 
 res.subject_ids        # subjects ranked best-first
 res.scores             # latent ability theta, aligned with subject_ids
@@ -56,7 +55,7 @@ res.discriminations    # per-item slope a (None for 1PL)
 res.score_uncertainty  # posterior std of each score (likewise difficulty_uncertainty)
 ```
 
-**Beta-IRT** models scores in `[0, 1]` directly.
+For a continuous matrix, choose Beta-IRT.
 
 ```python
 from drive_irt.irt import BetaIrt
