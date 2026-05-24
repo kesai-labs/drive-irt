@@ -47,8 +47,8 @@ class Submission:
 
 
 def load_bundled_submissions(
-    matrix_path: Path = RESPONSE_MATRIX_PATH,
-    meta_path: Path = META_PATH,
+    matrix_path: Path,
+    meta_path: Path,
 ) -> list[Submission]:
     """Reconstruct the full raw (unfiltered) submission list from the bundled files."""
     matrix = pd.read_csv(matrix_path, index_col="eval_dir")
