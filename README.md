@@ -19,12 +19,9 @@ cd drive-irt
 pip install .          # add -e for an editable install
 ```
 
-For the recommended reproducible development environment (conda for system tools plus `uv` for Python deps), see [Development](#development).
-
 ## Quick start
 
-Given a response matrix `R[s, n]` in `[0, 1]` (subject `s`'s score on item `n`), fit a
-model and read off its parameters.
+Given a response matrix in `[0, 1]`, we fit a model and read off its parameters.
 
 ```python
 # response_matrix: float array, shape (S, N), values in [0, 1].
