@@ -27,8 +27,7 @@ _LOG_RATE_MAX = 15.0
 class PoissonIrt(SviIrtAlgorithm):
     """Rank subjects using a Poisson IRT model on non-negative count responses.
 
-    Higher count = worse, so the model orients ability with higher theta = better
-    (= lower expected count).
+    Higher count = worse, so the model orients ability with higher theta = better (= lower expected count).
 
     Args:
         epochs: Number of training iterations.
