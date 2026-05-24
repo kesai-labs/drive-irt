@@ -38,12 +38,12 @@ def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess
         ("average", [], False),
         (
             "1pl_irt",
-            ["irt.epochs=10", "irt.device=cpu"],
+            ["irt.epochs=10", "irt.device=cpu", "datasets.threshold=0.5"],
             True,
         ),
         (
             "2pl_irt",
-            ["irt.epochs=10", "irt.device=cpu"],
+            ["irt.epochs=10", "irt.device=cpu", "datasets.threshold=0.5"],
             True,
         ),
         (
@@ -104,7 +104,7 @@ def test_cli_writes_expected_files(
         ("average", [], False),
         (
             "1pl_irt",
-            ["irt.epochs=10", "irt.device=cpu"],
+            ["irt.epochs=10", "irt.device=cpu", "datasets.threshold=0.7"],
             True,
         ),
     ],

@@ -90,6 +90,18 @@ class TestIRTSyntheticDataset:
         with pytest.raises(ValueError):
             IRTSyntheticDataset(n_subjects=4, n_items=8, seed=0, mode="bogus")
 
+    def test_threshold_binarizes(self) -> None:
+        """threshold collapses the beta matrix to {0, 1} via score >= threshold."""
+        d = IRTSyntheticDataset(n_subjects=10, n_items=30, seed=0, threshold=0.5)
+        d.load()
+        assert set(np.unique(d.response_matrix)).issubset({0.0, 1.0})
+
+    def test_threshold_poisson_raises(self) -> None:
+        with pytest.raises(ValueError):
+            IRTSyntheticDataset(
+                n_subjects=4, n_items=8, seed=0, mode="poisson", threshold=0.5
+            )
+
 
 class TestIRTSyntheticPoissonDataset:
     """Poisson mode produces non-negative integer count data."""

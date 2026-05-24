@@ -46,18 +46,19 @@ class PoissonIrt(SviIrtAlgorithm):
 
     def __init__(
         self,
-        epochs: int,
-        lr: float,
-        lr_decay: float,
-        log_every: int,
-        seed: int,
-        device: str,
-        num_particles: int,
-        vectorize_particles: bool,
-        clip_norm: float,
-        average_iterate_tail_percentage: float | None,
+        epochs: int = 1000,
+        lr: float = 0.05,
+        lr_decay: float = 0.999,
+        log_every: int = 100,
+        seed: int = 42,
+        device: str = "cpu",
+        num_particles: int = 16,
+        vectorize_particles: bool = True,
+        clip_norm: float = 10.0,
+        average_iterate_tail_percentage: float | None = 0.025,
     ) -> None:
-        # Poisson IRT adds no hyperparameters beyond the shared SVI set.
+        # Poisson IRT adds no hyperparameters beyond the shared SVI set;
+        # defaults match configs/irt/poisson_irt.yaml.
         super().__init__(
             epochs=epochs,
             lr=lr,

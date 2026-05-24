@@ -46,7 +46,7 @@ class NavHardLeaderboard(Dataset):
             n_first_by_time: Keep only the first N submissions in submitted_at order.
             number_submissions: Append a per-team temporal index to team_name (e.g. "Davar-1").
             best_per_team: Keep only each team's highest-mean-score submission.
-            threshold: If set, binarize as score >= threshold (mutually exclusive with automatic_threshold).
+            threshold: If set, binarize as score >= threshold (mutually exclusive with automatic_threshold). Default None, recommend value 0.7.
             automatic_threshold: Pick the threshold maximizing mean per-item Bernoulli entropy.
         """
         if threshold is not None and automatic_threshold:

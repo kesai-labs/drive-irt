@@ -10,10 +10,7 @@ Rank is a non-smooth order statistic, so a per-subject $\sigma_\theta$ does not 
 
 ## Per-subject rank CI
 
-This is the workhorse readout, and what the `Leaderboard` class in `drive_irt/leaderboard` produces as the `rank_lo` and `rank_hi` columns. Two flavours are available, selected via `rank_spread_method`:
-
-- `monte_carlo`: sample $\theta_s \sim \mathcal{N}(\mu_s, \sigma_s^2)$ for each subject, rank within each draw, and take quantiles per subject. Direct, and scales linearly in the number of draws.
-- `analytic`: under the same Gaussian assumption, the pairwise win probability is $P(\theta_j > \theta_i) = \Phi\big((\mu_j - \mu_i) / \sqrt{\sigma_i^2 + \sigma_j^2}\big)$. Subject $i$'s rank is $1 + \sum_{j \ne i} \text{Bernoulli}(p_{ij})$, so its mean and variance are closed-form under independence and the band is read off a Gaussian. Closed-form, at $O(S^2)$ cost.
+This is the workhorse readout, and what the `Ranking` class in `drive_irt/ranking` produces as the `rank_lo` and `rank_hi` columns. The band is Monte-Carlo: sample $\theta_s \sim \mathcal{N}(\mu_s, \sigma_s^2)$ for each subject, rank within each draw, and take quantiles per subject. Direct, and scales linearly in the number of draws.
 
 Chatbot Arena reports a CI of this kind and flags pairs as "statistically tied" when their intervals overlap {cite}`Chiang2024ICML`. CI overlap is a conservative significance test: two subjects can have overlapping rank CIs and still pairwise-dominate at well above the 95% level.
 

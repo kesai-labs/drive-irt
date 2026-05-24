@@ -119,6 +119,34 @@ class BetaIrt(SviIrtAlgorithm):
 
     RESULT_CLS = BetaIrtResult
 
+    def __init__(
+        self,
+        epochs: int = 1000,
+        lr: float = 0.1,
+        lr_decay: float = 0.975,
+        log_every: int = 100,
+        seed: int = 42,
+        device: str = "cpu",
+        num_particles: int = 16,
+        vectorize_particles: bool = True,
+        clip_norm: float = 10.0,
+        average_iterate_tail_percentage: float | None = 0.025,
+    ) -> None:
+        # Beta IRT adds no hyperparameters beyond the shared SVI set;
+        # defaults match configs/irt/beta_irt.yaml.
+        super().__init__(
+            epochs=epochs,
+            lr=lr,
+            lr_decay=lr_decay,
+            log_every=log_every,
+            seed=seed,
+            device=device,
+            num_particles=num_particles,
+            vectorize_particles=vectorize_particles,
+            clip_norm=clip_norm,
+            average_iterate_tail_percentage=average_iterate_tail_percentage,
+        )
+
     def fit(
         self,
         response_matrix: jt.Float[npt.NDArray, "S N"],

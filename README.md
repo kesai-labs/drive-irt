@@ -29,32 +29,24 @@ For the recommended reproducible development environment (conda for system tools
 ## Quick start
 
 Given a response matrix `R[s, n]` in `[0, 1]` (subject `s`'s score on item `n`), fit a
-model and read off its parameters. Algorithms are built from the default configs shipped
-under `configs/irt/` (`1pl_irt`, `2pl_irt`, `beta_irt`, `poisson_irt`, `average`).
-
-Shared setup:
+model and read off its parameters.
 
 ```python
-from pathlib import Path
-
-import drive_irt
-from hydra.utils import instantiate
-from omegaconf import OmegaConf
-
-CFG = Path(drive_irt.__file__).parent / "configs" / "irt"
-
 # response_matrix: float array, shape (S, N), values in [0, 1].
 S, N = response_matrix.shape
 subject_ids = [f"model_{s}" for s in range(S)]   # length S
 item_ids = [f"scenario_{n}" for n in range(N)]   # length N
 ```
 
-**2PL logistic IRT** binarizes scores at `threshold` and learns a per-item slope. Use
-`1pl_irt.yaml` instead for 1PL / Rasch (no per-item slope).
+### Scoring
+
+For a binary response matrix, 1PL/2PL IRT is the default choice.
 
 ```python
-pl = instantiate(OmegaConf.load(CFG / "2pl_irt.yaml"))
-res = pl.fit(response_matrix, subject_ids, item_ids)
+from drive_irt.irt import PLIrt
+
+binary = (response_matrix >= 0.5).astype("float32")  # threshold continuous scores
+res = PLIrt(fix_a=False).fit(binary, subject_ids, item_ids) # fix_a=True for 1PL; otherwise 2PL
 
 res.subject_ids        # subjects ranked best-first
 res.scores             # latent ability theta, aligned with subject_ids
@@ -63,17 +55,40 @@ res.discriminations    # per-item slope a (None for 1PL)
 res.score_uncertainty  # posterior std of each score (likewise difficulty_uncertainty)
 ```
 
-**Beta-IRT** models scores in `[0, 1]` directly.
+For a continuous matrix, choose Beta-IRT.
 
 ```python
-beta = instantiate(OmegaConf.load(CFG / "beta_irt.yaml"))
-bres = beta.fit(response_matrix, subject_ids, item_ids)
+from drive_irt.irt import BetaIrt
+
+bres = BetaIrt().fit(response_matrix, subject_ids, item_ids)
 
 bres.scores        # latent ability theta
 bres.difficulties  # per-item difficulty b
 bres.precision     # per-item Beta precision phi
 bres.pi0_loc       # per-item P(exact 0) inflation spike
 bres.pi1_loc       # per-item P(exact 1) inflation spike
+```
+
+### Ranking
+
+Fit multiple seeds and aggregate one `IRTResult` per seed onto a shared scale, ranking subjects and items.
+Two anchor subjects pin the scale.
+
+```python
+from drive_irt.ranking import Ranking
+
+# One IRTResult per seed; results[0] is the anchor.
+results = [PLIrt(fix_a=False, seed=s).fit(binary, subject_ids, item_ids) for s in range(5)]
+
+board = Ranking(
+    results,
+    anchor_low="model_0",   # pinned to elo_low  (default 1000)
+    anchor_high="model_1",  # pinned to elo_high (default 1600)
+)
+
+board.subjects  # pd.DataFrame: subject_id, score, score_std, rank, rank_lo, rank_hi (best-first)
+board.items     # pd.DataFrame: item_id, difficulty, difficulty_std, rank, rank_lo, rank_hi (hardest-first)
+board.n_seeds   # number of results aggregated
 ```
 
 
@@ -97,7 +112,7 @@ echo 'unset VIRTUAL_ENV'                > $CONDA_PREFIX/etc/conda/deactivate.d/u
 conda activate drive_irt  # reactivate so the export takes effect
 
 # Install runtime + dev + docs dependencies and the git hooks.
-uv sync --active --extra dev --group docs
+uv sync --active --group docs
 pre-commit install
 ```
 
