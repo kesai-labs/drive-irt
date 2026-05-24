@@ -34,7 +34,7 @@ class TestPLIrt:
     def _fit_small(preset: str, epochs: int = 20) -> tuple[Any, IRTSyntheticDataset]:
         # 20 epochs is enough to populate posterior params for structural
         # checks; convergence is tested separately in the recovery test.
-        d = IRTSyntheticDataset(n_subjects=10, n_items=25, seed=0)
+        d = IRTSyntheticDataset(n_subjects=10, n_items=25, seed=0, threshold=0.7)
         d.load()
         r = TestPLIrt._build(preset, epochs=epochs).fit(
             d.response_matrix, d.subject_ids, d.item_ids
@@ -101,7 +101,7 @@ class TestPLIrt:
         discrimination parameters, so the bar stays at rho > 0.96 to leave
         headroom for the extra noise.
         """
-        d = IRTSyntheticDataset(n_subjects=30, n_items=120, seed=0)
+        d = IRTSyntheticDataset(n_subjects=30, n_items=120, seed=0, threshold=0.7)
         d.load()
         r = self._build(preset, epochs=800).fit(
             d.response_matrix, d.subject_ids, d.item_ids
@@ -112,7 +112,7 @@ class TestPLIrt:
 
     @pytest.mark.parametrize("preset", _PRESETS)
     def test_shape_mismatch_raises(self, preset: str) -> None:
-        d = IRTSyntheticDataset(n_subjects=5, n_items=10, seed=0)
+        d = IRTSyntheticDataset(n_subjects=5, n_items=10, seed=0, threshold=0.7)
         d.load()
         with pytest.raises(AssertionError):
             self._build(preset, epochs=10).fit(
@@ -120,10 +120,11 @@ class TestPLIrt:
             )
 
     @pytest.mark.parametrize("preset", _PRESETS)
-    def test_out_of_range_raises(self, preset: str) -> None:
-        d = IRTSyntheticDataset(n_subjects=5, n_items=10, seed=0)
+    def test_non_binary_raises(self, preset: str) -> None:
+        # PL requires a binary matrix; any non-{0, 1} entry must be rejected.
+        d = IRTSyntheticDataset(n_subjects=5, n_items=10, seed=0, threshold=0.7)
         d.load()
         bad = d.response_matrix.copy()
-        bad[0, 0] = 2.0
+        bad[0, 0] = 0.5
         with pytest.raises(AssertionError):
             self._build(preset, epochs=10).fit(bad, d.subject_ids, d.item_ids)

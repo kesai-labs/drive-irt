@@ -1,6 +1,6 @@
 defaults:
   - irt: 1pl_irt
-  - datasets: navhard_leaderboard
+  - datasets: binary_navhard_leaderboard
   - _self_
 
 experiment_name: ???

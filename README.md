@@ -38,13 +38,14 @@ subject_ids = [f"model_{s}" for s in range(S)]   # length S
 item_ids = [f"scenario_{n}" for n in range(N)]   # length N
 ```
 
-**2PL logistic IRT** binarizes scores at `threshold` and learns a per-item slope. Pass
+**2PL logistic IRT** expects a *binary* response matrix and learns a per-item slope. Pass
 `fix_a=True` for 1PL / Rasch (no per-item slope).
 
 ```python
 from drive_irt.irt import PLIrt
 
-res = PLIrt(fix_a=False).fit(response_matrix, subject_ids, item_ids)
+binary = (response_matrix >= 0.5).astype("float32")  # threshold continuous scores
+res = PLIrt(fix_a=False).fit(binary, subject_ids, item_ids)
 
 res.subject_ids        # subjects ranked best-first
 res.scores             # latent ability theta, aligned with subject_ids
@@ -90,7 +91,7 @@ echo 'unset VIRTUAL_ENV'                > $CONDA_PREFIX/etc/conda/deactivate.d/u
 conda activate drive_irt  # reactivate so the export takes effect
 
 # Install runtime + dev + docs dependencies and the git hooks.
-uv sync --active --extra dev --group docs
+uv sync --active --group docs
 pre-commit install
 ```
 

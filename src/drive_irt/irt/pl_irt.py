@@ -26,14 +26,14 @@ _SURFACED_2PL = (*_SURFACED_1PL, "loc_disc", "scale_disc")
 
 
 class PLIrt(SviIrtAlgorithm):
-    """1PL/2PL IRT ranking via Pyro SVI: P(correct) = sigmoid(a_n * (theta_s - b_n)).
+    """1PL/2PL IRT ranking: P(correct) = sigmoid(a_n * (theta_s - b_n)).
 
-    fix_a=True holds a_n = 1 (1PL/Rasch); fix_a=False learns a per-item a_n (2PL).
+    fix_a=True holds a_n = 1 (1PL/Rasch);
+    fix_a=False learns a per-item a_n (2PL).
     """
 
     def __init__(
         self,
-        threshold: float = 0.7,
         epochs: int = 1000,
         lr: float = 0.1,
         lr_decay: float = 0.995,
@@ -46,13 +46,9 @@ class PLIrt(SviIrtAlgorithm):
         average_iterate_tail_percentage: float | None = 0.025,
         fix_a: bool = True,
     ) -> None:
-        """Rank subjects with a 1PL or 2PL IRT model (binarized as pass = score >= threshold).
-
-        Defaults match ``configs/irt/1pl_irt.yaml`` (fix_a=True); set fix_a=False
-        for the 2PL variant in ``configs/irt/2pl_irt.yaml``.
+        """Rank subjects with a 1PL or 2PL IRT model on a binary response matrix.
 
         Args:
-            threshold: Binarization cutoff for pass/fail responses.
             epochs: Number of training iterations.
             lr: Initial Adam learning rate.
             lr_decay: Per-epoch learning-rate decay factor.
@@ -78,7 +74,6 @@ class PLIrt(SviIrtAlgorithm):
             clip_norm=clip_norm,
             average_iterate_tail_percentage=average_iterate_tail_percentage,
         )
-        self.threshold = threshold
         self.fix_a = fix_a
 
     def fit(
@@ -89,15 +84,17 @@ class PLIrt(SviIrtAlgorithm):
     ) -> IRTResult:
         """Fit and rank subjects best-first by latent ability.
 
-        Difficulties (and 2PL per-item discriminations, None under 1PL) are in
-        caller-provided item_ids order; discriminations use the natural a_n scale.
+        ``response_matrix`` must be binary ({0, 1}). Difficulties (and 2PL
+        per-item discriminations, None under 1PL) are in caller-provided
+        item_ids order; discriminations use the natural a_n scale.
         """
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
             f"({len(subject_ids)}, {len(item_ids)})"
         )
-        assert ((response_matrix >= 0.0) & (response_matrix <= 1.0)).all(), (
-            "response_matrix entries must lie in [0, 1] before binarization"
+        assert ((response_matrix == 0.0) | (response_matrix == 1.0)).all(), (
+            "response_matrix entries must be binary (0 or 1); threshold "
+            "continuous scores at the dataset level before fitting"
         )
 
         # Reset Pyro's param store so a previous fit doesn't leak in.
@@ -106,8 +103,7 @@ class PLIrt(SviIrtAlgorithm):
 
         dev = torch.device(self.device)
         S, N = response_matrix.shape
-        binary = (response_matrix >= self.threshold).astype(np.float32)
-        data = torch.tensor(binary, dtype=torch.float32, device=dev)
+        data = torch.tensor(response_matrix, dtype=torch.float32, device=dev)
 
         model_fn, guide_fn = _build_model(S, N, dev, self.fix_a)
 
@@ -137,7 +133,11 @@ class PLIrt(SviIrtAlgorithm):
 
         # Negative log-likelihood at the fitted means (1e-12 avoids log(0)).
         prob = expit(logits)
-        log_lik = np.where(binary, np.log(prob + 1e-12), np.log(1 - prob + 1e-12))
+        log_lik = np.where(
+            response_matrix.astype(bool),
+            np.log(prob + 1e-12),
+            np.log(1 - prob + 1e-12),
+        )
 
         return IRTResult(
             subject_ids=[subject_ids[i] for i in order],
