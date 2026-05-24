@@ -29,32 +29,22 @@ For the recommended reproducible development environment (conda for system tools
 ## Quick start
 
 Given a response matrix `R[s, n]` in `[0, 1]` (subject `s`'s score on item `n`), fit a
-model and read off its parameters. Algorithms are built from the default configs shipped
-under `configs/irt/` (`1pl_irt`, `2pl_irt`, `beta_irt`, `poisson_irt`, `average`).
-
-Shared setup:
+model and read off its parameters.
 
 ```python
-from pathlib import Path
-
-import drive_irt
-from hydra.utils import instantiate
-from omegaconf import OmegaConf
-
-CFG = Path(drive_irt.__file__).parent / "configs" / "irt"
-
 # response_matrix: float array, shape (S, N), values in [0, 1].
 S, N = response_matrix.shape
 subject_ids = [f"model_{s}" for s in range(S)]   # length S
 item_ids = [f"scenario_{n}" for n in range(N)]   # length N
 ```
 
-**2PL logistic IRT** binarizes scores at `threshold` and learns a per-item slope. Use
-`1pl_irt.yaml` instead for 1PL / Rasch (no per-item slope).
+**2PL logistic IRT** binarizes scores at `threshold` and learns a per-item slope. Pass
+`fix_a=True` for 1PL / Rasch (no per-item slope).
 
 ```python
-pl = instantiate(OmegaConf.load(CFG / "2pl_irt.yaml"))
-res = pl.fit(response_matrix, subject_ids, item_ids)
+from drive_irt.irt import PLIrt
+
+res = PLIrt(fix_a=False).fit(response_matrix, subject_ids, item_ids)
 
 res.subject_ids        # subjects ranked best-first
 res.scores             # latent ability theta, aligned with subject_ids
@@ -66,8 +56,9 @@ res.score_uncertainty  # posterior std of each score (likewise difficulty_uncert
 **Beta-IRT** models scores in `[0, 1]` directly.
 
 ```python
-beta = instantiate(OmegaConf.load(CFG / "beta_irt.yaml"))
-bres = beta.fit(response_matrix, subject_ids, item_ids)
+from drive_irt.irt import BetaIrt
+
+bres = BetaIrt().fit(response_matrix, subject_ids, item_ids)
 
 bres.scores        # latent ability theta
 bres.difficulties  # per-item difficulty b
@@ -75,6 +66,8 @@ bres.precision     # per-item Beta precision phi
 bres.pi0_loc       # per-item P(exact 0) inflation spike
 bres.pi1_loc       # per-item P(exact 1) inflation spike
 ```
+
+The YAML configs under `configs/irt/` carry the same defaults for Hydra-driven workflows.
 
 
 ## Development

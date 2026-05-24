@@ -33,20 +33,23 @@ class PLIrt(SviIrtAlgorithm):
 
     def __init__(
         self,
-        threshold: float,
-        epochs: int,
-        lr: float,
-        lr_decay: float,
-        log_every: int,
-        seed: int,
-        device: str,
-        num_particles: int,
-        vectorize_particles: bool,
-        clip_norm: float,
-        average_iterate_tail_percentage: float | None,
-        fix_a: bool,
+        threshold: float = 0.7,
+        epochs: int = 1000,
+        lr: float = 0.1,
+        lr_decay: float = 0.995,
+        log_every: int = 100,
+        seed: int = 42,
+        device: str = "cpu",
+        num_particles: int = 16,
+        vectorize_particles: bool = True,
+        clip_norm: float = 10.0,
+        average_iterate_tail_percentage: float | None = 0.025,
+        fix_a: bool = True,
     ) -> None:
         """Rank subjects with a 1PL or 2PL IRT model (binarized as pass = score >= threshold).
+
+        Defaults match ``configs/irt/1pl_irt.yaml`` (fix_a=True); set fix_a=False
+        for the 2PL variant in ``configs/irt/2pl_irt.yaml``.
 
         Args:
             threshold: Binarization cutoff for pass/fail responses.

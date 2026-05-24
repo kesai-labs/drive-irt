@@ -171,18 +171,21 @@ class SviIrtAlgorithm(IRTAlgorithm):
 
     def __init__(
         self,
-        epochs: int,
-        lr: float,
-        lr_decay: float,
-        log_every: int,
-        seed: int,
-        device: str,
-        num_particles: int,
-        vectorize_particles: bool,
-        clip_norm: float,
-        average_iterate_tail_percentage: float | None,
+        epochs: int = 1000,
+        lr: float = 0.1,
+        lr_decay: float = 0.995,
+        log_every: int = 100,
+        seed: int = 42,
+        device: str = "cpu",
+        num_particles: int = 16,
+        vectorize_particles: bool = True,
+        clip_norm: float = 10.0,
+        average_iterate_tail_percentage: float | None = 0.025,
     ) -> None:
         """Store the SVI hyperparameters shared by every variational algorithm.
+
+        Defaults match the shared SVI settings in ``configs/irt`` (lr / lr_decay
+        are overridden per algorithm).
 
         Args:
             epochs: Number of training iterations.

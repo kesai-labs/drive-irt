@@ -18,7 +18,8 @@ class Average(IRTAlgorithm):
     accepted to match the interface of stochastic IRT algorithms.
     """
 
-    def __init__(self, seed: int) -> None:
+    def __init__(self, seed: int = 42) -> None:
+        # Default matches configs/irt/average.yaml (seed has no effect here).
         self.seed = seed
 
     def fit(
