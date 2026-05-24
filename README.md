@@ -71,8 +71,8 @@ bres.pi1_loc       # per-item P(exact 1) inflation spike
 
 ### Ranking
 
-Aggregate one `IRTResult` per seed onto a shared Elo scale, ranking subjects and items.
-Two anchor subjects pin the scale; `results[0]` is the anchor seed.
+Fit multiple seeds and aggregate one `IRTResult` per seed onto a shared scale, ranking subjects and items.
+Two anchor subjects pin the scale.
 
 ```python
 from drive_irt.ranking import Ranking
