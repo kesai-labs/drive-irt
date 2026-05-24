@@ -1,1 +1,0 @@
-Running every LLM across tens of thousands of benchmark items is costly. The research line of benchmark compression asks whether a smaller subset of benchmark questions can replace the full benchmark, and reports cost savings of 80 to 99 percent at a few percent error. This section walks through the two archetypal methods of benchmark compression and their open problems.

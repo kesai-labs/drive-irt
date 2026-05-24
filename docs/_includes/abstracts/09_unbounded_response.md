@@ -1,1 +1,0 @@
-Basic IRT methods assume the response sits inside a bounded interval. Several AV safety metrics, however, are unbounded. Two adaptations show up in practice: the Log-normal IRT and Poisson IRT models, both of which sidestep the need for metric normalization and provide a ranking from raw driving score input.
