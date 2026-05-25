@@ -38,11 +38,13 @@ class _PoissonGuide(nn.Module):
 
     def negative_elbo(self, num_particles: int) -> jt.Float[torch.Tensor, ""]:
         """Negative ELBO averaged over num_particles for the Poisson model."""
-        ability, term_ability = self.ability.elbo_term(num_particles)  # [P, S]
-        difficulty, term_difficulty = self.difficulty.elbo_term(num_particles)  # [P, N]
+        abilities, term_ability = self.ability.elbo_term(num_particles)  # [P, S]
+        difficulties, term_difficulty = self.difficulty.elbo_term(
+            num_particles
+        )  # [P, N]
 
         # log-rate = difficulty_n - ability_s; clamp before exp to avoid overflow.
-        log_rate = (difficulty.unsqueeze(-2) - ability.unsqueeze(-1)).clamp(
+        log_rate = (difficulties.unsqueeze(-2) - abilities.unsqueeze(-1)).clamp(
             _LOG_RATE_MIN, _LOG_RATE_MAX
         )  # [P, S, N]
         rate = log_rate.exp()
@@ -145,7 +147,7 @@ class PoissonIrt(VariationalIRT):
         params = self._fit_svi(guide, "Poisson IRT")
         abilities = params["loc_ability"]
         ability_std = params["scale_ability"]
-        difficulty = params["loc_difficulty"]
+        difficulties = params["loc_difficulty"]
         difficulty_std = params["scale_difficulty"]
 
         # Sort best-first: higher ability = fewer expected infractions.
@@ -154,7 +156,7 @@ class PoissonIrt(VariationalIRT):
         # Negative log-likelihood at the fitted means (same log-rate clamp
         # as the model).
         log_rate = np.clip(
-            difficulty[None, :] - abilities[:, None], _LOG_RATE_MIN, _LOG_RATE_MAX
+            difficulties[None, :] - abilities[:, None], _LOG_RATE_MIN, _LOG_RATE_MAX
         )
         rate = np.exp(log_rate)
         # Drop the constant lgamma(y+1) term; it doesn't affect comparisons.
@@ -164,7 +166,7 @@ class PoissonIrt(VariationalIRT):
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order].astype(np.float32),
             item_ids=list(item_ids),
-            difficulties=difficulty.astype(np.float32),
+            difficulties=difficulties.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
             difficulty_uncertainty=difficulty_std.astype(np.float32),
             best_loss=-float(log_lik.sum()),

@@ -131,14 +131,16 @@ class _BetaGuide(nn.Module):
         Per cell: log(pi0) for zeros, log(1-pi0)+log(pi1) for ones, else
         log(1-pi0)+log(1-pi1)+log Beta(x).
         """
-        ability, term_ability = self.ability.elbo_term(num_particles)  # [P, S]
-        difficulty, term_difficulty = self.difficulty.elbo_term(num_particles)  # [P, N]
+        abilities, term_ability = self.ability.elbo_term(num_particles)  # [P, S]
+        difficulties, term_difficulty = self.difficulty.elbo_term(
+            num_particles
+        )  # [P, N]
         log_phi, term_phi = self.log_phi.elbo_term(num_particles)  # [P, N]
         logit_pi0, term_pi0 = self.logit_pi0.elbo_term(num_particles)  # [P, N]
         logit_pi1, term_pi1 = self.logit_pi1.elbo_term(num_particles)  # [P, N]
 
         mu = torch.sigmoid(
-            ability.unsqueeze(-1) - difficulty.unsqueeze(-2)
+            abilities.unsqueeze(-1) - difficulties.unsqueeze(-2)
         )  # [P, S, N]
         phi = log_phi.exp().unsqueeze(-2)  # [P, 1, N]
         alpha = (mu * phi).clamp(min=self.eps)
@@ -247,7 +249,7 @@ class BetaIrt(VariationalIRT):
         params = self._fit_svi(guide, "Beta IRT")
         abilities = params["loc_ability"]
         ability_std = params["scale_ability"]
-        difficulty = params["loc_difficulty"]
+        difficulties = params["loc_difficulty"]
         difficulty_std = params["scale_difficulty"]
         # phi: from log space to natural scale (std scaled by exp).
         phi_loc = np.exp(params["loc_log_phi"])
@@ -263,7 +265,7 @@ class BetaIrt(VariationalIRT):
 
         # Negative log-likelihood at the fitted means, matching the training
         # likelihood: zeros use pi0, ones use (1-pi0)*pi1, the rest the Beta.
-        mu = expit(abilities[:, None] - difficulty[None, :])
+        mu = expit(abilities[:, None] - difficulties[None, :])
         phi_b = phi_loc[None, :]
         alpha = np.maximum(mu * phi_b, _EPS)
         beta_param = np.maximum((1.0 - mu) * phi_b, _EPS)
@@ -300,7 +302,7 @@ class BetaIrt(VariationalIRT):
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),
-            difficulties=difficulty.astype(np.float32),
+            difficulties=difficulties.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
             difficulty_uncertainty=difficulty_std.astype(np.float32),
             precision=precision,

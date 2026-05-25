@@ -44,19 +44,21 @@ class _PLGuide(nn.Module):
 
     def negative_elbo(self, num_particles: int) -> jt.Float[torch.Tensor, ""]:
         """Negative ELBO averaged over num_particles for the Bernoulli model."""
-        ability, term_ability = self.ability.elbo_term(num_particles)  # [P, S]
-        difficulty, term_difficulty = self.difficulty.elbo_term(num_particles)  # [P, N]
+        abilities, term_ability = self.ability.elbo_term(num_particles)  # [P, S]
+        difficulties, term_difficulty = self.difficulty.elbo_term(
+            num_particles
+        )  # [P, N]
 
         # logits[p, s, n] = a_n * (ability_s - difficulty_n); a_n == 1 under 1PL.
-        delta = ability.unsqueeze(-1) - difficulty.unsqueeze(-2)  # [P, S, N]
+        delta = abilities.unsqueeze(-1) - difficulties.unsqueeze(-2)  # [P, S, N]
         latent_term = term_ability + term_difficulty
         if self.discrimination is None:
             logits = delta
         else:
-            log_discrimination, term_discrimination = self.discrimination.elbo_term(
+            log_discriminations, term_discrimination = self.discrimination.elbo_term(
                 num_particles
             )  # [P, N]
-            logits = log_discrimination.exp().unsqueeze(-2) * delta
+            logits = log_discriminations.exp().unsqueeze(-2) * delta
             latent_term = latent_term + term_discrimination
 
         log_lik = D.Bernoulli(logits=logits).log_prob(self.data).sum(dim=(-2, -1))
@@ -156,26 +158,26 @@ class PLIrt(VariationalIRT):
 
         abilities = params["loc_ability"]
         ability_std = params["scale_ability"]
-        difficulty = params["loc_difficulty"]
+        difficulties = params["loc_difficulty"]
         difficulty_std = params["scale_difficulty"]
 
         # Sort subjects descending by latent ability.
         order = np.argsort(-abilities)
 
         if self.fix_discrimination:
-            discrimination = None
+            discriminations = None
             discrimination_std = None
             # 1PL logits: a_n == 1, so logits = ability_s - difficulty_n.
-            logits = abilities[:, None] - difficulty[None, :]
+            logits = abilities[:, None] - difficulties[None, :]
         else:
             # Discrimination on the natural scale: a_n = exp(loc_discrimination),
             # with std propagated as exp(loc_discrimination) * scale_discrimination.
-            discrimination = np.exp(params["loc_discrimination"]).astype(np.float32)
+            discriminations = np.exp(params["loc_discrimination"]).astype(np.float32)
             discrimination_std = (
-                discrimination * params["scale_discrimination"]
+                discriminations * params["scale_discrimination"]
             ).astype(np.float32)
-            logits = discrimination[None, :] * (
-                abilities[:, None] - difficulty[None, :]
+            logits = discriminations[None, :] * (
+                abilities[:, None] - difficulties[None, :]
             )
 
         # Negative log-likelihood at the fitted means (1e-12 avoids log(0)).
@@ -190,10 +192,10 @@ class PLIrt(VariationalIRT):
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),
-            difficulties=difficulty.astype(np.float32),
+            difficulties=difficulties.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
             difficulty_uncertainty=difficulty_std.astype(np.float32),
-            discriminations=discrimination,
+            discriminations=discriminations,
             discrimination_uncertainty=discrimination_std,
             best_loss=-float(log_lik.sum()),
         )

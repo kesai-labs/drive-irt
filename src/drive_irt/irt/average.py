@@ -50,11 +50,11 @@ class Average(IRTAlgorithm):
 
         # Item difficulty = 1 - mean pass rate across subjects.
         item_means = response_matrix.mean(axis=0)
-        difficulty = 1.0 - item_means
+        difficulties = 1.0 - item_means
 
         return IRTResult(
             subject_ids=[subject_ids[i] for i in order],
             scores=mean_scores[order],
             item_ids=list(item_ids),
-            difficulties=difficulty.astype(np.float32),
+            difficulties=difficulties.astype(np.float32),
         )
