@@ -16,8 +16,8 @@ from tests.irt.helpers import (
     gt_theta_aligned,
 )
 
-# Thin presets over the merged PLIrt: 1pl_irt pins fix_a=true, 2pl_irt
-# fix_a=false. Structural checks should hold for both parameterizations.
+# Thin presets over the merged PLIrt: 1pl_irt pins fix_discrimination=true,
+# 2pl_irt fix_discrimination=false. Structural checks hold for both.
 _PRESETS = ["1pl_irt", "2pl_irt"]
 
 
@@ -75,13 +75,13 @@ class TestPLIrt:
         assert r.difficulties.dtype == np.float32
 
     def test_1pl_has_no_discrimination(self) -> None:
-        # fix_a=True holds a_n = 1, so no per-item discrimination is surfaced.
+        # fix_discrimination=True holds a_n = 1, so none is surfaced.
         r, _ = self._fit_small("1pl_irt")
         assert r.discriminations is None
         assert r.discrimination_uncertainty is None
 
     def test_2pl_discrimination_surfaced(self) -> None:
-        # The whole point of 2PL (fix_a=False) is the per-item discrimination
+        # The whole point of 2PL (fix_discrimination=False) is the per-item discrimination
         # axis; verify the result carries one strictly-positive value per item
         # with a matching std, in caller-provided item order.
         r, _ = self._fit_small("2pl_irt")

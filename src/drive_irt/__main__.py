@@ -24,8 +24,8 @@ log = logging.getLogger(__name__)
 def main(cfg: DictConfig) -> None:
     """Load a dataset, rank subjects, and print results."""
     # Round-robin default CUDA device for multirun jobs so parallel workers
-    # spread across all visible GPUs instead of all hitting cuda:0. py-irt only
-    # accepts "cuda" (not "cuda:N"), so we route via torch's default device.
+    # spread across all visible GPUs instead of all hitting cuda:0. A bare
+    # "cuda" device resolves to torch's current device, so set_device routes it.
     # Gated on the algorithm asking for cuda: otherwise touching torch.cuda
     # here would create a 400+ MiB context on every visible GPU for CPU-only
     # runs (and joblib multirun would blow up GPU memory accordingly).

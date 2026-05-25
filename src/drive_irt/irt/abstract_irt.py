@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
@@ -11,9 +10,8 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
-import pyro
 import torch
-from pyro.infer import SVI, Trace_ELBO
+from torch import nn
 
 log = logging.getLogger(__name__)
 
@@ -162,11 +160,14 @@ class IRTAlgorithm(ABC):
         ...
 
 
-class SviIrtAlgorithm(IRTAlgorithm):
-    """Base for IRT algorithms fit by Pyro variational inference.
+class VariationalIRT(IRTAlgorithm):
+    """Base for IRT algorithms fit by pure-torch stochastic variational inference.
 
-    Holds the shared SVI hyperparameters and training loop (_fit_svi); subclasses
-    build their (model, guide) and assemble the IRTResult in fit.
+    Holds the shared SVI hyperparameters and the training loop (``_fit_svi``);
+    subclasses build their guide module and assemble the IRTResult in ``fit``.
+    The ELBO is estimated by Monte Carlo: draw reparameterised samples from the
+    guide, score them under model and guide, and average ``log p - log q`` over
+    particles.
     """
 
     def __init__(
@@ -187,13 +188,13 @@ class SviIrtAlgorithm(IRTAlgorithm):
         Args:
             epochs: Number of training iterations.
             lr: Initial Adam learning rate.
-            lr_decay: Per-epoch learning-rate decay factor.
+            lr_decay: Per-step learning-rate decay factor.
             log_every: Log progress every N epochs.
             seed: Random seed.
             device: Torch device string, e.g. "cpu" or "cuda".
             num_particles: Monte Carlo samples per gradient step.
             vectorize_particles: Batch the particles instead of looping over them.
-            clip_norm: Per-step gradient-norm clip.
+            clip_norm: Per-step elementwise gradient clip.
             average_iterate_tail_percentage: If in (0, 1], average params over that
                 final fraction of epochs; None keeps the lowest-loss step.
         """
@@ -215,43 +216,38 @@ class SviIrtAlgorithm(IRTAlgorithm):
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
 
-    def _fit_svi(
-        self,
-        model_fn: Callable[..., None],
-        guide_fn: Callable[..., None],
-        surfaced: tuple[str, ...],
-        label: str,
-        *step_args: torch.Tensor,
-    ) -> dict[str, npt.NDArray]:
-        """Run SVI and return the surfaced guide params as numpy arrays.
+    def _negative_elbo(self, guide: nn.Module) -> jt.Float[torch.Tensor, ""]:
+        """Negative ELBO for one step, averaged over num_particles.
 
-        Returns the tail-average (when average_iterate_tail_percentage is set) or the
-        lowest-loss step.
+        Uses one vectorised draw of num_particles when vectorize_particles is
+        set, otherwise loops single-particle draws and averages them.
+        """
+        if self.vectorize_particles:
+            return guide.negative_elbo(self.num_particles)
+        total = guide.negative_elbo(1)
+        for _ in range(self.num_particles - 1):
+            total = total + guide.negative_elbo(1)
+        return total / self.num_particles
+
+    def _fit_svi(self, guide: nn.Module, label: str) -> dict[str, npt.NDArray]:
+        """Run SVI on a guide module and return its surfaced params as numpy.
+
+        Returns the tail-average (when average_iterate_tail_percentage is set)
+        or the lowest-loss step's params.
 
         Args:
-            model_fn: Pyro model closure.
-            guide_fn: Pyro guide closure.
-            surfaced: Guide param names to return.
+            guide: Guide module exposing negative_elbo(num_particles) and
+                surfaced_params().
             label: Prefix for the progress log line.
-            *step_args: Tensors passed to the guide and each SVI step.
 
         Returns:
             Dict of surfaced guide params as numpy arrays.
         """
-        # Adam with gradient-norm clipping and per-step learning-rate decay.
-        optim = pyro.optim.ClippedAdam(
-            {"lr": self.lr, "lrd": self.lr_decay, "clip_norm": self.clip_norm}
-        )
-        elbo = Trace_ELBO(
-            num_particles=self.num_particles,
-            vectorize_particles=self.vectorize_particles,
-        )
-        svi = SVI(model_fn, guide_fn, optim, loss=elbo)
+        # Adam with per-step elementwise gradient clip and lr decay, matching
+        # Pyro's ClippedAdam (clamp grads to [-clip_norm, clip_norm], lr *= lrd).
+        optim = torch.optim.Adam(guide.parameters(), lr=self.lr)
+        sched = torch.optim.lr_scheduler.ExponentialLR(optim, gamma=self.lr_decay)
 
-        # Run the guide once so all params exist before we snapshot them.
-        guide_fn(*step_args)
-
-        # First epoch to include in the tail average (at least one step).
         if self.average_iterate_tail_percentage is not None:
             tail_len = int(np.ceil(self.epochs * self.average_iterate_tail_percentage))
             tail_start: int | None = self.epochs - tail_len
@@ -263,27 +259,40 @@ class SviIrtAlgorithm(IRTAlgorithm):
         sum_params: dict[str, torch.Tensor] = {}
         tail_count = 0
         for epoch in range(self.epochs):
-            loss = svi.step(*step_args)
+            optim.zero_grad(set_to_none=True)
+            loss = self._negative_elbo(guide)
+            loss.backward()
+            for p in guide.parameters():
+                if p.grad is not None:
+                    p.grad.clamp_(-self.clip_norm, self.clip_norm)
+            optim.step()
+            sched.step()
+
+            loss_val = float(loss.detach())
             if tail_start is not None:
                 if epoch >= tail_start:
-                    for name in surfaced:
-                        p = pyro.param(name).detach().cpu().clone()
+                    for name, value in guide.surfaced_params().items():
+                        p = value.detach().cpu().clone()
                         if name in sum_params:
                             sum_params[name].add_(p)
                         else:
                             sum_params[name] = p
                     tail_count += 1
-            elif loss < best_train_loss:
-                best_train_loss = loss
+            elif loss_val < best_train_loss:
+                best_train_loss = loss_val
                 # Keep the lowest-loss step's params; clone so later steps
                 # don't overwrite them.
-                for name in surfaced:
-                    best_params[name] = pyro.param(name).detach().cpu().clone()
+                best_params = {
+                    name: value.detach().cpu().clone()
+                    for name, value in guide.surfaced_params().items()
+                }
             if (epoch + 1) % self.log_every == 0 or epoch == 0:
-                log.info(f"{label} epoch {epoch + 1}/{self.epochs}  loss: {loss:.4f}")
+                log.info(
+                    f"{label} epoch {epoch + 1}/{self.epochs}  loss: {loss_val:.4f}"
+                )
 
         if tail_start is not None:
-            final_params = {name: sum_params[name] / tail_count for name in surfaced}
+            final_params = {name: sum_params[name] / tail_count for name in sum_params}
         else:
             final_params = best_params
-        return {name: final_params[name].numpy() for name in surfaced}
+        return {name: value.numpy() for name, value in final_params.items()}

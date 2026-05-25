@@ -32,13 +32,13 @@ item_ids = [f"scenario_{n}" for n in range(N)]   # length N
 
 ### Scoring
 
-For a binary response matrix, 1PL-IRT is the default choice. Set `fix_a=True` to switch to 2PL-IRT.
+For a binary response matrix, 1PL-IRT is the default choice. Set `fix_discrimination=False` to switch to 2PL-IRT.
 
 ```python
 from drive_irt.irt import PLIrt
 
 binary = (response_matrix >= 0.5).astype("float32")  # threshold continuous scores
-res = PLIrt(fix_a=False).fit(binary, subject_ids, item_ids)
+res = PLIrt(fix_discrimination=False).fit(binary, subject_ids, item_ids)
 
 res.subject_ids        # subjects ids, sorted from best to worst
 res.scores             # latent ability theta, same order as subjects_ids
@@ -71,7 +71,7 @@ Two anchor subjects pin the scale.
 from drive_irt.ranking import Ranking
 
 # One IRTResult per seed; results[0] is the anchor.
-results = [PLIrt(fix_a=False, seed=s).fit(binary, subject_ids, item_ids) for s in range(5)]
+results = [PLIrt(fix_discrimination=False, seed=s).fit(binary, subject_ids, item_ids) for s in range(5)]
 
 board = Ranking(
     results,

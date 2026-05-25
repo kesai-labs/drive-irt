@@ -4,12 +4,11 @@ import os
 import random
 
 import numpy as np
-import pyro
 import torch
 
 
 def set_seed(seed: int, deterministic: bool = True) -> None:
-    """Seed Python, NumPy, PyTorch, and Pyro; optionally force torch into deterministic mode.
+    """Seed Python, NumPy, and PyTorch; optionally force torch into deterministic mode.
 
     Args:
         seed: Random seed shared across all RNGs.
@@ -21,7 +20,6 @@ def set_seed(seed: int, deterministic: bool = True) -> None:
     # calling torch.cuda.manual_seed_all here would eagerly create a CUDA
     # context on every visible GPU, even for CPU-only runs.
     torch.manual_seed(seed)
-    pyro.set_rng_seed(seed)
 
     if deterministic:
         os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
