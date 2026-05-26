@@ -215,11 +215,9 @@ class BetaIrt(VariationalIRT):
     """Molenaar (2022) zero-and-one-inflated Beta-IRT.
 
     Continuous: alpha = exp((a*theta - b + o)/2), beta = exp((-(a*theta - b) + o)/2).
-    Inflation (GRM sharing a): P(X=0|theta) = sigmoid(g0 - a*theta),
+    Inflation (GRM sharing a):
+            P(X=0|theta) = sigmoid(g0 - a*theta),
     P(X=1|theta) = sigmoid(a*theta - g1), with g1 > g0.
-
-    ``difficulties`` is stored as -b_Molenaar so higher = harder, matching PLIrt;
-    the paper's b is easiness.
     """
 
     RESULT_CLS = BetaIrtResult
@@ -302,8 +300,8 @@ class BetaIrt(VariationalIRT):
 
         abilities = params["loc_ability"]
         ability_std = params["scale_ability"]
-        b_internal = params["loc_difficulty"]
-        b_std = params["scale_difficulty"]
+        difficulties = params["loc_difficulty"]
+        difficulty_std = params["scale_difficulty"]
         a_loc = np.exp(params["loc_log_a"])
         a_scale = a_loc * params["scale_log_a"]
         precision = np.exp(params["loc_o"] / 2.0)
@@ -323,7 +321,7 @@ class BetaIrt(VariationalIRT):
 
         order = np.argsort(-abilities)
 
-        eta = a_loc[None, :] * abilities[:, None] - b_internal[None, :]
+        eta = a_loc[None, :] * abilities[:, None] - difficulties[None, :]
         a_theta_np = a_loc[None, :] * abilities[:, None]
         o_np = params["loc_o"][None, :]
         alpha = np.maximum(np.exp((eta + o_np) / 2.0), _EPS)
@@ -353,9 +351,9 @@ class BetaIrt(VariationalIRT):
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),
-            difficulties=(-b_internal).astype(np.float32),
+            difficulties=difficulties.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
-            difficulty_uncertainty=b_std.astype(np.float32),
+            difficulty_uncertainty=difficulty_std.astype(np.float32),
             discriminations=a_loc.astype(np.float32),
             discrimination_uncertainty=a_scale.astype(np.float32),
             precision=precision.astype(np.float32),

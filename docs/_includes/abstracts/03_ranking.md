@@ -1,0 +1,1 @@
+The psychometrics literature has spent close to a century on how to measure the latent abilities of contestants. This section walks through the history, filters for methods that fit our use case, and points to Item Response Theory as the candidate worth carrying forward.

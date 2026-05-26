@@ -1,0 +1,1 @@
+Virtually all IRT flavors have no closed-form solution, so numerical methods are needed to approximate the posterior. The two prominent options are stochastic variational inference (SVI) and Markov chain Monte Carlo (MCMC).

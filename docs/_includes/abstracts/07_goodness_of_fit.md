@@ -1,0 +1,1 @@
+Validating a ranking model is hard. An image classifier can be scored on a held-out test set. A ranking model has no such anchor: no external true ordering exists to compare against. This section lays out three diagnostics that work around that gap without relying on human preference.

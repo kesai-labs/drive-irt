@@ -103,3 +103,16 @@ pip install -e ".[dev]"          # from a clone
 # or
 pip install "drive-irt[dev] @ git+https://github.com/kesai-labs/drive-irt.git"
 ```
+
+## Documentation
+
+The Sphinx documentation lives under [docs/](docs/).
+
+```bash
+uv sync --group docs
+uv run sphinx-build -b html docs docs/_build/html   # build
+python -m http.server -d docs/_build/html           # preview at http://localhost:8000
+```
+
+Pushing to `main` builds and deploys to GitHub Pages via
+[.github/workflows/deploy-docs.yml](.github/workflows/deploy-docs.yml).
