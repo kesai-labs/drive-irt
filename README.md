@@ -30,6 +30,8 @@ subject_ids = [f"model_{s}" for s in range(S)]   # length S
 item_ids = [f"scenario_{n}" for n in range(N)]   # length N
 ```
 
+
+
 ### Scoring
 
 For a binary response matrix, 1PL-IRT is the default choice. Set `fix_discrimination=False` to switch to 2PL-IRT.
@@ -48,7 +50,7 @@ res.score_uncertainty  # posterior std of ability
 res.difficulty_uncertainty # posterior std of difficulty
 ```
 
-For a continuous matrix, choose Beta-IRT.
+For a continuous matrix in `[0, 1]`, choose Beta-IRT.
 
 ```python
 from drive_irt.irt import BetaIrt
@@ -100,10 +102,4 @@ install. Pull them in via the dev extra:
 pip install -e ".[dev]"          # from a clone
 # or
 pip install "drive-irt[dev] @ git+https://github.com/kesai-labs/drive-irt.git"
-```
-
-Then launch JupyterLab and open a notebook:
-
-```bash
-jupyter lab tutorials/
 ```

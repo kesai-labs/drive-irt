@@ -102,20 +102,27 @@ class _BetaGuide(nn.Module):
         data: jt.Float[torch.Tensor, "S N"],
         is_zero: jt.Float[torch.Tensor, "S N"],
         is_one: jt.Float[torch.Tensor, "S N"],
+        mask: jt.Float[torch.Tensor, "S N"],
         eps: float,
     ) -> None:
         """Build the latents for a clipped [S, N] response matrix.
 
         Args:
             data: Response matrix clipped into (eps, 1 - eps), shape [S, N].
+                NaN entries have been substituted with a finite dummy upstream;
+                ``mask`` zeros their contribution out in the sum.
             is_zero: 1.0 where the original response was a zero spike, else 0.0.
+                Always 0 at NaN cells (NaN comparisons are False).
             is_one: 1.0 where the original response was a one spike, else 0.0.
+                Always 0 at NaN cells.
+            mask: 1.0 where the response was observed, 0.0 where it was NaN.
             eps: Floor for the Beta concentration parameters.
         """
         super().__init__()
         self.data = data
         self.is_zero = is_zero
         self.is_one = is_one
+        self.mask = mask
         self.eps = eps
         S, N = data.shape
         dev = data.device
@@ -164,11 +171,12 @@ class _BetaGuide(nn.Module):
         # Beta log-pdf; zeroed out at boundary cells via is_cont.
         log_beta = D.Beta(alpha, beta_param).log_prob(self.data)
         is_cont = 1.0 - self.is_zero - self.is_one
-        log_lik = (
+        log_lik_cell = (
             self.is_zero * log_pi0
             + self.is_one * (log_1m_pi0 + log_pi1)
             + is_cont * (log_1m_pi0 + log_1m_pi1 + log_beta)
-        ).sum(dim=(-2, -1))  # [P]
+        )  # [P, S, N]
+        log_lik = (log_lik_cell * self.mask).sum(dim=(-2, -1))  # [P]
         elbo = (
             log_lik
             + prior_reg_ability
@@ -241,24 +249,49 @@ class BetaIrt(VariationalIRT):
             f"response_matrix shape {response_matrix.shape} does not match "
             f"({len(subject_ids)}, {len(item_ids)})"
         )
-        assert ((response_matrix >= 0.0) & (response_matrix <= 1.0)).all(), (
-            "response_matrix entries must lie in [0, 1] for the Beta likelihood"
+        observed = ~np.isnan(response_matrix)
+        finite_values = response_matrix[observed]
+        assert ((finite_values >= 0.0) & (finite_values <= 1.0)).all(), (
+            "response_matrix entries must lie in [0, 1] or be NaN (missing) "
+            "for the Beta likelihood"
+        )
+        # Identifiability: every subject and every item must touch the data.
+        assert observed.any(axis=1).all(), (
+            "every subject (row) must have at least one non-NaN response; "
+            "drop empty subjects before fitting"
+        )
+        assert observed.any(axis=0).all(), (
+            "every item (column) must have at least one non-NaN response; "
+            "drop empty items before fitting"
+        )
+        # Reject under-determined fits. Beta-1PL has S ability, N difficulty,
+        # plus N each for log_phi, logit_pi0, logit_pi1 -> S + 4N parameters.
+        S, N = response_matrix.shape
+        n_params = S + 4 * N
+        n_obs = int(observed.sum())
+        assert n_obs >= n_params, (
+            f"too few observations ({n_obs}) for the model size ({n_params} "
+            f"parameters); add data or use a smaller model"
         )
 
         set_seed(self.seed)
 
         dev = torch.device(self.device)
-        S, N = response_matrix.shape
-        # Flag exact-0 / exact-1 cells; clip the rest into (_EPS, 1-_EPS)
-        # for the Beta.
+        # Flag exact-0 / exact-1 cells; clip the rest into (_EPS, 1-_EPS) for
+        # the Beta. NaN cells are False under <=/>= comparisons (so is_zero
+        # and is_one are 0 there) and are substituted with a finite dummy 0.5
+        # so the Beta log_prob never sees NaN; mask zeros them out in the sum.
         is_zero_np = (response_matrix <= _ZERO_CUTOFF).astype(np.float32)
         is_one_np = (response_matrix >= _ONE_CUTOFF).astype(np.float32)
-        clipped = np.clip(response_matrix, _EPS, 1.0 - _EPS).astype(np.float32)
+        safe = np.where(observed, response_matrix, 0.5)
+        clipped = np.clip(safe, _EPS, 1.0 - _EPS).astype(np.float32)
+        mask_np = observed.astype(np.float32)
         data = torch.tensor(clipped, dtype=torch.float32, device=dev)
         is_zero = torch.tensor(is_zero_np, dtype=torch.float32, device=dev)
         is_one = torch.tensor(is_one_np, dtype=torch.float32, device=dev)
+        mask = torch.tensor(mask_np, dtype=torch.float32, device=dev)
 
-        guide = _BetaGuide(data, is_zero, is_one, _EPS)
+        guide = _BetaGuide(data, is_zero, is_one, mask, _EPS)
         params = self._fit_svi(guide, "Beta IRT")
         abilities = params["loc_ability"]
         ability_std = params["scale_ability"]
@@ -299,7 +332,7 @@ class BetaIrt(VariationalIRT):
             + is_one_np * (log_1m_pi0 + log_pi1)
             + is_cont_np * (log_1m_pi0 + log_1m_pi1 + beta_log_pdf)
         )
-        best_loss = -float(log_lik.sum())
+        best_loss = -float((log_lik * mask_np).sum())
 
         # Surface the per-item phi posterior on IRTResult.precision.
         precision = phi_loc.astype(np.float32)

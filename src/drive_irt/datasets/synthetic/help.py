@@ -72,17 +72,3 @@ def draw_beta(
     eps = 1e-6
     rm = np.clip(rm, eps, 1.0 - eps).astype(np.float32)
     return rm, theta, b
-
-
-def draw_poisson(
-    rng: np.random.Generator, n_subjects: int, n_items: int
-) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.float32], npt.NDArray[np.float32]]:
-    """Poisson-IRT base draw: Normal(0, 1) latents, count = Poisson(exp(b - t)).
-
-    Returns (response_matrix, theta, beta); higher theta gives a lower expected count.
-    """
-    theta = rng.standard_normal(n_subjects).astype(np.float32)
-    beta = rng.standard_normal(n_items).astype(np.float32)
-    log_lam = beta[None, :] - theta[:, None]
-    rm = rng.poisson(np.exp(log_lam)).astype(np.float32)
-    return rm, theta, beta

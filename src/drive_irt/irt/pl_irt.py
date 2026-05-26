@@ -22,12 +22,19 @@ class _PLGuide(nn.Module):
         """Build the latents for an [S, N] binary response matrix.
 
         Args:
-            data: Binary response matrix of shape [S, N] on the target device.
+            data: Response matrix of shape [S, N] on the target device. Entries
+                are 0, 1, or NaN; NaN marks a missing cell that contributes
+                zero to the likelihood.
             fix_discrimination: True holds a_n = 1 (1PL); False learns a per-item
                 a_n (2PL).
         """
         super().__init__()
-        self.data = data
+        # NaN-substitute the data before log_prob so the backward pass never
+        # sees NaN (0 * NaN = NaN would otherwise poison gradients); the mask
+        # zeros those cells out in the likelihood sum.
+        mask = ~torch.isnan(data)
+        self.mask = mask.float()
+        self.data = torch.nan_to_num(data, nan=0.0)
         S, N = data.shape
         dev = data.device
         self.ability = NormalGammaLatent(S, dev)
@@ -58,7 +65,8 @@ class _PLGuide(nn.Module):
             logits = log_discriminations.exp().unsqueeze(-2) * delta
             prior_reg = prior_reg + prior_reg_discrimination
 
-        log_lik = D.Bernoulli(logits=logits).log_prob(self.data).sum(dim=(-2, -1))
+        log_lik_cell = D.Bernoulli(logits=logits).log_prob(self.data)  # [P, S, N]
+        log_lik = (log_lik_cell * self.mask).sum(dim=(-2, -1))
         elbo = log_lik + prior_reg  # [P]
         return -elbo.mean()
 
@@ -136,9 +144,30 @@ class PLIrt(VariationalIRT):
             f"response_matrix shape {response_matrix.shape} does not match "
             f"({len(subject_ids)}, {len(item_ids)})"
         )
-        assert ((response_matrix == 0.0) | (response_matrix == 1.0)).all(), (
-            "response_matrix entries must be binary (0 or 1); threshold "
+        observed = ~np.isnan(response_matrix)
+        finite_values = response_matrix[observed]
+        assert ((finite_values == 0.0) | (finite_values == 1.0)).all(), (
+            "response_matrix entries must be 0, 1, or NaN (missing); threshold "
             "continuous scores at the dataset level before fitting"
+        )
+        # Identifiability: every subject and every item must touch the data.
+        assert observed.any(axis=1).all(), (
+            "every subject (row) must have at least one non-NaN response; "
+            "drop empty subjects before fitting"
+        )
+        assert observed.any(axis=0).all(), (
+            "every item (column) must have at least one non-NaN response; "
+            "drop empty items before fitting"
+        )
+        # Reject under-determined fits. Hyperpriors still regularise the
+        # remaining slack, but n_obs < n_params means the data alone cannot
+        # pin the model down.
+        S, N = response_matrix.shape
+        n_params = S + N if self.fix_discrimination else S + 2 * N
+        n_obs = int(observed.sum())
+        assert n_obs >= n_params, (
+            f"too few observations ({n_obs}) for the model size ({n_params} "
+            f"parameters); add data or use a smaller model"
         )
 
         set_seed(self.seed)
@@ -175,9 +204,12 @@ class PLIrt(VariationalIRT):
             )
 
         # Negative log-likelihood at the fitted means (1e-12 avoids log(0)).
+        # Missing cells are masked out; replace NaN with a dummy 0 so the
+        # where branch picks a finite log and the mask zeros it before sum.
         prob = expit(logits)
-        log_lik = np.where(
-            response_matrix.astype(bool),
+        data_safe = np.where(observed, response_matrix, 0.0)
+        log_lik_cell = np.where(
+            data_safe.astype(bool),
             np.log(prob + 1e-12),
             np.log(1 - prob + 1e-12),
         )
@@ -191,5 +223,5 @@ class PLIrt(VariationalIRT):
             difficulty_uncertainty=difficulty_std.astype(np.float32),
             discriminations=discriminations,
             discrimination_uncertainty=discrimination_std,
-            best_loss=-float(log_lik.sum()),
+            best_loss=-float((log_lik_cell * observed).sum()),
         )

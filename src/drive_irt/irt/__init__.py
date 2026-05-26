@@ -8,7 +8,6 @@ from drive_irt.irt.beta_irt import (
     BetaIrtResult,
 )
 from drive_irt.irt.pl_irt import PLIrt
-from drive_irt.irt.poisson_irt import PoissonIrt
 
 __all__ = [
     "IRTAlgorithm",
@@ -17,5 +16,4 @@ __all__ = [
     "BetaIrt",
     "BetaIrtResult",
     "PLIrt",
-    "PoissonIrt",
 ]
