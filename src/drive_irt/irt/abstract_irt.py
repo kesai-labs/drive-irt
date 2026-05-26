@@ -132,11 +132,7 @@ class IRTResult:
 
 
 class IRTAlgorithm(ABC):
-    """Base class for all IRT algorithms.
-
-    Subclasses set RESULT_CLS to the IRTResult subclass fit returns, so callers can
-    dispatch loading via algo_cls.RESULT_CLS.load without knowing the concrete type.
-    """
+    """Base class for all IRT algorithms."""
 
     RESULT_CLS: ClassVar[type[IRTResult]] = IRTResult
 
@@ -161,14 +157,7 @@ class IRTAlgorithm(ABC):
 
 
 class VariationalIRT(IRTAlgorithm):
-    """Base for IRT algorithms fit by pure-torch stochastic variational inference.
-
-    Holds the shared SVI hyperparameters and the training loop (``_fit_svi``);
-    subclasses build their guide module and assemble the IRTResult in ``fit``.
-    The ELBO is estimated by Monte Carlo: draw reparameterised samples from the
-    guide, score them under model and guide, and average ``log p - log q`` over
-    particles.
-    """
+    """Base for IRT algorithms fit by stochastic variational inference."""
 
     def __init__(
         self,
@@ -179,7 +168,6 @@ class VariationalIRT(IRTAlgorithm):
         seed: int = 42,
         device: str = "cpu",
         num_particles: int = 16,
-        vectorize_particles: bool = True,
         clip_norm: float = 10.0,
         average_iterate_tail_percentage: float | None = 0.025,
     ) -> None:
@@ -193,7 +181,6 @@ class VariationalIRT(IRTAlgorithm):
             seed: Random seed.
             device: Torch device string, e.g. "cpu" or "cuda".
             num_particles: Monte Carlo samples per gradient step.
-            vectorize_particles: Batch the particles instead of looping over them.
             clip_norm: Per-step elementwise gradient clip.
             average_iterate_tail_percentage: If in (0, 1], average params over that
                 final fraction of epochs; None keeps the lowest-loss step.
@@ -212,22 +199,8 @@ class VariationalIRT(IRTAlgorithm):
         self.seed = seed
         self.device = device
         self.num_particles = num_particles
-        self.vectorize_particles = vectorize_particles
         self.clip_norm = clip_norm
         self.average_iterate_tail_percentage = average_iterate_tail_percentage
-
-    def _negative_elbo(self, guide: nn.Module) -> jt.Float[torch.Tensor, ""]:
-        """Negative ELBO for one step, averaged over num_particles.
-
-        Uses one vectorised draw of num_particles when vectorize_particles is
-        set, otherwise loops single-particle draws and averages them.
-        """
-        if self.vectorize_particles:
-            return guide.negative_elbo(self.num_particles)
-        total = guide.negative_elbo(1)
-        for _ in range(self.num_particles - 1):
-            total = total + guide.negative_elbo(1)
-        return total / self.num_particles
 
     def _fit_svi(self, guide: nn.Module, label: str) -> dict[str, npt.NDArray]:
         """Run SVI on a guide module and return its surfaced params as numpy.
@@ -243,8 +216,6 @@ class VariationalIRT(IRTAlgorithm):
         Returns:
             Dict of surfaced guide params as numpy arrays.
         """
-        # Adam with per-step elementwise gradient clip and lr decay, matching
-        # Pyro's ClippedAdam (clamp grads to [-clip_norm, clip_norm], lr *= lrd).
         optim = torch.optim.Adam(guide.parameters(), lr=self.lr)
         sched = torch.optim.lr_scheduler.ExponentialLR(optim, gamma=self.lr_decay)
 
@@ -260,7 +231,7 @@ class VariationalIRT(IRTAlgorithm):
         tail_count = 0
         for epoch in range(self.epochs):
             optim.zero_grad(set_to_none=True)
-            loss = self._negative_elbo(guide)
+            loss = guide.negative_elbo(self.num_particles)
             loss.backward()
             for p in guide.parameters():
                 if p.grad is not None:

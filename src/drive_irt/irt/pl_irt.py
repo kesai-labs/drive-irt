@@ -14,17 +14,12 @@ from drive_irt.irt.variational import NormalGammaLatent
 
 
 class _PLGuide(nn.Module):
-    """Guide module for the 1PL/2PL IRT model.
-
-    Holds a Normal-Gamma hierarchical latent per axis: ability over subjects,
-    difficulty over items, and (2PL only) log-discrimination over items. Exposes
-    the Monte Carlo negative ELBO and the surfaced posterior means / stds.
-    """
+    """Guide module for the 1PL/2PL IRT model."""
 
     def __init__(
         self, data: jt.Float[torch.Tensor, "S N"], fix_discrimination: bool
     ) -> None:
-        """Build the per-axis latents for an [S, N] binary response matrix.
+        """Build the latents for an [S, N] binary response matrix.
 
         Args:
             data: Binary response matrix of shape [S, N] on the target device.
@@ -44,25 +39,27 @@ class _PLGuide(nn.Module):
 
     def negative_elbo(self, num_particles: int) -> jt.Float[torch.Tensor, ""]:
         """Negative ELBO averaged over num_particles for the Bernoulli model."""
-        abilities, term_ability = self.ability.elbo_term(num_particles)  # [P, S]
-        difficulties, term_difficulty = self.difficulty.elbo_term(
+        abilities, prior_reg_ability = self.ability.sample_with_prior_reg(
+            num_particles
+        )  # [P, S]
+        difficulties, prior_reg_difficulty = self.difficulty.sample_with_prior_reg(
             num_particles
         )  # [P, N]
 
         # logits[p, s, n] = a_n * (ability_s - difficulty_n); a_n == 1 under 1PL.
         delta = abilities.unsqueeze(-1) - difficulties.unsqueeze(-2)  # [P, S, N]
-        latent_term = term_ability + term_difficulty
+        prior_reg = prior_reg_ability + prior_reg_difficulty
         if self.discrimination is None:
             logits = delta
         else:
-            log_discriminations, term_discrimination = self.discrimination.elbo_term(
-                num_particles
+            log_discriminations, prior_reg_discrimination = (
+                self.discrimination.sample_with_prior_reg(num_particles)
             )  # [P, N]
             logits = log_discriminations.exp().unsqueeze(-2) * delta
-            latent_term = latent_term + term_discrimination
+            prior_reg = prior_reg + prior_reg_discrimination
 
         log_lik = D.Bernoulli(logits=logits).log_prob(self.data).sum(dim=(-2, -1))
-        elbo = log_lik + latent_term  # [P]
+        elbo = log_lik + prior_reg  # [P]
         return -elbo.mean()
 
     def surfaced_params(self) -> dict[str, torch.Tensor]:
@@ -95,7 +92,6 @@ class PLIrt(VariationalIRT):
         seed: int = 42,
         device: str = "cpu",
         num_particles: int = 16,
-        vectorize_particles: bool = True,
         clip_norm: float = 10.0,
         average_iterate_tail_percentage: float | None = 0.025,
         fix_discrimination: bool = True,
@@ -110,7 +106,6 @@ class PLIrt(VariationalIRT):
             seed: Random seed.
             device: Torch device string, e.g. "cpu" or "cuda".
             num_particles: Monte Carlo samples per gradient step.
-            vectorize_particles: Batch the particles instead of looping over them.
             clip_norm: Per-step elementwise gradient clip.
             average_iterate_tail_percentage: If in (0, 1], average params over that
                 final fraction of epochs; None keeps the lowest-loss step.
@@ -125,7 +120,6 @@ class PLIrt(VariationalIRT):
             seed=seed,
             device=device,
             num_particles=num_particles,
-            vectorize_particles=vectorize_particles,
             clip_norm=clip_norm,
             average_iterate_tail_percentage=average_iterate_tail_percentage,
         )

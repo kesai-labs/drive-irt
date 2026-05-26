@@ -131,13 +131,21 @@ class _BetaGuide(nn.Module):
         Per cell: log(pi0) for zeros, log(1-pi0)+log(pi1) for ones, else
         log(1-pi0)+log(1-pi1)+log Beta(x).
         """
-        abilities, term_ability = self.ability.elbo_term(num_particles)  # [P, S]
-        difficulties, term_difficulty = self.difficulty.elbo_term(
+        abilities, prior_reg_ability = self.ability.sample_with_prior_reg(
+            num_particles
+        )  # [P, S]
+        difficulties, prior_reg_difficulty = self.difficulty.sample_with_prior_reg(
             num_particles
         )  # [P, N]
-        log_phi, term_phi = self.log_phi.elbo_term(num_particles)  # [P, N]
-        logit_pi0, term_pi0 = self.logit_pi0.elbo_term(num_particles)  # [P, N]
-        logit_pi1, term_pi1 = self.logit_pi1.elbo_term(num_particles)  # [P, N]
+        log_phi, prior_reg_phi = self.log_phi.sample_with_prior_reg(
+            num_particles
+        )  # [P, N]
+        logit_pi0, prior_reg_pi0 = self.logit_pi0.sample_with_prior_reg(
+            num_particles
+        )  # [P, N]
+        logit_pi1, prior_reg_pi1 = self.logit_pi1.sample_with_prior_reg(
+            num_particles
+        )  # [P, N]
 
         mu = torch.sigmoid(
             abilities.unsqueeze(-1) - difficulties.unsqueeze(-2)
@@ -161,7 +169,14 @@ class _BetaGuide(nn.Module):
             + self.is_one * (log_1m_pi0 + log_pi1)
             + is_cont * (log_1m_pi0 + log_1m_pi1 + log_beta)
         ).sum(dim=(-2, -1))  # [P]
-        elbo = log_lik + term_ability + term_difficulty + term_phi + term_pi0 + term_pi1
+        elbo = (
+            log_lik
+            + prior_reg_ability
+            + prior_reg_difficulty
+            + prior_reg_phi
+            + prior_reg_pi0
+            + prior_reg_pi1
+        )
         return -elbo.mean()
 
     def surfaced_params(self) -> dict[str, torch.Tensor]:
@@ -194,7 +209,6 @@ class BetaIrt(VariationalIRT):
         seed: int = 42,
         device: str = "cpu",
         num_particles: int = 16,
-        vectorize_particles: bool = True,
         clip_norm: float = 10.0,
         average_iterate_tail_percentage: float | None = 0.025,
     ) -> None:
@@ -208,7 +222,6 @@ class BetaIrt(VariationalIRT):
             seed=seed,
             device=device,
             num_particles=num_particles,
-            vectorize_particles=vectorize_particles,
             clip_norm=clip_norm,
             average_iterate_tail_percentage=average_iterate_tail_percentage,
         )

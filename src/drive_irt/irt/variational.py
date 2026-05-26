@@ -1,14 +1,4 @@
-"""Reusable variational latent building blocks for IRT guides.
-
-Each latent class holds its own learnable variational parameters and exposes
-``elbo_term(num_particles)``, returning reparameterised samples and the
-per-particle ``log p - log q`` for that latent (estimated by Monte Carlo, the
-same objective Pyro's ``Trace_ELBO`` computed).
-
-- ``NormalGammaLatent``: hierarchical Normal-Gamma prior (a learned population
-  mean and precision per axis).
-- ``MeanFieldNormalLatent``: vague fixed Normal prior.
-"""
+"""Reusable variational latent building blocks for IRT guides."""
 
 from __future__ import annotations
 
@@ -21,15 +11,7 @@ from torch import nn
 
 
 class NormalGammaLatent(nn.Module):
-    """One latent vector under a Normal-Gamma hierarchical prior.
-
-    Prior: ``mu ~ Normal(0, prior_mu_scale)``, ``u ~ Gamma(1, 1)``, and each
-    latent ``z_i ~ Normal(mu, 1 / u)``. Guide (the learnable parameters held
-    here): ``q(mu) = Normal(loc_mu, scale_mu)``, ``q(u) = Gamma(conc, rate)``,
-    and a mean-field ``q(z) = Normal(loc, scale)`` with one (loc, scale) per
-    entry. Positivity of the scale / Gamma parameters is enforced by storing
-    their logs and exponentiating, matching Pyro's positive constraint.
-    """
+    """One latent vector under a Normal-Gamma hierarchical prior."""
 
     def __init__(
         self,
@@ -38,7 +20,7 @@ class NormalGammaLatent(nn.Module):
         scale_init: float = 1.0,
         prior_mu_scale: float = 1.0e6,
     ) -> None:
-        """Register the mean-field guide parameters for one latent axis.
+        """Register the mean-field guide parameters for one latent vector.
 
         Args:
             size: Number of latent entries (e.g. subjects for theta, items for b).
@@ -52,50 +34,52 @@ class NormalGammaLatent(nn.Module):
 
         # Mean-field guide on the latent vector: q(z) = Normal(loc, scale).
         self.loc = nn.Parameter(torch.zeros(size, device=device))
-        self._raw_scale = nn.Parameter(
+        self._log_scale = nn.Parameter(
             torch.full((size,), math.log(scale_init), device=device)
         )
         # Guide on the population mean: q(mu) = Normal(loc_mu, scale_mu).
         self.loc_mu = nn.Parameter(torch.zeros((), device=device))
-        self._raw_scale_mu = nn.Parameter(torch.tensor(math.log(1.0e2), device=device))
+        self._log_scale_mu = nn.Parameter(torch.tensor(math.log(1.0e2), device=device))
         # Guide on the precision: q(u) = Gamma(conc, rate), both init 1.
-        self._raw_conc = nn.Parameter(torch.zeros((), device=device))
-        self._raw_rate = nn.Parameter(torch.zeros((), device=device))
+        self._log_conc = nn.Parameter(torch.zeros((), device=device))
+        self._log_rate = nn.Parameter(torch.zeros((), device=device))
 
     @property
     def scale(self) -> jt.Float[torch.Tensor, " size"]:
         """Positive per-entry posterior std of the latent."""
-        return self._raw_scale.exp()
+        return self._log_scale.exp()
 
     @property
     def scale_mu(self) -> jt.Float[torch.Tensor, ""]:
         """Positive posterior std of the population mean mu."""
-        return self._raw_scale_mu.exp()
+        return self._log_scale_mu.exp()
 
     @property
     def concentration(self) -> jt.Float[torch.Tensor, ""]:
         """Positive Gamma concentration of the precision guide q(u)."""
-        return self._raw_conc.exp()
+        return self._log_conc.exp()
 
     @property
     def rate(self) -> jt.Float[torch.Tensor, ""]:
         """Positive Gamma rate of the precision guide q(u)."""
-        return self._raw_rate.exp()
+        return self._log_rate.exp()
 
-    def elbo_term(
+    def sample_with_prior_reg(
         self, num_particles: int
     ) -> tuple[
         jt.Float[torch.Tensor, "particles size"], jt.Float[torch.Tensor, " particles"]
     ]:
-        """Sample the latent and return its ELBO contribution.
+        """Draw reparameterised samples and the prior-regularization term.
 
         Args:
-            num_particles: Number of reparameterised Monte Carlo draws.
+            num_particles: Number of Monte Carlo draws.
 
         Returns:
-            A pair (z, log_p_minus_log_q): the latent samples of shape
-            [num_particles, size], and the per-particle ``log p - log q`` of
-            shape [num_particles] summed over this axis (hyperpriors included).
+            z: Latent samples, shape [num_particles, size].
+            prior_reg: One scalar per particle, shape [num_particles].
+                Equals log p - log q summed over the `size` latent entries
+                and over the hyperparameters mu (population mean) and u
+                (precision). Add to the data log-likelihood to form the ELBO.
         """
         q_mu = D.Normal(self.loc_mu, self.scale_mu)
         q_u = D.Gamma(self.concentration, self.rate)
@@ -121,12 +105,7 @@ class NormalGammaLatent(nn.Module):
 
 
 class MeanFieldNormalLatent(nn.Module):
-    """One latent vector under a vague Normal prior with a mean-field guide.
-
-    Prior: each ``z_i ~ Normal(0, prior_scale)`` (fixed, no hyperprior). Guide:
-    ``q(z) = Normal(loc, scale)`` with one (loc, scale) per entry; the scale is
-    stored as its log so exp() keeps it positive.
-    """
+    """One latent vector under a vague Normal prior with a mean-field guide."""
 
     def __init__(
         self,
@@ -135,7 +114,7 @@ class MeanFieldNormalLatent(nn.Module):
         scale_init: float = 1.0,
         prior_scale: float = 1.0,
     ) -> None:
-        """Register the mean-field guide parameters for one latent axis.
+        """Register the mean-field guide parameters for one latent vector.
 
         Args:
             size: Number of latent entries.
@@ -147,29 +126,31 @@ class MeanFieldNormalLatent(nn.Module):
         self.size = size
         self.prior_scale = prior_scale
         self.loc = nn.Parameter(torch.zeros(size, device=device))
-        self._raw_scale = nn.Parameter(
+        self._log_scale = nn.Parameter(
             torch.full((size,), math.log(scale_init), device=device)
         )
 
     @property
     def scale(self) -> jt.Float[torch.Tensor, " size"]:
         """Positive per-entry posterior std of the latent."""
-        return self._raw_scale.exp()
+        return self._log_scale.exp()
 
-    def elbo_term(
+    def sample_with_prior_reg(
         self, num_particles: int
     ) -> tuple[
         jt.Float[torch.Tensor, "particles size"], jt.Float[torch.Tensor, " particles"]
     ]:
-        """Sample the latent and return (z, log p - log q) per particle.
+        """Draw reparameterised samples and the prior-regularization term.
 
         Args:
-            num_particles: Number of reparameterised Monte Carlo draws.
+            num_particles: Number of Monte Carlo draws.
 
         Returns:
-            A pair (z, log_p_minus_log_q): the latent samples of shape
-            [num_particles, size] and the per-particle ``log p - log q`` of
-            shape [num_particles] summed over this axis.
+            z: Latent samples, shape [num_particles, size].
+            prior_reg: One scalar per particle, shape [num_particles].
+                Equals log p - log q summed over the `size` latent entries
+                under the fixed Normal(0, prior_scale) prior. Add to the
+                data log-likelihood to form the ELBO.
         """
         q_z = D.Normal(self.loc, self.scale)
         z = q_z.rsample((num_particles,))  # [P, size]

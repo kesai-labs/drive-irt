@@ -24,7 +24,7 @@ class _PoissonGuide(nn.Module):
     """
 
     def __init__(self, data: jt.Float[torch.Tensor, "S N"]) -> None:
-        """Build the per-axis latents for an [S, N] count matrix.
+        """Build the latents for an [S, N] count matrix.
 
         Args:
             data: Non-negative integer count matrix of shape [S, N] on device.
@@ -38,8 +38,10 @@ class _PoissonGuide(nn.Module):
 
     def negative_elbo(self, num_particles: int) -> jt.Float[torch.Tensor, ""]:
         """Negative ELBO averaged over num_particles for the Poisson model."""
-        abilities, term_ability = self.ability.elbo_term(num_particles)  # [P, S]
-        difficulties, term_difficulty = self.difficulty.elbo_term(
+        abilities, prior_reg_ability = self.ability.sample_with_prior_reg(
+            num_particles
+        )  # [P, S]
+        difficulties, prior_reg_difficulty = self.difficulty.sample_with_prior_reg(
             num_particles
         )  # [P, N]
 
@@ -49,7 +51,7 @@ class _PoissonGuide(nn.Module):
         )  # [P, S, N]
         rate = log_rate.exp()
         log_lik = D.Poisson(rate).log_prob(self.data).sum(dim=(-2, -1))  # [P]
-        elbo = log_lik + term_ability + term_difficulty
+        elbo = log_lik + prior_reg_ability + prior_reg_difficulty
         return -elbo.mean()
 
     def surfaced_params(self) -> dict[str, torch.Tensor]:
@@ -75,7 +77,6 @@ class PoissonIrt(VariationalIRT):
         seed: Random seed.
         device: Torch device string, e.g. "cpu" or "cuda".
         num_particles: Monte Carlo samples per gradient step.
-        vectorize_particles: Batch the particles instead of looping over them.
         clip_norm: Per-step elementwise gradient clip.
         average_iterate_tail_percentage: If in (0, 1], average params over that
             final fraction of epochs; None keeps the lowest-loss step.
@@ -90,7 +91,6 @@ class PoissonIrt(VariationalIRT):
         seed: int = 42,
         device: str = "cpu",
         num_particles: int = 16,
-        vectorize_particles: bool = True,
         clip_norm: float = 10.0,
         average_iterate_tail_percentage: float | None = 0.025,
     ) -> None:
@@ -104,7 +104,6 @@ class PoissonIrt(VariationalIRT):
             seed=seed,
             device=device,
             num_particles=num_particles,
-            vectorize_particles=vectorize_particles,
             clip_norm=clip_norm,
             average_iterate_tail_percentage=average_iterate_tail_percentage,
         )

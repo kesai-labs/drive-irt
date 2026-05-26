@@ -84,3 +84,26 @@ board.items     # pd.DataFrame: item_id, difficulty, difficulty_std, rank, rank_
 ```
 
 ## Tutorials
+
+Two end-to-end notebooks under [tutorials/](tutorials/):
+
+- [synthetic_data.ipynb](tutorials/synthetic_data.ipynb): fit 1PL/2PL/Beta-IRT on a synthetic
+  leaderboard, recover the planted skills and difficulties, and learn the API. Start here.
+- [navhard_leaderboard.ipynb](tutorials/navhard_leaderboard.ipynb): the same workflow on real
+  NAVSIMv2 NavHard submissions (average vs. IRT, route difficulty, 2PL discrimination, and a
+  final Elo ranking with uncertainty).
+
+The notebooks use `matplotlib`, `seaborn`, and JupyterLab, which are not part of the runtime
+install. Pull them in via the dev extra:
+
+```bash
+pip install -e ".[dev]"          # from a clone
+# or
+pip install "drive-irt[dev] @ git+https://github.com/kesai-labs/drive-irt.git"
+```
+
+Then launch JupyterLab and open a notebook:
+
+```bash
+jupyter lab tutorials/
+```
