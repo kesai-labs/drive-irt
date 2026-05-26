@@ -172,6 +172,7 @@ class TestBetaIrt:
             self._build(epochs=10).fit(rm, sids[:3], iids)
 
     def test_out_of_range_raises(self) -> None:
+        # Allowed values are [0, 1] or NaN; anything else must be rejected.
         rm, sids, iids = self._inflated_matrix(
             seed=0, n_subjects=5, n_items=10, zero_frac=0.15, one_frac=0.10
         )
@@ -179,3 +180,63 @@ class TestBetaIrt:
         bad[0, 0] = 2.0
         with pytest.raises(AssertionError):
             self._build(epochs=10).fit(bad, sids, iids)
+
+    def test_nan_entries_treated_as_missing(self) -> None:
+        """Random NaN cells fit cleanly and produce finite results."""
+        rm, sids, iids = self._inflated_matrix(
+            seed=0, n_subjects=10, n_items=25, zero_frac=0.15, one_frac=0.10
+        )
+        rng = np.random.default_rng(0)
+        drop = rng.random(rm.shape) < 0.2  # ~20% missing
+        rm[drop] = np.nan
+        r = self._build(epochs=20).fit(rm, sids, iids)
+        assert r.scores.shape == (10,)
+        assert np.isfinite(r.scores).all()
+        assert np.isfinite(r.difficulties).all()
+        assert np.isfinite(r.precision).all()
+        assert (r.score_uncertainty > 0).all()
+        assert (r.difficulty_uncertainty > 0).all()
+        assert r.best_loss is not None and np.isfinite(r.best_loss)
+
+    def test_nan_recovers_synthetic_ability_ranking(self) -> None:
+        """20% missing-at-random still recovers a strong ability ranking."""
+        d = IRTSyntheticDataset(n_subjects=30, n_items=120, seed=0)
+        d.load()
+        rm = d.response_matrix.astype(np.float32).copy()
+        rng = np.random.default_rng(0)
+        rm[rng.random(rm.shape) < 0.2] = np.nan
+        r = self._build().fit(rm, list(d.subject_ids), list(d.item_ids))
+        theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
+        rho, _ = spearmanr(theta, r.scores)
+        assert rho > 0.90, f"BetaIrt with NaN recovery rho={rho:.4f} below 0.90"
+
+    def test_all_nan_row_raises(self) -> None:
+        # A subject with no observed responses is unidentifiable.
+        rm, sids, iids = self._inflated_matrix(
+            seed=0, n_subjects=5, n_items=10, zero_frac=0.0, one_frac=0.0
+        )
+        rm[0, :] = np.nan
+        with pytest.raises(AssertionError, match="subject"):
+            self._build(epochs=10).fit(rm, sids, iids)
+
+    def test_all_nan_column_raises(self) -> None:
+        # An item with no observed responses is unidentifiable.
+        rm, sids, iids = self._inflated_matrix(
+            seed=0, n_subjects=5, n_items=10, zero_frac=0.0, one_frac=0.0
+        )
+        rm[:, 0] = np.nan
+        with pytest.raises(AssertionError, match="item"):
+            self._build(epochs=10).fit(rm, sids, iids)
+
+    def test_too_few_observations_raises(self) -> None:
+        """n_obs < S + 4N (Beta-1PL parameter count) must raise."""
+        # 4x4: 4N + S = 20 params; a 4-cell diagonal (every row, every col)
+        # has 4 observations and clears the row/col guards but not n_params.
+        rm, sids, iids = self._inflated_matrix(
+            seed=0, n_subjects=4, n_items=4, zero_frac=0.0, one_frac=0.0
+        )
+        sparse = np.full_like(rm, np.nan)
+        for i in range(4):
+            sparse[i, i] = rm[i, i]
+        with pytest.raises(AssertionError, match="too few observations"):
+            self._build(epochs=10).fit(sparse, sids, iids)

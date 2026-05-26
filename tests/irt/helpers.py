@@ -1,8 +1,8 @@
 """Shared helpers for IRT-algorithm tests.
 
-The autouse Pyro-state-clearing fixture lives next door in
-``conftest.py``; everything in this module is a plain function that
-each per-algorithm test file imports by name.
+Each variational algorithm holds its own torch parameters, so there is no
+global state to reset between tests; everything in this module is a plain
+function that each per-algorithm test file imports by name.
 """
 
 from __future__ import annotations
@@ -20,9 +20,8 @@ from drive_irt.irt import IRTAlgorithm
 
 _IRT_CFG_DIR = Path(drive_irt.__file__).parent / "configs" / "irt"
 
-# Defaults applied to every IRT instantiation: the YAML configs pin
-# device="cuda", and the default log_every prints a Pyro/py-irt training
-# table that clutters pytest output.
+# Defaults applied to every IRT instantiation: force CPU and quiet the
+# per-epoch training log so it doesn't clutter pytest output.
 IRT_OVERRIDES: dict[str, Any] = {"device": "cpu", "log_every": 100000}
 
 

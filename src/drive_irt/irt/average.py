@@ -4,7 +4,6 @@ import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
 
-from drive_irt.common.help import set_seed
 from drive_irt.irt.abstract_irt import (
     IRTAlgorithm,
     IRTResult,
@@ -12,14 +11,9 @@ from drive_irt.irt.abstract_irt import (
 
 
 class Average(IRTAlgorithm):
-    """Rank subjects by their mean score across all items.
-
-    seed has no effect here (the computation is deterministic) but is
-    accepted to match the interface of stochastic IRT algorithms.
-    """
+    """Rank subjects by their mean score across all items."""
 
     def __init__(self, seed: int = 42) -> None:
-        # Default matches configs/irt/average.yaml (seed has no effect here).
         self.seed = seed
 
     def fit(
@@ -40,21 +34,17 @@ class Average(IRTAlgorithm):
             "response_matrix entries must lie in [0, 1]"
         )
 
-        # set_seed is a no-op here, but call it so the RNG state matches the
-        # other algorithms.
-        set_seed(self.seed)
-
         # Subject score = mean across items; sort best-first.
         mean_scores = response_matrix.mean(axis=1)
         order = np.argsort(-mean_scores)
 
         # Item difficulty = 1 - mean pass rate across subjects.
         item_means = response_matrix.mean(axis=0)
-        difficulty = 1.0 - item_means
+        difficulties = 1.0 - item_means
 
         return IRTResult(
             subject_ids=[subject_ids[i] for i in order],
             scores=mean_scores[order],
             item_ids=list(item_ids),
-            difficulties=difficulty.astype(np.float32),
+            difficulties=difficulties.astype(np.float32),
         )

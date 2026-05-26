@@ -86,79 +86,11 @@ class TestIRTSyntheticDataset:
         rho, _ = spearmanr(beta, mean_scores)
         assert rho < -0.9
 
-    def test_invalid_mode_raises(self) -> None:
-        with pytest.raises(ValueError):
-            IRTSyntheticDataset(n_subjects=4, n_items=8, seed=0, mode="bogus")
-
     def test_threshold_binarizes(self) -> None:
         """threshold collapses the beta matrix to {0, 1} via score >= threshold."""
         d = IRTSyntheticDataset(n_subjects=10, n_items=30, seed=0, threshold=0.5)
         d.load()
         assert set(np.unique(d.response_matrix)).issubset({0.0, 1.0})
-
-    def test_threshold_poisson_raises(self) -> None:
-        with pytest.raises(ValueError):
-            IRTSyntheticDataset(
-                n_subjects=4, n_items=8, seed=0, mode="poisson", threshold=0.5
-            )
-
-
-class TestIRTSyntheticPoissonDataset:
-    """Poisson mode produces non-negative integer count data."""
-
-    def test_shape_and_dtype(self) -> None:
-        d = IRTSyntheticDataset(n_subjects=8, n_items=20, seed=0, mode="poisson")
-        d.load()
-        assert d.response_matrix.shape == (8, 20)
-        assert d.response_matrix.dtype == np.float32
-
-    def test_non_negative_integer_counts(self) -> None:
-        d = IRTSyntheticDataset(n_subjects=20, n_items=100, seed=0, mode="poisson")
-        d.load()
-        rm = d.response_matrix
-        assert rm.min() >= 0.0
-        assert np.all(rm == np.floor(rm))
-
-    def test_ground_truth_shapes_poisson(self) -> None:
-        d = IRTSyntheticDataset(n_subjects=7, n_items=15, seed=0, mode="poisson")
-        d.load()
-        gt = d.metas_dict["ground_truth"]
-        assert gt["theta"].shape == (7,)
-        assert gt["beta"].shape == (15,)
-
-    def test_reproducible_poisson(self) -> None:
-        d1 = IRTSyntheticDataset(n_subjects=10, n_items=30, seed=42, mode="poisson")
-        d1.load()
-        d2 = IRTSyntheticDataset(n_subjects=10, n_items=30, seed=42, mode="poisson")
-        d2.load()
-        np.testing.assert_array_equal(d1.response_matrix, d2.response_matrix)
-
-    def test_higher_ability_means_fewer_infractions(self) -> None:
-        """Under lambda = exp(beta - theta), theta and counts should anti-correlate."""
-        d = IRTSyntheticDataset(n_subjects=100, n_items=500, seed=0, mode="poisson")
-        d.load()
-        mean_counts = d.response_matrix.mean(axis=1)
-        theta = d.metas_dict["ground_truth"]["theta"]
-        rho, _ = spearmanr(theta, mean_counts)
-        assert rho < -0.9
-
-    def test_harder_items_have_more_infractions(self) -> None:
-        d = IRTSyntheticDataset(n_subjects=100, n_items=500, seed=0, mode="poisson")
-        d.load()
-        mean_counts = d.response_matrix.mean(axis=0)
-        beta = d.metas_dict["ground_truth"]["beta"]
-        rho, _ = spearmanr(beta, mean_counts)
-        assert rho > 0.9
-
-    def test_poisson_with_inflation_raises(self) -> None:
-        with pytest.raises(ValueError):
-            IRTSyntheticDataset(
-                n_subjects=4,
-                n_items=8,
-                seed=0,
-                mode="poisson",
-                zero_inflation_rate=0.1,
-            )
 
 
 class TestIRTSyntheticInflated:

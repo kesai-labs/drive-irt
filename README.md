@@ -30,15 +30,17 @@ subject_ids = [f"model_{s}" for s in range(S)]   # length S
 item_ids = [f"scenario_{n}" for n in range(N)]   # length N
 ```
 
+If a subject was never evaluated on an item, encode that cell as `NaN`.
+
 ### Scoring
 
-For a binary response matrix, 1PL-IRT is the default choice. Set `fix_a=True` to switch to 2PL-IRT.
+For a binary response matrix, 1PL-IRT is the default choice. Set `fix_discrimination=False` to switch to 2PL-IRT.
 
 ```python
 from drive_irt.irt import PLIrt
 
 binary = (response_matrix >= 0.5).astype("float32")  # threshold continuous scores
-res = PLIrt(fix_a=False).fit(binary, subject_ids, item_ids)
+res = PLIrt(fix_discrimination=False).fit(binary, subject_ids, item_ids)
 
 res.subject_ids        # subjects ids, sorted from best to worst
 res.scores             # latent ability theta, same order as subjects_ids
@@ -48,7 +50,7 @@ res.score_uncertainty  # posterior std of ability
 res.difficulty_uncertainty # posterior std of difficulty
 ```
 
-For a continuous matrix, choose Beta-IRT.
+For a continuous matrix in `[0, 1]`, choose Beta-IRT.
 
 ```python
 from drive_irt.irt import BetaIrt
@@ -71,7 +73,7 @@ Two anchor subjects pin the scale.
 from drive_irt.ranking import Ranking
 
 # One IRTResult per seed; results[0] is the anchor.
-results = [PLIrt(fix_a=False, seed=s).fit(binary, subject_ids, item_ids) for s in range(5)]
+results = [PLIrt(fix_discrimination=False, seed=s).fit(binary, subject_ids, item_ids) for s in range(5)]
 
 board = Ranking(
     results,
@@ -84,3 +86,20 @@ board.items     # pd.DataFrame: item_id, difficulty, difficulty_std, rank, rank_
 ```
 
 ## Tutorials
+
+Two end-to-end notebooks under [tutorials/](tutorials/):
+
+- [synthetic_data.ipynb](tutorials/synthetic_data.ipynb): fit 1PL/2PL/Beta-IRT on a synthetic
+  leaderboard, recover the planted skills and difficulties, and learn the API. Start here.
+- [navhard_leaderboard.ipynb](tutorials/navhard_leaderboard.ipynb): the same workflow on real
+  NAVSIMv2 NavHard submissions (average vs. IRT, route difficulty, 2PL discrimination, and a
+  final Elo ranking with uncertainty).
+
+The notebooks use `matplotlib`, `seaborn`, and JupyterLab, which are not part of the runtime
+install. Pull them in via the dev extra:
+
+```bash
+pip install -e ".[dev]"          # from a clone
+# or
+pip install "drive-irt[dev] @ git+https://github.com/kesai-labs/drive-irt.git"
+```
