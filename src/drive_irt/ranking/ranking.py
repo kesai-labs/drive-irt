@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from drive_irt.irt import IRTResult
+from drive_irt.irt import PosteriorSummary
 from drive_irt.ranking.help import (
     aggregate,
     anchor_affine,
@@ -22,7 +22,7 @@ class Uncertainty(str, Enum):
     TOTAL = "total"
 
 
-def _subject_frame(result: IRTResult) -> pd.DataFrame:
+def _subject_frame(result: PosteriorSummary) -> pd.DataFrame:
     """Subject scores (+ optional std) as the frame `aggregate` consumes."""
     cols: dict[str, object] = {
         "subject_id": result.subject_ids,
@@ -33,7 +33,7 @@ def _subject_frame(result: IRTResult) -> pd.DataFrame:
     return pd.DataFrame(cols)
 
 
-def _item_frame(result: IRTResult) -> pd.DataFrame:
+def _item_frame(result: PosteriorSummary) -> pd.DataFrame:
     """Item difficulties (+ optional std) as the frame `aggregate` consumes."""
     cols: dict[str, object] = {
         "item_id": result.item_ids,
@@ -53,7 +53,7 @@ class Ranking:
 
     def __init__(
         self,
-        results: list[IRTResult],
+        results: list[PosteriorSummary],
         anchor_low: str,
         anchor_high: str,
         elo_low: float = 1000.0,
@@ -66,7 +66,7 @@ class Ranking:
         """Build the ranking.
 
         Args:
-            results: One IRTResult per seed. results[0] is the anchor seed,
+            results: One PosteriorSummary per seed. results[0] is the anchor seed,
                 whose scale every other seed is affine-aligned onto. Must be
                 non-empty.
             anchor_low: subject_id whose anchor-seed score maps to elo_low.
@@ -80,7 +80,7 @@ class Ranking:
         """
         uncertainty = Uncertainty(uncertainty).value
         if len(results) == 0:
-            raise ValueError("results must contain at least one IRTResult")
+            raise ValueError("results must contain at least one PosteriorSummary")
 
         subj_frames = [_subject_frame(r) for r in results]
         item_frames = [_item_frame(r) for r in results]
@@ -170,10 +170,10 @@ class Ranking:
 
     @classmethod
     def from_directory(cls, directory: str | Path, **kwargs: object) -> Ranking:
-        """Build a Ranking from a directory of per-seed IRTResult subdirs.
+        """Build a Ranking from a directory of per-seed PosteriorSummary subdirs.
 
         Each subdir must hold ranking.csv + item_params.csv (as written by
-        IRTResult.save); they are loaded in seed order via IRTResult.load and
+        PosteriorSummary.save); they are loaded in seed order via PosteriorSummary.load and
         passed to __init__. All other arguments are forwarded unchanged.
 
         Args:
@@ -191,5 +191,5 @@ class Ranking:
                 f"No subdirectories with ranking.csv + item_params.csv found "
                 f"under {directory}",
             )
-        results = [IRTResult.load(d) for d in seed_dirs]
+        results = [PosteriorSummary.load(d) for d in seed_dirs]
         return cls(results, **kwargs)  # type: ignore[arg-type]

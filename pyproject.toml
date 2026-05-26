@@ -33,6 +33,9 @@ drive-irt = "drive_irt.__main__:main"
 
 [dependency-groups]
 docs = [
+  # matplotlib is required by docs/conf.py's plot_directive extension, which
+  # imports drive_irt at build time to render figures.
+  "matplotlib>=3.8",
   "myst-parser>=3.0",
   "sphinx>=7.3",
   "sphinx-book-theme>=1.1",

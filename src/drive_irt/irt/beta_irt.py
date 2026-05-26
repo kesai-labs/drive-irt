@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -15,18 +16,51 @@ from scipy.special import betaln, expit
 from torch import nn
 
 from drive_irt.common.help import set_seed
-from drive_irt.irt.abstract_irt import IRTResult, VariationalIRT
-from drive_irt.irt.variational import MeanFieldNormalLatent, NormalGammaLatent
+from drive_irt.irt.abstract_irt import PosteriorSummary, VariationalIRT
+from drive_irt.irt.guide import MeanFieldNormalGuide, NormalGammaGuide
 
 
 @dataclass
-class BetaIrtResult(IRTResult):
+class BetaIrtPosteriorSummary(PosteriorSummary):
+    """Posterior summary for the Molenaar (2022) zero-and-one-inflated Beta-IRT model.
+
+    Extras:
+        precision: per-item exp(o_i / 2), the natural-scale dispersion o'_i.
+        g0_*, g1_*: per-item GRM inflation thresholds (signed reals, not
+            probabilities); P(X=0|theta) = sigmoid(g0 - a*theta),
+            P(X=1|theta) = sigmoid(a*theta - g1), with g1 > g0.
+    """
+
     precision: jt.Float[npt.NDArray, " N"] | None = None
     precision_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
-    pi0_loc: jt.Float[npt.NDArray, " N"] | None = None
-    pi0_scale: jt.Float[npt.NDArray, " N"] | None = None
-    pi1_loc: jt.Float[npt.NDArray, " N"] | None = None
-    pi1_scale: jt.Float[npt.NDArray, " N"] | None = None
+    g0_loc: jt.Float[npt.NDArray, " N"] | None = None
+    g0_scale: jt.Float[npt.NDArray, " N"] | None = None
+    g1_loc: jt.Float[npt.NDArray, " N"] | None = None
+    g1_scale: jt.Float[npt.NDArray, " N"] | None = None
+
+    def posterior_predictive(self) -> jt.Float[npt.NDArray, "S N"]:
+        """Posterior-predictive mean E[X | s, n] at fitted means, shape [S, N].
+
+        Decomposes the GRM zero/one inflation and the Beta continuous mass:
+            E[X | s, n] = p_one_sn + (1 - p_zero_sn - p_one_sn) * sigmoid(eta_sn),
+        where eta = a*theta - b and the continuous Beta mean
+        alpha / (alpha + beta) simplifies to sigmoid(eta) under the Molenaar
+        parameterisation (precision o cancels).
+        """
+        assert self.discriminations is not None, (
+            "BetaIrtPosteriorSummary.posterior_predictive needs discriminations"
+        )
+        assert self.g0_loc is not None and self.g1_loc is not None, (
+            "BetaIrtPosteriorSummary.posterior_predictive needs g0_loc and g1_loc"
+        )
+        a_theta = self.discriminations[None, :] * self.scores[:, None]  # [S, N]
+        eta = a_theta - self.difficulties[None, :]  # [S, N]
+        p_zero = expit(self.g0_loc[None, :] - a_theta)
+        p_one = expit(a_theta - self.g1_loc[None, :])
+        # p_zero + p_one <= 1 by construction (g1 > g0), but clip defensively
+        # in case rounding from disk reintroduces a tiny overshoot.
+        p_cont = np.clip(1.0 - p_zero - p_one, 0.0, 1.0)
+        return (p_one + p_cont * expit(eta)).astype(np.float32)
 
     def save(self, directory: Path) -> None:
         super().save(directory)
@@ -41,7 +75,7 @@ class BetaIrtResult(IRTResult):
                 cols["precision_std"] = self.precision_uncertainty
             pd.DataFrame(cols).to_csv(directory / "precision.csv", index=False)
 
-        for name in ("pi0", "pi1"):
+        for name in ("g0", "g1"):
             loc = getattr(self, f"{name}_loc")
             scale = getattr(self, f"{name}_scale")
             if loc is None:
@@ -70,7 +104,7 @@ class BetaIrtResult(IRTResult):
                 else None
             )
 
-        for name in ("pi0", "pi1"):
+        for name in ("g0", "g1"):
             path = directory / f"{name}.csv"
             if not path.exists():
                 continue
@@ -81,22 +115,40 @@ class BetaIrtResult(IRTResult):
         return kwargs
 
 
-# Clamp responses away from 0/1 so the Beta density stays finite.
 _EPS = 1e-6
-# Cells with X <= _ZERO_CUTOFF count as zeros; X >= _ONE_CUTOFF as ones.
 _ZERO_CUTOFF = 1e-4
 _ONE_CUTOFF = 1.0 - _ZERO_CUTOFF
+# Caps log_ratio < 0 so log1mexp stays finite when softplus(g1_raw) underflows.
+_LOG_RATIO_CAP = -1e-6
+
+
+def _log1mexp(x: torch.Tensor) -> torch.Tensor:
+    # Split at -log 2 picks the accurate branch on each side; clamping keeps
+    # autograd from seeing inf/NaN in the unused branch.
+    cutoff = -math.log(2.0)
+    safe_lo = x.clamp(max=cutoff)
+    safe_hi = x.clamp(min=cutoff)
+    return torch.where(
+        x < cutoff,
+        torch.log1p(-torch.exp(safe_lo)),
+        torch.log(-torch.expm1(safe_hi)),
+    )
+
+
+def _log1mexp_np(x: np.ndarray) -> np.ndarray:
+    cutoff = -math.log(2.0)
+    return np.where(
+        x < cutoff,
+        np.log1p(-np.exp(np.minimum(x, cutoff))),
+        np.log(-np.expm1(np.maximum(x, cutoff))),
+    )
+
+
+def _log_sigmoid_np(x: np.ndarray) -> np.ndarray:
+    return -np.logaddexp(0.0, -x)
 
 
 class _BetaGuide(nn.Module):
-    """Guide module for the zero-and-one-inflated Beta-1PL IRT model.
-
-    Hierarchical Normal-Gamma latents for ability theta (subjects) and difficulty
-    b (items); vague Normal(0, 1) latents for the per-item log-precision log_phi
-    and the two inflation logits logit_pi0 / logit_pi1. The likelihood mixes a
-    Beta on the continuous cells with point masses at the 0 / 1 boundary.
-    """
-
     def __init__(
         self,
         data: jt.Float[torch.Tensor, "S N"],
@@ -105,19 +157,6 @@ class _BetaGuide(nn.Module):
         mask: jt.Float[torch.Tensor, "S N"],
         eps: float,
     ) -> None:
-        """Build the latents for a clipped [S, N] response matrix.
-
-        Args:
-            data: Response matrix clipped into (eps, 1 - eps), shape [S, N].
-                NaN entries have been substituted with a finite dummy upstream;
-                ``mask`` zeros their contribution out in the sum.
-            is_zero: 1.0 where the original response was a zero spike, else 0.0.
-                Always 0 at NaN cells (NaN comparisons are False).
-            is_one: 1.0 where the original response was a one spike, else 0.0.
-                Always 0 at NaN cells.
-            mask: 1.0 where the response was observed, 0.0 where it was NaN.
-            eps: Floor for the Beta concentration parameters.
-        """
         super().__init__()
         self.data = data
         self.is_zero = is_zero
@@ -126,87 +165,86 @@ class _BetaGuide(nn.Module):
         self.eps = eps
         S, N = data.shape
         dev = data.device
-        self.ability = NormalGammaLatent(S, dev)
-        self.difficulty = NormalGammaLatent(N, dev)
-        self.log_phi = MeanFieldNormalLatent(N, dev, scale_init=0.1)
-        self.logit_pi0 = MeanFieldNormalLatent(N, dev, scale_init=0.1)
-        self.logit_pi1 = MeanFieldNormalLatent(N, dev, scale_init=0.1)
+        self.ability = NormalGammaGuide(S, dev)
+        self.difficulty = NormalGammaGuide(N, dev)
+        self.log_a = MeanFieldNormalGuide(N, dev, scale_init=0.1)
+        self.o = MeanFieldNormalGuide(N, dev, scale_init=0.1)
+        self.g0 = MeanFieldNormalGuide(N, dev, scale_init=0.1)
+        self.g1_raw = MeanFieldNormalGuide(N, dev, scale_init=0.1)
 
     def negative_elbo(self, num_particles: int) -> jt.Float[torch.Tensor, ""]:
-        """Negative ELBO averaged over num_particles for the inflated Beta model.
-
-        Per cell: log(pi0) for zeros, log(1-pi0)+log(pi1) for ones, else
-        log(1-pi0)+log(1-pi1)+log Beta(x).
-        """
-        abilities, prior_reg_ability = self.ability.sample_with_prior_reg(
-            num_particles
-        )  # [P, S]
+        abilities, prior_reg_ability = self.ability.sample_with_prior_reg(num_particles)
         difficulties, prior_reg_difficulty = self.difficulty.sample_with_prior_reg(
             num_particles
-        )  # [P, N]
-        log_phi, prior_reg_phi = self.log_phi.sample_with_prior_reg(
-            num_particles
-        )  # [P, N]
-        logit_pi0, prior_reg_pi0 = self.logit_pi0.sample_with_prior_reg(
-            num_particles
-        )  # [P, N]
-        logit_pi1, prior_reg_pi1 = self.logit_pi1.sample_with_prior_reg(
-            num_particles
-        )  # [P, N]
+        )
+        log_a, prior_reg_log_a = self.log_a.sample_with_prior_reg(num_particles)
+        o, prior_reg_o = self.o.sample_with_prior_reg(num_particles)
+        g0, prior_reg_g0 = self.g0.sample_with_prior_reg(num_particles)
+        g1_raw, prior_reg_g1 = self.g1_raw.sample_with_prior_reg(num_particles)
 
-        mu = torch.sigmoid(
-            abilities.unsqueeze(-1) - difficulties.unsqueeze(-2)
-        )  # [P, S, N]
-        phi = log_phi.exp().unsqueeze(-2)  # [P, 1, N]
-        alpha = (mu * phi).clamp(min=self.eps)
-        beta_param = ((1.0 - mu) * phi).clamp(min=self.eps)
+        a = log_a.exp()
+        a_theta = a.unsqueeze(-2) * abilities.unsqueeze(-1)
+        eta = a_theta - difficulties.unsqueeze(-2)
 
-        logit_pi0_b = logit_pi0.unsqueeze(-2)
-        logit_pi1_b = logit_pi1.unsqueeze(-2)
-        log_pi0 = F.logsigmoid(logit_pi0_b)
-        log_1m_pi0 = F.logsigmoid(-logit_pi0_b)
-        log_pi1 = F.logsigmoid(logit_pi1_b)
-        log_1m_pi1 = F.logsigmoid(-logit_pi1_b)
+        o_b = o.unsqueeze(-2)
+        alpha = ((eta + o_b) / 2.0).exp().clamp(min=self.eps)
+        beta_param = ((-eta + o_b) / 2.0).exp().clamp(min=self.eps)
 
-        # Beta log-pdf; zeroed out at boundary cells via is_cont.
+        # softplus keeps g1 > g0 without a truncated prior.
+        g1 = g0 + F.softplus(g1_raw)
+        z0 = g0.unsqueeze(-2) - a_theta
+        z1 = g1.unsqueeze(-2) - a_theta
+        log_p_zero = F.logsigmoid(z0)
+        log_p_one = F.logsigmoid(-z1)
+        log_ratio = (F.logsigmoid(z0) - F.logsigmoid(z1)).clamp(max=_LOG_RATIO_CAP)
+        log_p_cont = F.logsigmoid(z1) + _log1mexp(log_ratio)
+
         log_beta = D.Beta(alpha, beta_param).log_prob(self.data)
         is_cont = 1.0 - self.is_zero - self.is_one
         log_lik_cell = (
-            self.is_zero * log_pi0
-            + self.is_one * (log_1m_pi0 + log_pi1)
-            + is_cont * (log_1m_pi0 + log_1m_pi1 + log_beta)
-        )  # [P, S, N]
-        log_lik = (log_lik_cell * self.mask).sum(dim=(-2, -1))  # [P]
+            self.is_zero * log_p_zero
+            + self.is_one * log_p_one
+            + is_cont * (log_p_cont + log_beta)
+        )
+        log_lik = (log_lik_cell * self.mask).sum(dim=(-2, -1))
         elbo = (
             log_lik
             + prior_reg_ability
             + prior_reg_difficulty
-            + prior_reg_phi
-            + prior_reg_pi0
-            + prior_reg_pi1
+            + prior_reg_log_a
+            + prior_reg_o
+            + prior_reg_g0
+            + prior_reg_g1
         )
         return -elbo.mean()
 
     def surfaced_params(self) -> dict[str, torch.Tensor]:
-        """Posterior means / stds to tail-average and read back after fitting."""
         return {
             "loc_ability": self.ability.loc,
             "scale_ability": self.ability.scale,
             "loc_difficulty": self.difficulty.loc,
             "scale_difficulty": self.difficulty.scale,
-            "loc_log_phi": self.log_phi.loc,
-            "scale_log_phi": self.log_phi.scale,
-            "loc_logit_pi0": self.logit_pi0.loc,
-            "scale_logit_pi0": self.logit_pi0.scale,
-            "loc_logit_pi1": self.logit_pi1.loc,
-            "scale_logit_pi1": self.logit_pi1.scale,
+            "loc_log_a": self.log_a.loc,
+            "scale_log_a": self.log_a.scale,
+            "loc_o": self.o.loc,
+            "scale_o": self.o.scale,
+            "loc_g0": self.g0.loc,
+            "scale_g0": self.g0.scale,
+            "loc_g1_raw": self.g1_raw.loc,
+            "scale_g1_raw": self.g1_raw.scale,
         }
 
 
 class BetaIrt(VariationalIRT):
-    """Rank subjects using a zero-and-one-inflated Beta-IRT model."""
+    """Molenaar (2022) zero-and-one-inflated Beta-IRT.
 
-    RESULT_CLS = BetaIrtResult
+    Continuous: alpha = exp((a*theta - b + o)/2), beta = exp((-(a*theta - b) + o)/2).
+    Inflation (GRM sharing a):
+            P(X=0|theta) = sigmoid(g0 - a*theta),
+    P(X=1|theta) = sigmoid(a*theta - g1), with g1 > g0.
+    """
+
+    POSTERIOR_CLS = BetaIrtPosteriorSummary
 
     def __init__(
         self,
@@ -220,8 +258,6 @@ class BetaIrt(VariationalIRT):
         clip_norm: float = 10.0,
         average_iterate_tail_percentage: float | None = 0.025,
     ) -> None:
-        # Beta IRT adds no hyperparameters beyond the shared SVI set;
-        # defaults match configs/irt/beta_irt.yaml.
         super().__init__(
             epochs=epochs,
             lr=lr,
@@ -239,12 +275,7 @@ class BetaIrt(VariationalIRT):
         response_matrix: jt.Float[npt.NDArray, "S N"],
         subject_ids: list[str],
         item_ids: list[str],
-    ) -> BetaIrtResult:
-        """Fit the zero-and-one-inflated Beta-1PL model and rank subjects best-first.
-
-        Difficulties are in caller-provided item order; phi rides on precision and the
-        inflation spikes on pi0_loc/pi0_scale/pi1_loc/pi1_scale.
-        """
+    ) -> BetaIrtPosteriorSummary:
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
             f"({len(subject_ids)}, {len(item_ids)})"
@@ -255,7 +286,6 @@ class BetaIrt(VariationalIRT):
             "response_matrix entries must lie in [0, 1] or be NaN (missing) "
             "for the Beta likelihood"
         )
-        # Identifiability: every subject and every item must touch the data.
         assert observed.any(axis=1).all(), (
             "every subject (row) must have at least one non-NaN response; "
             "drop empty subjects before fitting"
@@ -264,10 +294,9 @@ class BetaIrt(VariationalIRT):
             "every item (column) must have at least one non-NaN response; "
             "drop empty items before fitting"
         )
-        # Reject under-determined fits. Beta-1PL has S ability, N difficulty,
-        # plus N each for log_phi, logit_pi0, logit_pi1 -> S + 4N parameters.
+        # S + 5N: theta + (b, log_a, o, g0, g1_raw) per item.
         S, N = response_matrix.shape
-        n_params = S + 4 * N
+        n_params = S + 5 * N
         n_obs = int(observed.sum())
         assert n_obs >= n_params, (
             f"too few observations ({n_obs}) for the model size ({n_params} "
@@ -277,10 +306,9 @@ class BetaIrt(VariationalIRT):
         set_seed(self.seed)
 
         dev = torch.device(self.device)
-        # Flag exact-0 / exact-1 cells; clip the rest into (_EPS, 1-_EPS) for
-        # the Beta. NaN cells are False under <=/>= comparisons (so is_zero
-        # and is_one are 0 there) and are substituted with a finite dummy 0.5
-        # so the Beta log_prob never sees NaN; mask zeros them out in the sum.
+        # NaN cells get a finite dummy so Beta.log_prob never sees NaN; the
+        # mask zeros them out before the sum. is_zero/is_one stay 0 at NaN
+        # since NaN <= x and NaN >= x are both False.
         is_zero_np = (response_matrix <= _ZERO_CUTOFF).astype(np.float32)
         is_one_np = (response_matrix >= _ONE_CUTOFF).astype(np.float32)
         safe = np.where(observed, response_matrix, 0.5)
@@ -293,34 +321,43 @@ class BetaIrt(VariationalIRT):
 
         guide = _BetaGuide(data, is_zero, is_one, mask, _EPS)
         params = self._fit_svi(guide, "Beta IRT")
+
         abilities = params["loc_ability"]
         ability_std = params["scale_ability"]
         difficulties = params["loc_difficulty"]
         difficulty_std = params["scale_difficulty"]
-        # phi: from log space to natural scale (std scaled by exp).
-        phi_loc = np.exp(params["loc_log_phi"])
-        phi_scale = phi_loc * params["scale_log_phi"]
-        # pi0 / pi1: from logit space to probability via sigmoid (std scaled
-        # accordingly).
-        pi0_loc = expit(params["loc_logit_pi0"])
-        pi0_scale = pi0_loc * (1.0 - pi0_loc) * params["scale_logit_pi0"]
-        pi1_loc = expit(params["loc_logit_pi1"])
-        pi1_scale = pi1_loc * (1.0 - pi1_loc) * params["scale_logit_pi1"]
+        a_loc = np.exp(params["loc_log_a"])
+        a_scale = a_loc * params["scale_log_a"]
+        precision = np.exp(params["loc_o"] / 2.0)
+        precision_uncertainty = 0.5 * precision * params["scale_o"]
+        g0_loc = params["loc_g0"]
+        g0_scale = params["scale_g0"]
+        g1_raw_loc = params["loc_g1_raw"]
+        g1_raw_scale = params["scale_g1_raw"]
+        # Stable softplus(x) = max(x, 0) + log1p(exp(-|x|)).
+        softplus_g1 = np.log1p(np.exp(-np.abs(g1_raw_loc))) + np.maximum(
+            g1_raw_loc, 0.0
+        )
+        g1_loc = g0_loc + softplus_g1
+        # Mean-field independence + delta method on the softplus link.
+        sig_g1_raw = expit(g1_raw_loc)
+        g1_scale = np.sqrt(g0_scale**2 + (sig_g1_raw * g1_raw_scale) ** 2)
 
         order = np.argsort(-abilities)
 
-        # Negative log-likelihood at the fitted means, matching the training
-        # likelihood: zeros use pi0, ones use (1-pi0)*pi1, the rest the Beta.
-        mu = expit(abilities[:, None] - difficulties[None, :])
-        phi_b = phi_loc[None, :]
-        alpha = np.maximum(mu * phi_b, _EPS)
-        beta_param = np.maximum((1.0 - mu) * phi_b, _EPS)
-        pi0_clipped = np.clip(pi0_loc[None, :], 1e-12, 1.0 - 1e-12)
-        pi1_clipped = np.clip(pi1_loc[None, :], 1e-12, 1.0 - 1e-12)
-        log_pi0 = np.log(pi0_clipped)
-        log_1m_pi0 = np.log1p(-pi0_clipped)
-        log_pi1 = np.log(pi1_clipped)
-        log_1m_pi1 = np.log1p(-pi1_clipped)
+        eta = a_loc[None, :] * abilities[:, None] - difficulties[None, :]
+        a_theta_np = a_loc[None, :] * abilities[:, None]
+        o_np = params["loc_o"][None, :]
+        alpha = np.maximum(np.exp((eta + o_np) / 2.0), _EPS)
+        beta_param = np.maximum(np.exp((-eta + o_np) / 2.0), _EPS)
+        z0 = g0_loc[None, :] - a_theta_np
+        z1 = g1_loc[None, :] - a_theta_np
+        log_p_zero = _log_sigmoid_np(z0)
+        log_p_one = _log_sigmoid_np(-z1)
+        log_ratio = np.minimum(
+            _log_sigmoid_np(z0) - _log_sigmoid_np(z1), _LOG_RATIO_CAP
+        )
+        log_p_cont = _log_sigmoid_np(z1) + _log1mexp_np(log_ratio)
         beta_log_pdf = (
             (alpha - 1.0) * np.log(clipped)
             + (beta_param - 1.0) * np.log(1.0 - clipped)
@@ -328,34 +365,26 @@ class BetaIrt(VariationalIRT):
         )
         is_cont_np = 1.0 - is_zero_np - is_one_np
         log_lik = (
-            is_zero_np * log_pi0
-            + is_one_np * (log_1m_pi0 + log_pi1)
-            + is_cont_np * (log_1m_pi0 + log_1m_pi1 + beta_log_pdf)
+            is_zero_np * log_p_zero
+            + is_one_np * log_p_one
+            + is_cont_np * (log_p_cont + beta_log_pdf)
         )
         best_loss = -float((log_lik * mask_np).sum())
 
-        # Surface the per-item phi posterior on IRTResult.precision.
-        precision = phi_loc.astype(np.float32)
-        precision_uncertainty = phi_scale.astype(np.float32)
-
-        # pi0 / pi1 are surfaced as length-N arrays on the typed result.
-        pi0_loc_out = pi0_loc.astype(np.float32)
-        pi0_scale_out = pi0_scale.astype(np.float32)
-        pi1_loc_out = pi1_loc.astype(np.float32)
-        pi1_scale_out = pi1_scale.astype(np.float32)
-
-        return BetaIrtResult(
+        return BetaIrtPosteriorSummary(
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),
             difficulties=difficulties.astype(np.float32),
             score_uncertainty=ability_std[order].astype(np.float32),
             difficulty_uncertainty=difficulty_std.astype(np.float32),
-            precision=precision,
-            precision_uncertainty=precision_uncertainty,
+            discriminations=a_loc.astype(np.float32),
+            discrimination_uncertainty=a_scale.astype(np.float32),
+            precision=precision.astype(np.float32),
+            precision_uncertainty=precision_uncertainty.astype(np.float32),
+            g0_loc=g0_loc.astype(np.float32),
+            g0_scale=g0_scale.astype(np.float32),
+            g1_loc=g1_loc.astype(np.float32),
+            g1_scale=g1_scale.astype(np.float32),
             best_loss=best_loss,
-            pi0_loc=pi0_loc_out,
-            pi0_scale=pi0_scale_out,
-            pi1_loc=pi1_loc_out,
-            pi1_scale=pi1_scale_out,
         )

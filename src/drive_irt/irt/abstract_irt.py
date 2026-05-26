@@ -17,11 +17,13 @@ log = logging.getLogger(__name__)
 
 
 @dataclass
-class IRTResult:
-    """Output of an IRT algorithm; round-trips to a directory of CSVs via save / load.
+class PosteriorSummary:
+    """Point estimates and stds summarising the posterior over IRT parameters.
 
-    Subjects are sorted best-first; items keep the order passed to fit. Subclasses add
-    extra params (precision, pi0, pi1, ...) by extending save and _base_kwargs.
+    Round-trips to a directory of CSVs via save / load. Subjects are sorted
+    best-first; items keep the order passed to fit. Subclasses add extra
+    params (precision, g0, g1, ...) by extending save and _base_kwargs, and
+    override ``posterior_predictive`` to plug in the algorithm's link function.
 
     Attributes:
         subject_ids: Subject identifiers, sorted best-first.
@@ -123,18 +125,33 @@ class IRTResult:
         }
 
     @classmethod
-    def load(cls, directory: Path) -> IRTResult:
-        """Reconstruct an IRTResult from the files written by save().
+    def load(cls, directory: Path) -> PosteriorSummary:
+        """Reconstruct a PosteriorSummary from the files written by save().
 
-        Subclass-aware: BetaIrtResult.load(dir) returns a populated BetaIrtResult.
+        Subclass-aware: BetaIrtPosteriorSummary.load(dir) returns a populated
+        BetaIrtPosteriorSummary. Calling the base PosteriorSummary.load yields
+        a generic summary whose ``posterior_predictive`` raises
+        NotImplementedError; load via the algorithm's subclass to access it.
         """
         return cls(**cls._base_kwargs(directory))
+
+    def posterior_predictive(self) -> jt.Float[npt.NDArray, "S N"]:
+        """Posterior-predictive mean E[X | data] for each (subject, item) cell.
+
+        Returns a [S, N] array aligned with (subject_ids, item_ids). The base
+        class has no link function and raises NotImplementedError; subclasses
+        returned by concrete IRT algorithms override this method.
+        """
+        raise NotImplementedError(
+            f"posterior_predictive is not defined on {type(self).__name__}; "
+            "load or fit via the algorithm's subclass to access it"
+        )
 
 
 class IRTAlgorithm(ABC):
     """Base class for all IRT algorithms."""
 
-    RESULT_CLS: ClassVar[type[IRTResult]] = IRTResult
+    POSTERIOR_CLS: ClassVar[type[PosteriorSummary]] = PosteriorSummary
 
     @abstractmethod
     def fit(
@@ -142,7 +159,7 @@ class IRTAlgorithm(ABC):
         response_matrix: jt.Float[npt.NDArray, "S N"],
         subject_ids: list[str],
         item_ids: list[str],
-    ) -> IRTResult:
+    ) -> PosteriorSummary:
         """Fit the IRT model and return results sorted best-first.
 
         Args:

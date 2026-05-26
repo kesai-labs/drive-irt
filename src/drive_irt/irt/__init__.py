@@ -1,19 +1,21 @@
 from drive_irt.irt.abstract_irt import (
     IRTAlgorithm,
-    IRTResult,
+    PosteriorSummary,
 )
-from drive_irt.irt.average import Average
+from drive_irt.irt.average import Average, AveragePosteriorSummary
 from drive_irt.irt.beta_irt import (
     BetaIrt,
-    BetaIrtResult,
+    BetaIrtPosteriorSummary,
 )
-from drive_irt.irt.pl_irt import PLIrt
+from drive_irt.irt.pl_irt import PLIrt, PlIrtPosteriorSummary
 
 __all__ = [
     "IRTAlgorithm",
-    "IRTResult",
+    "PosteriorSummary",
     "Average",
+    "AveragePosteriorSummary",
     "BetaIrt",
-    "BetaIrtResult",
+    "BetaIrtPosteriorSummary",
     "PLIrt",
+    "PlIrtPosteriorSummary",
 ]

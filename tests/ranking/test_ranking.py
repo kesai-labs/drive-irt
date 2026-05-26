@@ -1,6 +1,6 @@
 """Tests for drive_irt.ranking.
 
-The end-to-end tests build IRTResult objects in memory and feed them straight
+The end-to-end tests build PosteriorSummary objects in memory and feed them straight
 to Ranking, exercising the align -> aggregate path without touching disk. The
 find_seed_dirs and Ranking.from_directory tests still write per-seed CSVs to a
 tmp_path to cover the directory-loading convenience path.
@@ -17,7 +17,7 @@ import pytest
 from omegaconf import OmegaConf
 
 import drive_irt
-from drive_irt.irt import IRTResult
+from drive_irt.irt import PosteriorSummary
 from drive_irt.ranking import Ranking, Uncertainty
 from drive_irt.ranking.help import (
     anchor_affine,
@@ -39,7 +39,7 @@ _RANKING_DEFAULTS: dict[str, Any] = {
 _RANKING_DEFAULTS["rank_spread_n_samples"] = 200
 
 
-def _ranking(results: list[IRTResult], **overrides: Any) -> Ranking:
+def _ranking(results: list[PosteriorSummary], **overrides: Any) -> Ranking:
     """Build a Ranking from ranking.yaml defaults plus per-test overrides.
 
     Constructs Ranking directly (not via Hydra instantiate) so __init__
@@ -54,9 +54,9 @@ def _result(
     item_difficulties: dict[str, float],
     score_std: dict[str, float] | None = None,
     diff_std: dict[str, float] | None = None,
-) -> IRTResult:
-    """Build a single-seed IRTResult from plain dicts."""
-    return IRTResult(
+) -> PosteriorSummary:
+    """Build a single-seed PosteriorSummary from plain dicts."""
+    return PosteriorSummary(
         subject_ids=list(subject_scores.keys()),
         scores=np.array(list(subject_scores.values()), dtype=np.float32),
         item_ids=list(item_difficulties.keys()),
@@ -74,7 +74,7 @@ def _result(
     )
 
 
-def _two_aligned_results() -> list[IRTResult]:
+def _two_aligned_results() -> list[PosteriorSummary]:
     """Two seeds whose subject scores are exactly affine to each other.
 
     Anchor seed: S0=-1, S1=0, S2=1 (theta units). Anchor affine to
@@ -283,7 +283,7 @@ def test_too_few_common_ids_between_seeds_raises():
 
 
 def test_empty_results_raises_valueerror():
-    with pytest.raises(ValueError, match="at least one IRTResult"):
+    with pytest.raises(ValueError, match="at least one PosteriorSummary"):
         _ranking([], anchor_low="a", anchor_high="b", uncertainty="seed")
 
 
