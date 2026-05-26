@@ -15,8 +15,8 @@ import pytest
 
 from drive_irt.irt.abstract_irt import IRTResult
 
-N_SUBJECTS = 4
-N_ITEMS = 8
+N_SUBJECTS = 8
+N_ITEMS = 16
 
 
 def _run_cli(run_dir: Path, overrides: list[str]) -> subprocess.CompletedProcess[str]:

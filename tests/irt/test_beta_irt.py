@@ -208,7 +208,6 @@ class TestBetaIrt:
         r = self._build().fit(rm, list(d.subject_ids), list(d.item_ids))
         theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
         rho, _ = spearmanr(theta, r.scores)
-        # Clean recovery hits rho > 0.95; allow a modest drop for missing data.
         assert rho > 0.90, f"BetaIrt with NaN recovery rho={rho:.4f} below 0.90"
 
     def test_all_nan_row_raises(self) -> None:

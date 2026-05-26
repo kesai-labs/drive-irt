@@ -157,8 +157,6 @@ class TestPLIrt:
         r = self._build(preset, epochs=800).fit(rm, d.subject_ids, d.item_ids)
         theta = gt_theta_aligned(r.subject_ids, d.metas_dict["ground_truth"]["theta"])
         rho, _ = spearmanr(theta, r.scores)
-        # Same dataset without NaN hits rho > 0.96; allow a modest drop for
-        # the missing-data noise.
         assert rho > 0.90, f"PLIrt({preset}) with NaN recovery rho={rho:.4f} below 0.90"
 
     @pytest.mark.parametrize("preset", _PRESETS)

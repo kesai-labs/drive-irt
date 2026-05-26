@@ -30,7 +30,14 @@ subject_ids = [f"model_{s}" for s in range(S)]   # length S
 item_ids = [f"scenario_{n}" for n in range(N)]   # length N
 ```
 
+### Partial observability
 
+If a subject was never evaluated on an item, encode that cell as `NaN`. Both `PLIrt` and
+`BetaIrt` treat NaN entries as missing observations: they contribute nothing to the
+likelihood, and sparsely-observed subjects (or items) come back with larger posterior
+uncertainty. The fit refuses to start when the data cannot identify the model. Every
+subject row and every item column must hold at least one non-NaN response, and the total
+number of observations must be at least the parameter count of the chosen model.
 
 ### Scoring
 
