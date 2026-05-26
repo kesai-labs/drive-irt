@@ -1,4 +1,10 @@
-"""Reusable variational latent building blocks for IRT guides."""
+"""Variational guides for IRT latents.
+
+Each guide owns the variational parameters q(z, ...) for a latent vector
+and composes a ``Prior`` from ``prior.py`` that defines log p.
+``sample_with_prior_reg`` returns reparameterised samples plus the
+per-particle ELBO term log p - log q.
+"""
 
 from __future__ import annotations
 
@@ -9,15 +15,24 @@ import torch
 import torch.distributions as D
 from torch import nn
 
+from drive_irt.irt.prior import NormalGammaPrior, NormalPrior
 
-class NormalGammaLatent(nn.Module):
-    """One latent vector under a Normal-Gamma hierarchical prior."""
+
+class NormalGammaGuide(nn.Module):
+    """Mean-field variational guide under a Normal-Gamma hierarchical prior.
+
+    Variational families:
+        q(z)  = Normal(loc, scale)
+        q(mu) = Normal(loc_mu, scale_mu)
+        q(u)  = Gamma(concentration, rate)
+    """
 
     def __init__(
         self,
         size: int,
         device: torch.device,
         scale_init: float = 1.0,
+        prior: NormalGammaPrior | None = None,
         prior_mu_scale: float = 1.0e6,
     ) -> None:
         """Register the mean-field guide parameters for one latent vector.
@@ -26,11 +41,13 @@ class NormalGammaLatent(nn.Module):
             size: Number of latent entries (e.g. subjects for theta, items for b).
             device: Torch device the parameters live on.
             scale_init: Initial posterior std of each latent entry.
-            prior_mu_scale: Std of the Normal hyperprior on the population mean mu.
+            prior: Prior to evaluate log p against. Defaults to
+                ``NormalGammaPrior(prior_mu_scale)``.
+            prior_mu_scale: Used only when ``prior`` is None.
         """
         super().__init__()
         self.size = size
-        self.prior_mu_scale = prior_mu_scale
+        self.prior = prior if prior is not None else NormalGammaPrior(prior_mu_scale)
 
         # Mean-field guide on the latent vector: q(z) = Normal(loc, scale).
         self.loc = nn.Parameter(torch.zeros(size, device=device))
@@ -90,28 +107,22 @@ class NormalGammaLatent(nn.Module):
         z = q_z.rsample((num_particles,))  # [P, size]
 
         log_q = q_mu.log_prob(mu) + q_u.log_prob(u) + q_z.log_prob(z).sum(dim=-1)
-
-        zero = torch.zeros((), device=z.device)
-        one = torch.ones((), device=z.device)
-        prior_mu = D.Normal(zero, zero + self.prior_mu_scale)
-        prior_u = D.Gamma(one, one)
-        prior_z = D.Normal(mu.unsqueeze(-1), (1.0 / u).unsqueeze(-1))
-        log_p = (
-            prior_mu.log_prob(mu)
-            + prior_u.log_prob(u)
-            + prior_z.log_prob(z).sum(dim=-1)
-        )
+        log_p = self.prior.log_prob(z, mu=mu, u=u)
         return z, log_p - log_q
 
 
-class MeanFieldNormalLatent(nn.Module):
-    """One latent vector under a vague Normal prior with a mean-field guide."""
+class MeanFieldNormalGuide(nn.Module):
+    """Mean-field variational guide under a vague fixed Normal prior.
+
+    q(z) = Normal(loc, scale); prior is ``NormalPrior(prior_scale)``.
+    """
 
     def __init__(
         self,
         size: int,
         device: torch.device,
         scale_init: float = 1.0,
+        prior: NormalPrior | None = None,
         prior_scale: float = 1.0,
     ) -> None:
         """Register the mean-field guide parameters for one latent vector.
@@ -120,11 +131,13 @@ class MeanFieldNormalLatent(nn.Module):
             size: Number of latent entries.
             device: Torch device the parameters live on.
             scale_init: Initial posterior std of each latent entry.
-            prior_scale: Std of the fixed Normal(0, prior_scale) prior.
+            prior: Prior to evaluate log p against. Defaults to
+                ``NormalPrior(prior_scale)``.
+            prior_scale: Used only when ``prior`` is None.
         """
         super().__init__()
         self.size = size
-        self.prior_scale = prior_scale
+        self.prior = prior if prior is not None else NormalPrior(prior_scale)
         self.loc = nn.Parameter(torch.zeros(size, device=device))
         self._log_scale = nn.Parameter(
             torch.full((size,), math.log(scale_init), device=device)
@@ -155,6 +168,5 @@ class MeanFieldNormalLatent(nn.Module):
         q_z = D.Normal(self.loc, self.scale)
         z = q_z.rsample((num_particles,))  # [P, size]
         log_q = q_z.log_prob(z).sum(dim=-1)
-        zero = torch.zeros((), device=z.device)
-        log_p = D.Normal(zero, zero + self.prior_scale).log_prob(z).sum(dim=-1)
+        log_p = self.prior.log_prob(z)
         return z, log_p - log_q

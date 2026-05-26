@@ -103,7 +103,7 @@ class TestBetaIrt:
 
     def test_per_item_discrimination_populated(self) -> None:
         # 2PL: discriminations a_i = exp(loc_log_a) ride on the base
-        # IRTResult.discriminations slot; positive by construction.
+        # PosteriorSummary.discriminations slot; positive by construction.
         r, _, _, _ = self._fit_small()
         assert r.discriminations is not None
         assert r.discriminations.shape == (25,)

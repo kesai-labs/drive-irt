@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from drive_irt.irt.abstract_irt import IRTResult
+from drive_irt.irt.abstract_irt import PosteriorSummary
 
 N_SUBJECTS = 8
 N_ITEMS = 16
@@ -81,10 +81,10 @@ def test_cli_writes_expected_files(
     if expects_loss:
         assert (tmp_path / "loss.txt").exists()
 
-    # Round-trip: the saved CSVs must reload via IRTResult.load and
+    # Round-trip: the saved CSVs must reload via PosteriorSummary.load and
     # carry the full set of subject / item ids the synthetic dataset
     # produced (subject_0..subject_{N-1}, item_0..item_{N-1}).
-    loaded = IRTResult.load(tmp_path)
+    loaded = PosteriorSummary.load(tmp_path)
     assert len(loaded.subject_ids) == N_SUBJECTS
     assert len(loaded.item_ids) == N_ITEMS
     assert set(loaded.subject_ids) == {f"subject_{i}" for i in range(N_SUBJECTS)}
@@ -119,7 +119,7 @@ def test_cli_navhard_writes_expected_files(
 
     Subject / item counts come from the per-scene CSVs and metadata
     checked into the repo, so we only assert non-emptiness and that
-    saved CSV shapes round-trip via IRTResult.load.
+    saved CSV shapes round-trip via PosteriorSummary.load.
     """
     result = _run_cli(
         run_dir=tmp_path,
@@ -137,7 +137,7 @@ def test_cli_navhard_writes_expected_files(
     if expects_loss:
         assert (tmp_path / "loss.txt").exists()
 
-    loaded = IRTResult.load(tmp_path)
+    loaded = PosteriorSummary.load(tmp_path)
     n_subjects = len(loaded.subject_ids)
     n_items = len(loaded.item_ids)
     assert n_subjects > 0

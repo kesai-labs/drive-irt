@@ -16,13 +16,13 @@ from scipy.special import betaln, expit
 from torch import nn
 
 from drive_irt.common.help import set_seed
-from drive_irt.irt.abstract_irt import IRTResult, VariationalIRT
-from drive_irt.irt.variational import MeanFieldNormalLatent, NormalGammaLatent
+from drive_irt.irt.abstract_irt import PosteriorSummary, VariationalIRT
+from drive_irt.irt.guide import MeanFieldNormalGuide, NormalGammaGuide
 
 
 @dataclass
-class BetaIrtResult(IRTResult):
-    """Output of the Molenaar (2022) zero-and-one-inflated Beta-IRT model.
+class BetaIrtPosteriorSummary(PosteriorSummary):
+    """Posterior summary for the Molenaar (2022) zero-and-one-inflated Beta-IRT model.
 
     Extras:
         precision: per-item exp(o_i / 2), the natural-scale dispersion o'_i.
@@ -37,6 +37,30 @@ class BetaIrtResult(IRTResult):
     g0_scale: jt.Float[npt.NDArray, " N"] | None = None
     g1_loc: jt.Float[npt.NDArray, " N"] | None = None
     g1_scale: jt.Float[npt.NDArray, " N"] | None = None
+
+    def posterior_predictive(self) -> jt.Float[npt.NDArray, "S N"]:
+        """Posterior-predictive mean E[X | s, n] at fitted means, shape [S, N].
+
+        Decomposes the GRM zero/one inflation and the Beta continuous mass:
+            E[X | s, n] = p_one_sn + (1 - p_zero_sn - p_one_sn) * sigmoid(eta_sn),
+        where eta = a*theta - b and the continuous Beta mean
+        alpha / (alpha + beta) simplifies to sigmoid(eta) under the Molenaar
+        parameterisation (precision o cancels).
+        """
+        assert self.discriminations is not None, (
+            "BetaIrtPosteriorSummary.posterior_predictive needs discriminations"
+        )
+        assert self.g0_loc is not None and self.g1_loc is not None, (
+            "BetaIrtPosteriorSummary.posterior_predictive needs g0_loc and g1_loc"
+        )
+        a_theta = self.discriminations[None, :] * self.scores[:, None]  # [S, N]
+        eta = a_theta - self.difficulties[None, :]  # [S, N]
+        p_zero = expit(self.g0_loc[None, :] - a_theta)
+        p_one = expit(a_theta - self.g1_loc[None, :])
+        # p_zero + p_one <= 1 by construction (g1 > g0), but clip defensively
+        # in case rounding from disk reintroduces a tiny overshoot.
+        p_cont = np.clip(1.0 - p_zero - p_one, 0.0, 1.0)
+        return (p_one + p_cont * expit(eta)).astype(np.float32)
 
     def save(self, directory: Path) -> None:
         super().save(directory)
@@ -141,12 +165,12 @@ class _BetaGuide(nn.Module):
         self.eps = eps
         S, N = data.shape
         dev = data.device
-        self.ability = NormalGammaLatent(S, dev)
-        self.difficulty = NormalGammaLatent(N, dev)
-        self.log_a = MeanFieldNormalLatent(N, dev, scale_init=0.1)
-        self.o = MeanFieldNormalLatent(N, dev, scale_init=0.1)
-        self.g0 = MeanFieldNormalLatent(N, dev, scale_init=0.1)
-        self.g1_raw = MeanFieldNormalLatent(N, dev, scale_init=0.1)
+        self.ability = NormalGammaGuide(S, dev)
+        self.difficulty = NormalGammaGuide(N, dev)
+        self.log_a = MeanFieldNormalGuide(N, dev, scale_init=0.1)
+        self.o = MeanFieldNormalGuide(N, dev, scale_init=0.1)
+        self.g0 = MeanFieldNormalGuide(N, dev, scale_init=0.1)
+        self.g1_raw = MeanFieldNormalGuide(N, dev, scale_init=0.1)
 
     def negative_elbo(self, num_particles: int) -> jt.Float[torch.Tensor, ""]:
         abilities, prior_reg_ability = self.ability.sample_with_prior_reg(num_particles)
@@ -220,7 +244,7 @@ class BetaIrt(VariationalIRT):
     P(X=1|theta) = sigmoid(a*theta - g1), with g1 > g0.
     """
 
-    RESULT_CLS = BetaIrtResult
+    POSTERIOR_CLS = BetaIrtPosteriorSummary
 
     def __init__(
         self,
@@ -251,7 +275,7 @@ class BetaIrt(VariationalIRT):
         response_matrix: jt.Float[npt.NDArray, "S N"],
         subject_ids: list[str],
         item_ids: list[str],
-    ) -> BetaIrtResult:
+    ) -> BetaIrtPosteriorSummary:
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
             f"({len(subject_ids)}, {len(item_ids)})"
@@ -347,7 +371,7 @@ class BetaIrt(VariationalIRT):
         )
         best_loss = -float((log_lik * mask_np).sum())
 
-        return BetaIrtResult(
+        return BetaIrtPosteriorSummary(
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),

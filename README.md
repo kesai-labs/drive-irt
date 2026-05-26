@@ -48,6 +48,8 @@ res.difficulties       # per-item difficulty b, same order as item_ids
 res.discriminations    # per-item slope a (None for 1PL)
 res.score_uncertainty  # posterior std of ability
 res.difficulty_uncertainty # posterior std of difficulty
+
+res.posterior_predictive()  # E[X|s,n] at the posterior means, shape (S, N)
 ```
 
 For a continuous matrix in `[0, 1]`, choose Beta-IRT.
@@ -66,13 +68,13 @@ bres.pi1_loc       # per-item P(exact 1) inflation spike
 
 ### Ranking
 
-Fit multiple seeds and aggregate one `IRTResult` per seed onto a shared scale, ranking subjects and items.
+Fit multiple seeds and aggregate one `PosteriorSummary` per seed onto a shared scale, ranking subjects and items.
 Two anchor subjects pin the scale.
 
 ```python
 from drive_irt.ranking import Ranking
 
-# One IRTResult per seed; results[0] is the anchor.
+# One PosteriorSummary per seed; results[0] is the anchor.
 results = [PLIrt(fix_discrimination=False, seed=s).fit(binary, subject_ids, item_ids) for s in range(5)]
 
 board = Ranking(

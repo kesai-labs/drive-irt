@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import jaxtyping as jt
 import numpy as np
 import numpy.typing as npt
@@ -9,8 +11,26 @@ from scipy.special import expit
 from torch import nn
 
 from drive_irt.common.help import set_seed
-from drive_irt.irt.abstract_irt import IRTResult, VariationalIRT
-from drive_irt.irt.variational import NormalGammaLatent
+from drive_irt.irt.abstract_irt import PosteriorSummary, VariationalIRT
+from drive_irt.irt.guide import NormalGammaGuide
+
+
+@dataclass
+class PlIrtPosteriorSummary(PosteriorSummary):
+    """Posterior summary for the 1PL/2PL IRT model.
+
+    Predictive: P(X=1 | s, n) = sigmoid(a_n * (theta_s - b_n)) at the posterior
+    means. ``discriminations`` is None for 1PL (a_n = 1 implied).
+    """
+
+    def posterior_predictive(self) -> jt.Float[npt.NDArray, "S N"]:
+        """Posterior-predictive mean P(X=1) at fitted means, shape [S, N]."""
+        delta = self.scores[:, None] - self.difficulties[None, :]  # [S, N]
+        if self.discriminations is None:
+            logits = delta
+        else:
+            logits = self.discriminations[None, :] * delta
+        return expit(logits).astype(np.float32)
 
 
 class _PLGuide(nn.Module):
@@ -37,11 +57,11 @@ class _PLGuide(nn.Module):
         self.data = torch.nan_to_num(data, nan=0.0)
         S, N = data.shape
         dev = data.device
-        self.ability = NormalGammaLatent(S, dev)
-        self.difficulty = NormalGammaLatent(N, dev)
+        self.ability = NormalGammaGuide(S, dev)
+        self.difficulty = NormalGammaGuide(N, dev)
         # 2PL adds a per-item discrimination, sampled in log space.
         self.discrimination = (
-            None if fix_discrimination else NormalGammaLatent(N, dev, scale_init=0.1)
+            None if fix_discrimination else NormalGammaGuide(N, dev, scale_init=0.1)
         )
 
     def negative_elbo(self, num_particles: int) -> jt.Float[torch.Tensor, ""]:
@@ -91,6 +111,8 @@ class PLIrt(VariationalIRT):
     fix_discrimination=False learns a per-item a_n (2PL).
     """
 
+    POSTERIOR_CLS = PlIrtPosteriorSummary
+
     def __init__(
         self,
         epochs: int = 1000,
@@ -138,7 +160,7 @@ class PLIrt(VariationalIRT):
         response_matrix: jt.Float[npt.NDArray, "S N"],
         subject_ids: list[str],
         item_ids: list[str],
-    ) -> IRTResult:
+    ) -> PlIrtPosteriorSummary:
         """Fit and rank subjects best-first by latent ability."""
         assert response_matrix.shape == (len(subject_ids), len(item_ids)), (
             f"response_matrix shape {response_matrix.shape} does not match "
@@ -214,7 +236,7 @@ class PLIrt(VariationalIRT):
             np.log(1 - prob + 1e-12),
         )
 
-        return IRTResult(
+        return PlIrtPosteriorSummary(
             subject_ids=[subject_ids[i] for i in order],
             scores=abilities[order],
             item_ids=list(item_ids),
