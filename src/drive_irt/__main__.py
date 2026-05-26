@@ -59,8 +59,8 @@ def main(cfg: DictConfig) -> None:
             print(f"{rank:3d}. {sid}  ({score:.4f})")
 
     # The result subclass owns persistence: ranking.csv + item_params.csv
-    # for every algorithm, plus algo-specific extras (loss.txt, phi.txt,
-    # gamma.txt, pi0.csv, pi1.csv) for the IRT family.
+    # for every algorithm, plus algo-specific extras (loss.txt, precision.csv,
+    # g0.csv, g1.csv) for the IRT family.
     result.save(output_dir)
     (output_dir / "walltime.txt").write_text(f"{walltime_s:.6f}\n")
 

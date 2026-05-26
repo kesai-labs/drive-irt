@@ -21,7 +21,7 @@ class IRTResult:
     """Output of an IRT algorithm; round-trips to a directory of CSVs via save / load.
 
     Subjects are sorted best-first; items keep the order passed to fit. Subclasses add
-    extra params (precision, pi0, pi1, ...) by extending save and _base_kwargs.
+    extra params (precision, g0, g1, ...) by extending save and _base_kwargs.
 
     Attributes:
         subject_ids: Subject identifiers, sorted best-first.

@@ -1,4 +1,4 @@
-"""Tests for ``drive_irt.irt.beta_irt`` (zero-and-one-inflated Beta-1PL)."""
+"""Tests for ``drive_irt.irt.beta_irt`` (Molenaar 2022 zero-and-one-inflated Beta-IRT)."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from tests.irt.helpers import (
 
 
 class TestBetaIrt:
-    """Zero-and-one-inflated Beta-1PL IRT: structural checks and recovery on CPU."""
+    """Molenaar zero-and-one-inflated Beta-IRT (2PL): structural checks and recovery on CPU."""
 
     @staticmethod
     def _build(**overrides: Any) -> BetaIrt:
@@ -90,10 +90,9 @@ class TestBetaIrt:
         r, _, _, _ = self._fit_small()
         assert np.isfinite(r.best_loss)
 
-    def test_per_item_phi_surfaced_as_precision(self) -> None:
-        # Per-item phi: the fitted posterior surfaces on the result as
-        # precision (Beta concentration, not a discrimination slope). phi
-        # is on the natural (post-exp) scale and must be strictly positive.
+    def test_per_item_dispersion_surfaced_as_precision(self) -> None:
+        # The natural-scale dispersion o'_i = exp(o_i / 2) rides on the
+        # result's ``precision`` field; positive by construction.
         r, _, _, _ = self._fit_small()
         assert r.precision is not None
         assert r.precision.shape == (25,)
@@ -101,24 +100,29 @@ class TestBetaIrt:
         assert r.precision_uncertainty is not None
         assert r.precision_uncertainty.shape == (25,)
         assert (r.precision_uncertainty > 0).all()
-        # discriminations slot stays empty for the 1PL Beta likelihood.
-        assert r.discriminations is None
-        assert r.discrimination_uncertainty is None
 
-    def test_per_item_pi0_pi1_surfaced_on_result(self) -> None:
-        # pi0 and pi1 always ride on the result as length-N probability
-        # arrays in (0, 1).
+    def test_per_item_discrimination_populated(self) -> None:
+        # 2PL: discriminations a_i = exp(loc_log_a) ride on the base
+        # IRTResult.discriminations slot; positive by construction.
         r, _, _, _ = self._fit_small()
-        assert r.pi0_loc.shape == (25,)
-        assert (r.pi0_loc > 0).all()
-        assert (r.pi0_loc < 1).all()
-        assert r.pi0_scale.shape == (25,)
-        assert (r.pi0_scale > 0).all()
-        assert r.pi1_loc.shape == (25,)
-        assert (r.pi1_loc > 0).all()
-        assert (r.pi1_loc < 1).all()
-        assert r.pi1_scale.shape == (25,)
-        assert (r.pi1_scale > 0).all()
+        assert r.discriminations is not None
+        assert r.discriminations.shape == (25,)
+        assert (r.discriminations > 0).all()
+        assert r.discrimination_uncertainty is not None
+        assert r.discrimination_uncertainty.shape == (25,)
+        assert (r.discrimination_uncertainty > 0).all()
+
+    def test_per_item_g0_g1_surfaced_on_result(self) -> None:
+        # GRM inflation thresholds: signed reals on the logit scale, with
+        # g1 > g0 enforced by the g1 = g0 + softplus(g1_raw) parameterization.
+        r, _, _, _ = self._fit_small()
+        assert r.g0_loc.shape == (25,)
+        assert r.g0_scale.shape == (25,)
+        assert (r.g0_scale > 0).all()
+        assert r.g1_loc.shape == (25,)
+        assert r.g1_scale.shape == (25,)
+        assert (r.g1_scale > 0).all()
+        assert (r.g1_loc > r.g0_loc).all()
 
     def test_recovers_synthetic_ability_ranking_clean(self) -> None:
         """Recovery on a clean Beta-1PL synthetic (no inflation).
@@ -229,8 +233,8 @@ class TestBetaIrt:
             self._build(epochs=10).fit(rm, sids, iids)
 
     def test_too_few_observations_raises(self) -> None:
-        """n_obs < S + 4N (Beta-1PL parameter count) must raise."""
-        # 4x4: 4N + S = 20 params; a 4-cell diagonal (every row, every col)
+        """n_obs < S + 5N (Molenaar Beta-IRT parameter count) must raise."""
+        # 4x4: 5N + S = 24 params; a 4-cell diagonal (every row, every col)
         # has 4 observations and clears the row/col guards but not n_params.
         rm, sids, iids = self._inflated_matrix(
             seed=0, n_subjects=4, n_items=4, zero_frac=0.0, one_frac=0.0
