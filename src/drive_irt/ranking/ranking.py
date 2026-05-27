@@ -11,6 +11,7 @@ from drive_irt.ranking.help import (
     aggregate,
     anchor_affine,
     find_seed_dirs,
+    fit_per_seed_affines,
 )
 
 
@@ -111,12 +112,22 @@ class Ranking:
             )
         a0_subj, b0_subj = anchor_affine(theta_low, theta_high, elo_low, elo_high)
 
+        # Abilities and difficulties live in the same logit space (P = σ(α·(θ-b))),
+        # so the same per-seed affine that maps abilities onto the anchor scale
+        # also maps difficulties. Fit once from subjects and reuse for items.
+        per_seed_affines = fit_per_seed_affines(
+            frames=subj_frames,
+            id_col="subject_id",
+            value_col="score",
+            anchor_affine=(a0_subj, b0_subj),
+        )
+
         self.subjects = aggregate(
             frames=subj_frames,
             id_col="subject_id",
             value_col="score",
             std_col="score_std",
-            anchor_affine=(a0_subj, b0_subj),
+            per_seed_affines=per_seed_affines,
             rank_lo_quantile=rank_lo_quantile,
             rank_hi_quantile=rank_hi_quantile,
             uncertainty=uncertainty,
@@ -127,7 +138,7 @@ class Ranking:
             id_col="item_id",
             value_col="difficulty",
             std_col="difficulty_std",
-            anchor_affine=(1.0, 0.0),
+            per_seed_affines=per_seed_affines,
             rank_lo_quantile=rank_lo_quantile,
             rank_hi_quantile=rank_hi_quantile,
             uncertainty=uncertainty,

@@ -287,6 +287,34 @@ def test_empty_results_raises_valueerror():
         _ranking([], anchor_low="a", anchor_high="b", uncertainty="seed")
 
 
+def test_items_use_subject_derived_affine():
+    """Difficulties live in the same space as abilities, so the per-seed
+    affine fit on subjects should map items onto the anchor scale too, with no
+    independent fit on items.
+
+    Anchor seed: subjects S0=-1, S1=0, S2=1 with anchor mapping (a=300, b=1300)
+    sends abilities to (1000, 1300, 1600). Items R0=-0.5, R1=0.5 then map to
+    (1150, 1450). Seed 1 is y=2x+3 of both subjects AND items; its fitted
+    subject affine (a=150, b=850) applied to items {R0=2, R1=4} also gives
+    (1150, 1450), so seed-only std on items must be zero.
+    """
+    results = [
+        _result(
+            subject_scores={"S0": -1.0, "S1": 0.0, "S2": 1.0},
+            item_difficulties={"R0": -0.5, "R1": 0.5},
+        ),
+        _result(
+            subject_scores={"S0": 1.0, "S1": 3.0, "S2": 5.0},
+            item_difficulties={"R0": 2.0, "R1": 4.0},
+        ),
+    ]
+    board = _ranking(results, anchor_low="S0", anchor_high="S2", uncertainty="seed")
+    items = board.items.set_index("item_id")
+    assert items.loc["R0", "difficulty"] == pytest.approx(1150.0)
+    assert items.loc["R1", "difficulty"] == pytest.approx(1450.0)
+    assert items["difficulty_std"].max() == pytest.approx(0.0, abs=1e-6)
+
+
 def test_subjects_and_items_sorted_best_first_with_contiguous_ranks():
     board = _ranking(
         _two_aligned_results(), anchor_low="S0", anchor_high="S2", uncertainty="seed"
