@@ -87,6 +87,25 @@ board.subjects  # pd.DataFrame: subject_id, score, score_std, rank, rank_lo, ran
 board.items     # pd.DataFrame: item_id, difficulty, difficulty_std, rank, rank_lo, rank_hi
 ```
 
+### Hyperparameter tuning
+
+Defaults work for small leaderboards. For larger matrices or noisier signals the most
+useful knobs to turn *up* are:
+
+```python
+PLIrt(
+    epochs=2000,        # more SVI steps; the default is intentionally cheap
+    num_particles=32,   # more ELBO Monte-Carlo samples; reduces gradient noise
+    lr=0.05,            # try lowering if loss oscillates; raising if convergence is slow
+).fit(...)
+```
+
+Same knobs on `BetaIrt`. Watch `best_loss` and the loss curve printed every
+`log_every` steps: if it has not flattened, increase `epochs`; if the curve
+is very jagged, lower `lr` or raise `num_particles`. `seed` is the cheapest
+sanity check: re-fit with two or three seeds and confirm the ranking is
+stable.
+
 ## Tutorials
 
 Two end-to-end notebooks under [tutorials/](tutorials/):

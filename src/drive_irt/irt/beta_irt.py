@@ -156,6 +156,7 @@ class _BetaGuide(nn.Module):
         is_one: jt.Float[torch.Tensor, "S N"],
         mask: jt.Float[torch.Tensor, "S N"],
         eps: float,
+        fix_discrimination: bool,
     ) -> None:
         super().__init__()
         self.data = data
@@ -167,7 +168,9 @@ class _BetaGuide(nn.Module):
         dev = data.device
         self.ability = NormalGammaGuide(S, dev)
         self.difficulty = NormalGammaGuide(N, dev)
-        self.log_a = MeanFieldNormalGuide(N, dev, scale_init=0.1)
+        self.log_a = (
+            None if fix_discrimination else MeanFieldNormalGuide(N, dev, scale_init=0.1)
+        )
         self.o = MeanFieldNormalGuide(N, dev, scale_init=0.1)
         self.g0 = MeanFieldNormalGuide(N, dev, scale_init=0.1)
         self.g1_raw = MeanFieldNormalGuide(N, dev, scale_init=0.1)
@@ -177,13 +180,17 @@ class _BetaGuide(nn.Module):
         difficulties, prior_reg_difficulty = self.difficulty.sample_with_prior_reg(
             num_particles
         )
-        log_a, prior_reg_log_a = self.log_a.sample_with_prior_reg(num_particles)
         o, prior_reg_o = self.o.sample_with_prior_reg(num_particles)
         g0, prior_reg_g0 = self.g0.sample_with_prior_reg(num_particles)
         g1_raw, prior_reg_g1 = self.g1_raw.sample_with_prior_reg(num_particles)
 
-        a = log_a.exp()
-        a_theta = a.unsqueeze(-2) * abilities.unsqueeze(-1)
+        if self.log_a is None:
+            # a_n == 1; broadcasting handles the [P, S, 1] vs [P, 1, N] mix.
+            a_theta = abilities.unsqueeze(-1)
+            prior_reg_log_a: torch.Tensor | float = 0.0
+        else:
+            log_a, prior_reg_log_a = self.log_a.sample_with_prior_reg(num_particles)
+            a_theta = log_a.exp().unsqueeze(-2) * abilities.unsqueeze(-1)
         eta = a_theta - difficulties.unsqueeze(-2)
 
         o_b = o.unsqueeze(-2)
@@ -219,13 +226,20 @@ class _BetaGuide(nn.Module):
         return -elbo.mean()
 
     def surfaced_params(self) -> dict[str, torch.Tensor]:
+        # log_a == None means a_n is held at 1; surface zeros so callers can
+        # uniformly compute a = exp(loc_log_a) = 1 with zero posterior spread.
+        if self.log_a is None:
+            zero = torch.zeros_like(self.difficulty.loc)
+            loc_log_a, scale_log_a = zero, zero
+        else:
+            loc_log_a, scale_log_a = self.log_a.loc, self.log_a.scale
         return {
             "loc_ability": self.ability.loc,
             "scale_ability": self.ability.scale,
             "loc_difficulty": self.difficulty.loc,
             "scale_difficulty": self.difficulty.scale,
-            "loc_log_a": self.log_a.loc,
-            "scale_log_a": self.log_a.scale,
+            "loc_log_a": loc_log_a,
+            "scale_log_a": scale_log_a,
             "loc_o": self.o.loc,
             "scale_o": self.o.scale,
             "loc_g0": self.g0.loc,
@@ -242,21 +256,25 @@ class BetaIrt(VariationalIRT):
     Inflation (GRM sharing a):
             P(X=0|theta) = sigmoid(g0 - a*theta),
     P(X=1|theta) = sigmoid(a*theta - g1), with g1 > g0.
+
+    fix_discrimination=True holds a_n = 1 for every item (1PL-style); False
+    learns a per-item a_n in log space (default, full Molenaar 2PL).
     """
 
     POSTERIOR_CLS = BetaIrtPosteriorSummary
 
     def __init__(
         self,
-        epochs: int = 1000,
+        epochs: int = 500,
         lr: float = 0.1,
         lr_decay: float = 0.975,
         log_every: int = 100,
         seed: int = 42,
         device: str = "cpu",
-        num_particles: int = 16,
+        num_particles: int = 8,
         clip_norm: float = 10.0,
         average_iterate_tail_percentage: float | None = 0.025,
+        fix_discrimination: bool = False,
     ) -> None:
         super().__init__(
             epochs=epochs,
@@ -269,6 +287,7 @@ class BetaIrt(VariationalIRT):
             clip_norm=clip_norm,
             average_iterate_tail_percentage=average_iterate_tail_percentage,
         )
+        self.fix_discrimination = fix_discrimination
 
     def fit(
         self,
@@ -294,9 +313,9 @@ class BetaIrt(VariationalIRT):
             "every item (column) must have at least one non-NaN response; "
             "drop empty items before fitting"
         )
-        # S + 5N: theta + (b, log_a, o, g0, g1_raw) per item.
+        # Per item: b, o, g0, g1_raw, plus log_a unless held at 1.
         S, N = response_matrix.shape
-        n_params = S + 5 * N
+        n_params = S + (4 if self.fix_discrimination else 5) * N
         n_obs = int(observed.sum())
         assert n_obs >= n_params, (
             f"too few observations ({n_obs}) for the model size ({n_params} "
@@ -319,8 +338,9 @@ class BetaIrt(VariationalIRT):
         is_one = torch.tensor(is_one_np, dtype=torch.float32, device=dev)
         mask = torch.tensor(mask_np, dtype=torch.float32, device=dev)
 
-        guide = _BetaGuide(data, is_zero, is_one, mask, _EPS)
-        params = self._fit_svi(guide, "Beta IRT")
+        guide = _BetaGuide(data, is_zero, is_one, mask, _EPS, self.fix_discrimination)
+        label = "Beta IRT (1PL)" if self.fix_discrimination else "Beta IRT (2PL)"
+        params = self._fit_svi(guide, label)
 
         abilities = params["loc_ability"]
         ability_std = params["scale_ability"]
