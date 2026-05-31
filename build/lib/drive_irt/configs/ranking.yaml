@@ -1,0 +1,15 @@
+# Ranking takes a list of IRTResult; from_directory loads one per seed subdir
+# (each with ranking.csv + item_params.csv) and forwards the rest of the args.
+_target_: drive_irt.ranking.Ranking.from_directory
+directory: ???
+anchor_low: ???
+anchor_high: ???
+elo_low: 1000.0
+elo_high: 1600.0
+rank_lo_quantile: 0.025
+rank_hi_quantile: 0.975
+uncertainty: total
+# Monte-Carlo draws per subject for the rank band: each draw samples
+# N(score, score_std**2) and ranks within the draw, then rank_lo / rank_hi
+# are read off at the quantiles above.
+rank_spread_n_samples: 10000

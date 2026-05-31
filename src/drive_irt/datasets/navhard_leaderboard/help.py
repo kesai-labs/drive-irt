@@ -5,9 +5,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-import jaxtyping as jt
-import numpy as np
-import numpy.typing as npt
 import pandas as pd
 
 BUNDLE_DIR = Path(__file__).resolve().parent
@@ -82,41 +79,6 @@ def load_bundled_submissions(
             )
         )
     return submissions
-
-
-def max_entropy_threshold_sweep(
-    response_matrix: jt.Float[npt.NDArray, "S N"],
-    n_candidates: int = 101,
-) -> tuple[jt.Float[npt.NDArray, " K"], jt.Float[npt.NDArray, " K"]]:
-    """Mean per-item Bernoulli entropy for a grid of candidate thresholds.
-
-    For each tau, binarize as score >= tau and average H(p_n) over items (p_n = pass rate);
-    candidates span [min, max] of the matrix. Returns (taus, entropies).
-    """
-    # Build the candidate grid spanning the full score range.
-    lo = float(response_matrix.min())
-    hi = float(response_matrix.max())
-    taus = np.linspace(lo, hi, n_candidates, dtype=np.float32)
-
-    entropies = np.empty(n_candidates, dtype=np.float32)
-    for i, tau in enumerate(taus):
-        # p_n = pass rate for item n at threshold tau.
-        p = (response_matrix >= tau).mean(axis=0)
-        # Suppress the log(0) warning for items with p in {0, 1}; the
-        # resulting NaNs are zeroed out below since 0 log 0 := 0.
-        with np.errstate(divide="ignore", invalid="ignore"):
-            h = -(p * np.log(p) + (1 - p) * np.log(1 - p))
-        entropies[i] = float(np.nan_to_num(h, nan=0.0).mean())
-    return taus, entropies
-
-
-def max_entropy_threshold(
-    response_matrix: jt.Float[npt.NDArray, "S N"],
-    n_candidates: int = 101,
-) -> float:
-    """Pick the threshold maximizing mean per-item Bernoulli entropy (most informative split)."""
-    taus, entropies = max_entropy_threshold_sweep(response_matrix, n_candidates)
-    return float(taus[int(np.argmax(entropies))])
 
 
 def _dedup_submissions(submissions: list[Submission]) -> list[Submission]:
