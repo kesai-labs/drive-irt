@@ -47,6 +47,17 @@ class PosteriorSummary:
     discrimination_uncertainty: jt.Float[npt.NDArray, " N"] | None = None
     best_loss: float | None = None
 
+    def __post_init__(self) -> None:
+        # Discriminations come from exp(...) in every 2PL-style fit, so they
+        # must be strictly positive. A non-positive value signals a fitting or
+        # serialization bug (e.g. discrimination written on the log scale).
+        if self.discriminations is not None:
+            min_disc = float(np.min(self.discriminations))
+            assert min_disc > 0.0, (
+                f"discriminations must be strictly positive after fitting, "
+                f"got min={min_disc}"
+            )
+
     def save(self, directory: Path) -> None:
         """Write the result to ranking.csv, item_params.csv, and loss.txt.
 
@@ -178,13 +189,13 @@ class VariationalIRT(IRTAlgorithm):
 
     def __init__(
         self,
-        epochs: int = 1000,
+        epochs: int = 500,
         lr: float = 0.1,
         lr_decay: float = 0.995,
         log_every: int = 100,
         seed: int = 42,
         device: str = "cpu",
-        num_particles: int = 16,
+        num_particles: int = 8,
         clip_norm: float = 10.0,
         average_iterate_tail_percentage: float | None = 0.025,
     ) -> None:

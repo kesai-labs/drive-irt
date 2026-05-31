@@ -47,6 +47,42 @@ def find_seed_dirs(directory: Path) -> list[Path]:
     return candidates
 
 
+def fit_per_seed_affines(
+    frames: list[pd.DataFrame],
+    id_col: str,
+    value_col: str,
+    anchor_affine: tuple[float, float],
+) -> list[tuple[float, float]]:
+    """Per-seed affine mapping raw values onto the anchor seed's scaled values.
+
+    Seed 0 returns ``anchor_affine``; each subsequent seed is LSQ-fit on the ids
+    it shares with the anchor (≥ 2 needed).
+    """
+    a0, b0 = anchor_affine
+    affines: list[tuple[float, float]] = [(a0, b0)]
+    anchor = frames[0]
+    anchor_ids = anchor[id_col].astype(str).to_numpy()
+    anchor_scaled = anchor[value_col].to_numpy(dtype=float) * a0 + b0
+    anchor_lookup = dict(zip(anchor_ids, anchor_scaled))
+    for k in range(1, len(frames)):
+        df = frames[k]
+        ids_k = df[id_col].astype(str).to_numpy()
+        vals_k = df[value_col].to_numpy(dtype=float)
+        common_mask = np.array([sid in anchor_lookup for sid in ids_k])
+        if common_mask.sum() < 2:
+            raise ValueError(
+                f"Seed {k}: fewer than 2 ids in common with the anchor seed; "
+                f"affine alignment needs at least two points",
+            )
+        target = np.array(
+            [anchor_lookup[sid] for sid in ids_k[common_mask]],
+            dtype=float,
+        )
+        a_k, b_k = fit_affine(vals_k[common_mask], target)
+        affines.append((a_k, b_k))
+    return affines
+
+
 def rank_stats_monte_carlo(
     mean_value: jt.Float[npt.NDArray, " N"],
     std: jt.Float[npt.NDArray, " N"],
@@ -76,71 +112,43 @@ def aggregate(
     id_col: str,
     value_col: str,
     std_col: str,
-    anchor_affine: tuple[float, float],
+    per_seed_affines: list[tuple[float, float]],
     rank_lo_quantile: float,
     rank_hi_quantile: float,
     uncertainty: str,
     rank_spread_n_samples: int,
 ) -> pd.DataFrame:
-    """Align each seed onto the anchor seed's scale and aggregate per id, sorted highest-first.
+    """Apply per-seed affines and aggregate per id, sorted highest-first.
 
-    Anchor seed uses anchor_affine; other seeds LSQ-fit onto its scaled values. Output std
-    follows `uncertainty` ("posterior"/"seed"/"total") and rank lo/hi come from a Monte-Carlo
-    band over (mean, std).
+    Each seed's values (and stds, scaled by ``|a_k|``) are mapped onto a shared
+    scale by the corresponding ``per_seed_affines[k]``. Output std follows
+    ``uncertainty`` ("posterior"/"seed"/"total") and rank lo/hi come from a
+    Monte-Carlo band over (mean, std).
     """
-    a0, b0 = anchor_affine
-    anchor = frames[0]
-    anchor_ids = anchor[id_col].astype(str)
-    has_std_anchor = std_col in anchor.columns
+    if len(per_seed_affines) != len(frames):
+        raise ValueError(
+            f"per_seed_affines must have one entry per frame; got "
+            f"{len(per_seed_affines)} affines for {len(frames)} frames",
+        )
 
-    scaled = pd.DataFrame(
-        {
-            id_col: anchor_ids,
-            "_seed_0": anchor[value_col].to_numpy(dtype=float) * a0 + b0,
-        }
-    )
-    post_std = pd.DataFrame(
-        {
-            id_col: anchor_ids,
-            "_seed_0": (
-                anchor[std_col].to_numpy(dtype=float) * abs(a0)
-                if has_std_anchor
-                else np.full(len(anchor), np.nan)
-            ),
-        }
-    )
-
-    anchor_lookup = dict(zip(anchor_ids, scaled["_seed_0"].to_numpy()))
-    for k in range(1, len(frames)):
-        df = frames[k]
+    scaled: pd.DataFrame | None = None
+    post_std: pd.DataFrame | None = None
+    for k, (df, (a_k, b_k)) in enumerate(zip(frames, per_seed_affines)):
         ids_k = df[id_col].astype(str).to_numpy()
         vals_k = df[value_col].to_numpy(dtype=float)
-        common_mask = np.array([sid in anchor_lookup for sid in ids_k])
-        if common_mask.sum() < 2:
-            raise ValueError(
-                f"Seed {k}: fewer than 2 ids in common with the anchor seed; "
-                f"affine alignment needs at least two points",
-            )
-        target = np.array(
-            [anchor_lookup[sid] for sid in ids_k[common_mask]],
-            dtype=float,
-        )
-        a_k, b_k = fit_affine(vals_k[common_mask], target)
-        scaled = scaled.merge(
-            pd.DataFrame({id_col: ids_k, f"_seed_{k}": vals_k * a_k + b_k}),
-            on=id_col,
-            how="outer",
-        )
+        seed_scaled = pd.DataFrame({id_col: ids_k, f"_seed_{k}": vals_k * a_k + b_k})
         seed_std = (
             df[std_col].to_numpy(dtype=float) * abs(a_k)
             if std_col in df.columns
             else np.full(len(df), np.nan)
         )
-        post_std = post_std.merge(
-            pd.DataFrame({id_col: ids_k, f"_seed_{k}": seed_std}),
-            on=id_col,
-            how="outer",
-        )
+        seed_std_df = pd.DataFrame({id_col: ids_k, f"_seed_{k}": seed_std})
+        if scaled is None:
+            scaled = seed_scaled
+            post_std = seed_std_df
+        else:
+            scaled = scaled.merge(seed_scaled, on=id_col, how="outer")
+            post_std = post_std.merge(seed_std_df, on=id_col, how="outer")
 
     seed_cols = [c for c in scaled.columns if c.startswith("_seed_")]
     value_matrix = scaled[seed_cols].to_numpy(dtype=float)

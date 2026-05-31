@@ -34,13 +34,44 @@ If a subject was never evaluated on an item, encode that cell as `NaN`.
 
 ### Scoring
 
-For a binary response matrix, 1PL-IRT is the default choice. Set `fix_discrimination=False` to switch to 2PL-IRT.
+A response matrix in `[0, 1]` is continuous, so Beta-IRT is the natural default.
+
+```python
+from drive_irt.irt import BetaIrt
+
+bres: BetaIrtPosteriorSummary = BetaIrt().fit(
+  response_matrix,
+  subject_ids,
+  item_ids
+)
+
+bres.scores        # latent ability theta
+bres.difficulties  # per-item difficulty b
+bres.precision     # per-item Beta precision phi
+bres.pi0_loc       # per-item P(exact 0) inflation spike
+bres.pi1_loc       # per-item P(exact 1) inflation spike
+```
+
+To use 1PL/2PL-IRT instead, the matrix has to be binary. `binarize_response_matrix`
+thresholds it at a pass/fail cut. With no threshold given it auto-selects the cut
+that maximizes the mean per-item Bernoulli entropy, i.e. the most informative
+pass/fail split that minimzes information-loss. Missing (`NaN`) cells stay `NaN`.
+
+```python
+from drive_irt.common.help import binarize_response_matrix
+
+binary = binarize_response_matrix(response_matrix)            # auto (max-entropy) cut
+# binary = binarize_response_matrix(response_matrix, 0.7)     # or a fixed threshold
+```
+
+Then 1PL-IRT is the default choice. Set `fix_discrimination=False` to switch to 2PL-IRT.
 
 ```python
 from drive_irt.irt import PLIrt
 
-binary = (response_matrix >= 0.5).astype("float32")  # threshold continuous scores
-res = PLIrt(fix_discrimination=False).fit(binary, subject_ids, item_ids)
+res: PlIrtPosteriorSummary = PLIrt(
+  fix_discrimination=False
+).fit(binary, subject_ids, item_ids)
 
 res.subject_ids        # subjects ids, sorted from best to worst
 res.scores             # latent ability theta, same order as subjects_ids
@@ -52,20 +83,6 @@ res.difficulty_uncertainty # posterior std of difficulty
 res.posterior_predictive()  # E[X|s,n] at the posterior means, shape (S, N)
 ```
 
-For a continuous matrix in `[0, 1]`, choose Beta-IRT.
-
-```python
-from drive_irt.irt import BetaIrt
-
-bres = BetaIrt().fit(response_matrix, subject_ids, item_ids)
-
-bres.scores        # latent ability theta
-bres.difficulties  # per-item difficulty b
-bres.precision     # per-item Beta precision phi
-bres.pi0_loc       # per-item P(exact 0) inflation spike
-bres.pi1_loc       # per-item P(exact 1) inflation spike
-```
-
 ### Ranking
 
 Fit multiple seeds and aggregate one `PosteriorSummary` per seed onto a shared scale, ranking subjects and items.
@@ -75,7 +92,10 @@ Two anchor subjects pin the scale.
 from drive_irt.ranking import Ranking
 
 # One PosteriorSummary per seed; results[0] is the anchor.
-results = [PLIrt(fix_discrimination=False, seed=s).fit(binary, subject_ids, item_ids) for s in range(5)]
+results = [
+    PLIrt(fix_discrimination=False, seed=s).fit(binary, subject_ids, item_ids)
+    for s in range(5)
+]
 
 board = Ranking(
     results,
@@ -86,6 +106,25 @@ board = Ranking(
 board.subjects  # pd.DataFrame: subject_id, score, score_std, rank, rank_lo, rank_hi
 board.items     # pd.DataFrame: item_id, difficulty, difficulty_std, rank, rank_lo, rank_hi
 ```
+
+### Hyperparameter tuning
+
+Defaults work for small leaderboards. For larger matrices or noisier signals the most
+useful knobs to turn *up* are:
+
+```python
+PLIrt(
+    epochs=2000,        # more SVI steps; the default is intentionally cheap
+    num_particles=32,   # more ELBO Monte-Carlo samples; reduces gradient noise
+    lr=0.05,            # try lowering if loss oscillates; raising if convergence is slow
+).fit(...)
+```
+
+Same knobs on `BetaIrt`. Watch `best_loss` and the loss curve printed every
+`log_every` steps: if it has not flattened, increase `epochs`; if the curve
+is very jagged, lower `lr` or raise `num_particles`. `seed` is the cheapest
+sanity check: re-fit with two or three seeds and confirm the ranking is
+stable.
 
 ## Tutorials
 

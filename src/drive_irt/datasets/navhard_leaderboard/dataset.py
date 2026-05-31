@@ -9,6 +9,7 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
+from drive_irt.common.help import binarize_response_matrix
 from drive_irt.datasets.abstract_dataset import Dataset
 from drive_irt.datasets.navhard_leaderboard.help import (
     META_PATH,
@@ -16,7 +17,6 @@ from drive_irt.datasets.navhard_leaderboard.help import (
     Submission,
     _dedup_submissions,
     load_bundled_submissions,
-    max_entropy_threshold,
 )
 
 log = logging.getLogger(__name__)
@@ -156,17 +156,17 @@ class NavHardLeaderboard(Dataset):
         self._subject_ids = [str(x) for x in df.index]
         self._item_ids = [str(x) for x in df.columns]
 
-        # Optionally binarize: explicit threshold wins over automatic.
-        # Auto-threshold maximizes the mean per-item Bernoulli entropy,
-        # producing the most "informative" pass/fail split.
-        chosen_threshold: float | None = None
-        if self.threshold is not None:
-            chosen_threshold = float(self.threshold)
-        elif self.automatic_threshold:
-            chosen_threshold = max_entropy_threshold(self._response_matrix)
-        if chosen_threshold is not None:
-            self._response_matrix = (self._response_matrix >= chosen_threshold).astype(
-                np.float32
+        # Optionally binarize. An explicit threshold is passed through; the
+        # automatic path lets binarize_response_matrix auto-select the cut that
+        # maximizes the mean per-item Bernoulli entropy (the most informative
+        # pass/fail split). Missing cells stay NaN through binarization. The
+        # auto-selected cut is not surfaced, so chosen_threshold is None for it.
+        chosen_threshold: float | None = (
+            float(self.threshold) if self.threshold is not None else None
+        )
+        if self.threshold is not None or self.automatic_threshold:
+            self._response_matrix = binarize_response_matrix(
+                self._response_matrix, threshold=chosen_threshold
             )
 
         self._metas_dict = {
@@ -211,7 +211,9 @@ class NavHardLeaderboard(Dataset):
 
         Keys:
             submissions (list[Submission]): One per response_matrix row, in subject_ids order.
-            chosen_threshold (float | None): Threshold applied to binarize, or None if unbinarized.
+            chosen_threshold (float | None): Explicit manual threshold when given; None
+                otherwise, including the automatic (max-entropy) path, where the matrix is
+                binarized but the auto-selected cut is not surfaced.
         """
         if self._metas_dict is None:
             raise ValueError("Call load() before accessing.")

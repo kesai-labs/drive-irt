@@ -115,13 +115,13 @@ class PLIrt(VariationalIRT):
 
     def __init__(
         self,
-        epochs: int = 1000,
+        epochs: int = 500,
         lr: float = 0.1,
         lr_decay: float = 0.995,
         log_every: int = 100,
         seed: int = 42,
         device: str = "cpu",
-        num_particles: int = 16,
+        num_particles: int = 8,
         clip_norm: float = 10.0,
         average_iterate_tail_percentage: float | None = 0.025,
         fix_discrimination: bool = True,
