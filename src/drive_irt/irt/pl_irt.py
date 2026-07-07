@@ -19,12 +19,12 @@ from drive_irt.irt.guide import NormalGammaGuide
 class PlIrtPosteriorSummary(PosteriorSummary):
     """Posterior summary for the 1PL/2PL IRT model.
 
-    Predictive: P(X=1 | s, n) = sigmoid(a_n * (theta_s - b_n)) at the posterior
-    means. ``discriminations`` is None for 1PL (a_n = 1 implied).
+    Predictions use the posterior mean ability, difficulty, and (for 2PL)
+    discrimination. discriminations is None for 1PL.
     """
 
     def posterior_predictive(self) -> jt.Float[npt.NDArray, "S N"]:
-        """Posterior-predictive mean P(X=1) at fitted means, shape [S, N]."""
+        """Predicted probability of a correct response at the fitted means, shape [S, N]."""
         delta = self.scores[:, None] - self.difficulties[None, :]  # [S, N]
         if self.discriminations is None:
             logits = delta
@@ -45,8 +45,8 @@ class _PLGuide(nn.Module):
             data: Response matrix of shape [S, N] on the target device. Entries
                 are 0, 1, or NaN; NaN marks a missing cell that contributes
                 zero to the likelihood.
-            fix_discrimination: True holds a_n = 1 (1PL); False learns a per-item
-                a_n (2PL).
+            fix_discrimination: True fixes item discrimination (1PL); False
+                learns a per-item discrimination (2PL).
         """
         super().__init__()
         # NaN-substitute the data before log_prob so the backward pass never
@@ -73,7 +73,8 @@ class _PLGuide(nn.Module):
             num_particles
         )  # [P, N]
 
-        # logits[p, s, n] = a_n * (ability_s - difficulty_n); a_n == 1 under 1PL.
+        # Per-cell logit is discrimination times (ability - difficulty);
+        # discrimination is fixed at 1 under 1PL.
         delta = abilities.unsqueeze(-1) - difficulties.unsqueeze(-2)  # [P, S, N]
         prior_reg = prior_reg_ability + prior_reg_difficulty
         if self.discrimination is None:
@@ -105,10 +106,12 @@ class _PLGuide(nn.Module):
 
 
 class PLIrt(VariationalIRT):
-    """1PL/2PL IRT ranking: P(correct) = sigmoid(a_n * (theta_s - b_n)).
+    """Rank subjects with a 1PL/2PL IRT model.
 
-    fix_discrimination=True holds a_n = 1 (1PL/Rasch);
-    fix_discrimination=False learns a per-item a_n (2PL).
+    Models each subject's probability of a correct response from its ability and
+    each item's difficulty (and, in 2PL, discrimination).
+    fix_discrimination=True fixes discrimination (1PL/Rasch);
+    fix_discrimination=False learns a per-item discrimination (2PL).
     """
 
     POSTERIOR_CLS = PlIrtPosteriorSummary
@@ -139,8 +142,8 @@ class PLIrt(VariationalIRT):
             clip_norm: Per-step elementwise gradient clip.
             average_iterate_tail_percentage: If in (0, 1], average params over that
                 final fraction of epochs; None keeps the lowest-loss step.
-            fix_discrimination: True holds a_n = 1 (1PL); False learns a per-item
-                a_n (2PL).
+            fix_discrimination: True fixes item discrimination (1PL); False
+                learns a per-item discrimination (2PL).
         """
         super().__init__(
             epochs=epochs,
@@ -212,11 +215,11 @@ class PLIrt(VariationalIRT):
         if self.fix_discrimination:
             discriminations = None
             discrimination_std = None
-            # 1PL logits: a_n == 1, so logits = ability_s - difficulty_n.
+            # 1PL: discrimination is 1, so the logit is ability minus difficulty.
             logits = abilities[:, None] - difficulties[None, :]
         else:
-            # Discrimination on the natural scale: a_n = exp(loc_discrimination),
-            # with std propagated as exp(loc_discrimination) * scale_discrimination.
+            # Discrimination is fit in log space; exponentiate back to its
+            # natural scale, and scale its std by the same factor.
             discriminations = np.exp(params["loc_discrimination"]).astype(np.float32)
             discrimination_std = (
                 discriminations * params["scale_discrimination"]

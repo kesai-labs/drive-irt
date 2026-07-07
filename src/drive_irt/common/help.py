@@ -37,19 +37,19 @@ def binarize_response_matrix(
 ) -> jt.Float[npt.NDArray, "S N"]:
     """Binarize a continuous response matrix at a pass/fail threshold.
 
-    Cells with ``score >= threshold`` become ``1`` and the rest ``0``. When
-    ``threshold`` is ``None`` it is auto-selected as the cut maximizing the mean
+    Cells with score >= threshold become 1 and the rest 0. When
+    threshold is None it is auto-selected as the cut maximizing the mean
     per-item Bernoulli entropy (the most informative pass/fail split for IRT),
-    swept over ``n_candidates`` cuts across the observed score range. ``NaN``
+    swept over n_candidates cuts across the observed score range. NaN
     (missing) cells pass through.
 
     Args:
-        response_matrix: Continuous scores in ``[0, 1]``, shape ``(S, N)``; ``NaN`` is missing.
-        threshold: Cut applied as ``score >= threshold``; ``None`` auto-selects it.
+        response_matrix: Continuous scores in [0, 1], shape (S, N); NaN is missing.
+        threshold: Cut applied as score >= threshold; None auto-selects it.
         n_candidates: Number of candidate cuts in the auto-selection sweep.
 
     Returns:
-        A ``float32`` matrix in ``{0, 1}``, ``NaN`` where the input was ``NaN``.
+        A float32 matrix in {0, 1}, NaN where the input was NaN.
     """
     observed = ~np.isnan(response_matrix)
     finite = response_matrix[observed]

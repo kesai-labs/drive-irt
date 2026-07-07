@@ -1,8 +1,8 @@
 """Variational guides for IRT latents.
 
 Each guide owns the variational parameters q(z, ...) for a latent vector
-and composes a ``Prior`` from ``prior.py`` that defines log p.
-``sample_with_prior_reg`` returns reparameterised samples plus the
+and composes a Prior from prior.py that defines log p.
+sample_with_prior_reg returns reparameterised samples plus the
 per-particle ELBO term log p - log q.
 """
 
@@ -42,8 +42,8 @@ class NormalGammaGuide(nn.Module):
             device: Torch device the parameters live on.
             scale_init: Initial posterior std of each latent entry.
             prior: Prior to evaluate log p against. Defaults to
-                ``NormalGammaPrior(prior_mu_scale)``.
-            prior_mu_scale: Used only when ``prior`` is None.
+                NormalGammaPrior(prior_mu_scale).
+            prior_mu_scale: Used only when prior is None.
         """
         super().__init__()
         self.size = size
@@ -94,7 +94,7 @@ class NormalGammaGuide(nn.Module):
         Returns:
             z: Latent samples, shape [num_particles, size].
             prior_reg: One scalar per particle, shape [num_particles].
-                Equals log p - log q summed over the `size` latent entries
+                Equals log p - log q summed over the size latent entries
                 and over the hyperparameters mu (population mean) and u
                 (precision). Add to the data log-likelihood to form the ELBO.
         """
@@ -114,7 +114,7 @@ class NormalGammaGuide(nn.Module):
 class MeanFieldNormalGuide(nn.Module):
     """Mean-field variational guide under a vague fixed Normal prior.
 
-    q(z) = Normal(loc, scale); prior is ``NormalPrior(prior_scale)``.
+    q(z) = Normal(loc, scale); prior is NormalPrior(prior_scale).
     """
 
     def __init__(
@@ -132,8 +132,8 @@ class MeanFieldNormalGuide(nn.Module):
             device: Torch device the parameters live on.
             scale_init: Initial posterior std of each latent entry.
             prior: Prior to evaluate log p against. Defaults to
-                ``NormalPrior(prior_scale)``.
-            prior_scale: Used only when ``prior`` is None.
+                NormalPrior(prior_scale).
+            prior_scale: Used only when prior is None.
         """
         super().__init__()
         self.size = size
@@ -161,7 +161,7 @@ class MeanFieldNormalGuide(nn.Module):
         Returns:
             z: Latent samples, shape [num_particles, size].
             prior_reg: One scalar per particle, shape [num_particles].
-                Equals log p - log q summed over the `size` latent entries
+                Equals log p - log q summed over the size latent entries
                 under the fixed Normal(0, prior_scale) prior. Add to the
                 data log-likelihood to form the ELBO.
         """

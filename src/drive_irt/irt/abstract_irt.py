@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,12 +19,12 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class PosteriorSummary:
-    """Point estimates and stds summarising the posterior over IRT parameters.
+    """Point estimates and stds for the fitted IRT parameters.
 
-    Round-trips to a directory of CSVs via save / load. Subjects are sorted
+    Saves to and loads from a directory of CSVs. Subjects are sorted
     best-first; items keep the order passed to fit. Subclasses add extra
-    params (precision, g0, g1, ...) by extending save and _base_kwargs, and
-    override ``posterior_predictive`` to plug in the algorithm's link function.
+    params by extending save and _base_kwargs, and override
+    posterior_predictive.
 
     Attributes:
         subject_ids: Subject identifiers, sorted best-first.
@@ -32,9 +33,9 @@ class PosteriorSummary:
         difficulties: Difficulty per item (higher = harder), aligned with item_ids.
         score_uncertainty: Posterior std of scores, or None.
         difficulty_uncertainty: Posterior std of difficulties, or None.
-        discriminations: Per-item discrimination (slope) for 2PL-style models, else None.
+        discriminations: Per-item discrimination for 2PL-style models, else None.
         discrimination_uncertainty: Posterior std of discriminations, or None.
-        best_loss: Negative log-likelihood at the fitted estimates (None for baselines).
+        best_loss: Loss at the fitted estimates (None for baselines).
     """
 
     subject_ids: list[str]
@@ -95,7 +96,7 @@ class PosteriorSummary:
 
     @classmethod
     def _base_kwargs(cls, directory: Path) -> dict[str, Any]:
-        """Read the common files (ranking.csv, item_params.csv, loss.txt) into cls(**kwargs).
+        """Read ranking.csv, item_params.csv, and loss.txt into cls(**kwargs).
 
         Subclasses override and call super()._base_kwargs(directory) to add their extras.
         """
@@ -137,26 +138,41 @@ class PosteriorSummary:
 
     @classmethod
     def load(cls, directory: Path) -> PosteriorSummary:
-        """Reconstruct a PosteriorSummary from the files written by save().
+        """Rebuild a PosteriorSummary from the files written by save().
 
-        Subclass-aware: BetaIrtPosteriorSummary.load(dir) returns a populated
-        BetaIrtPosteriorSummary. Calling the base PosteriorSummary.load yields
-        a generic summary whose ``posterior_predictive`` raises
-        NotImplementedError; load via the algorithm's subclass to access it.
+        Returns an instance of whichever subclass you call it on. The base
+        PosteriorSummary gives a generic summary whose posterior_predictive
+        raises NotImplementedError; load via the algorithm's subclass to use it.
         """
         return cls(**cls._base_kwargs(directory))
 
     def posterior_predictive(self) -> jt.Float[npt.NDArray, "S N"]:
-        """Posterior-predictive mean E[X | data] for each (subject, item) cell.
+        """Expected response for each (subject, item) cell.
 
         Returns a [S, N] array aligned with (subject_ids, item_ids). The base
-        class has no link function and raises NotImplementedError; subclasses
-        returned by concrete IRT algorithms override this method.
+        class raises NotImplementedError; subclasses returned by concrete IRT
+        algorithms override this method.
         """
         raise NotImplementedError(
             f"posterior_predictive is not defined on {type(self).__name__}; "
             "load or fit via the algorithm's subclass to access it"
         )
+
+    def self_test(
+        self,
+        response_matrix: jt.Float[npt.NDArray, "S N"],
+        subject_ids: list[str],
+        item_ids: list[str],
+    ) -> Any:
+        """Confident-violation report of this fit against its own responses.
+
+        Pass the same (response_matrix, subject_ids, item_ids) you gave fit.
+        Returns a SelfTestReport with the rates and worst offenders;
+        print it for the human-readable block.
+        """
+        from drive_irt.metrics import self_test as _self_test
+
+        return _self_test(self, response_matrix, subject_ids, item_ids)
 
 
 class IRTAlgorithm(ABC):
@@ -260,6 +276,14 @@ class VariationalIRT(IRTAlgorithm):
         for epoch in range(self.epochs):
             optim.zero_grad(set_to_none=True)
             loss = guide.negative_elbo(self.num_particles)
+            loss_val = float(loss.detach())
+            # Fail loudly on a non-finite loss instead of silently averaging NaN
+            # into the returned params. Gradient clamping does not stop NaN, so
+            # one poisoned step otherwise corrupts every downstream estimate.
+            assert math.isfinite(loss_val), (
+                f"{label} produced a non-finite loss ({loss_val}) at epoch "
+                f"{epoch + 1}; the fit has diverged"
+            )
             loss.backward()
             for p in guide.parameters():
                 if p.grad is not None:
@@ -267,7 +291,6 @@ class VariationalIRT(IRTAlgorithm):
             optim.step()
             sched.step()
 
-            loss_val = float(loss.detach())
             if tail_start is not None:
                 if epoch >= tail_start:
                     for name, value in guide.surfaced_params().items():

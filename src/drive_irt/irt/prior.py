@@ -1,9 +1,9 @@
 """Prior distributions used by variational IRT guides.
 
 Each prior class encapsulates the prior log-density over a latent vector
-(plus any hyperparameters). The variational guides in ``guide.py`` compose
+(plus any hyperparameters). The variational guides in guide.py compose
 a prior and contribute log p - log q to the ELBO via the guide's
-``sample_with_prior_reg`` method.
+sample_with_prior_reg method.
 """
 
 from __future__ import annotations

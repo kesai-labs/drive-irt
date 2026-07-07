@@ -7,6 +7,7 @@ from drive_irt.irt.beta_irt import (
     BetaIrt,
     BetaIrtPosteriorSummary,
 )
+from drive_irt.irt.bootstrap_irt import BootstrapIRT
 from drive_irt.irt.pl_irt import PLIrt, PlIrtPosteriorSummary
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "AveragePosteriorSummary",
     "BetaIrt",
     "BetaIrtPosteriorSummary",
+    "BootstrapIRT",
     "PLIrt",
     "PlIrtPosteriorSummary",
 ]

@@ -25,10 +25,10 @@ class BetaIrtPosteriorSummary(PosteriorSummary):
     """Posterior summary for the Molenaar (2022) zero-and-one-inflated Beta-IRT model.
 
     Extras:
-        precision: per-item exp(o_i / 2), the natural-scale dispersion o'_i.
-        g0_*, g1_*: per-item GRM inflation thresholds (signed reals, not
-            probabilities); P(X=0|theta) = sigmoid(g0 - a*theta),
-            P(X=1|theta) = sigmoid(a*theta - g1), with g1 > g0.
+        precision: per-item precision (higher means responses cluster tighter).
+        g0_*, g1_*: per-item thresholds controlling how often a response lands
+            exactly at 0 or exactly at 1. Stored as signed numbers, not
+            probabilities.
     """
 
     precision: jt.Float[npt.NDArray, " N"] | None = None
@@ -39,13 +39,10 @@ class BetaIrtPosteriorSummary(PosteriorSummary):
     g1_scale: jt.Float[npt.NDArray, " N"] | None = None
 
     def posterior_predictive(self) -> jt.Float[npt.NDArray, "S N"]:
-        """Posterior-predictive mean E[X | s, n] at fitted means, shape [S, N].
+        """Predicted mean response per subject/item at fitted values, shape [S, N].
 
-        Decomposes the GRM zero/one inflation and the Beta continuous mass:
-            E[X | s, n] = p_one_sn + (1 - p_zero_sn - p_one_sn) * sigmoid(eta_sn),
-        where eta = a*theta - b and the continuous Beta mean
-        alpha / (alpha + beta) simplifies to sigmoid(eta) under the Molenaar
-        parameterisation (precision o cancels).
+        Combines the chance of landing exactly at 0 or 1 with the mean of the
+        continuous part in between.
         """
         assert self.discriminations is not None, (
             "BetaIrtPosteriorSummary.posterior_predictive needs discriminations"
@@ -120,6 +117,12 @@ _ZERO_CUTOFF = 1e-4
 _ONE_CUTOFF = 1.0 - _ZERO_CUTOFF
 # Caps log_ratio < 0 so log1mexp stays finite when softplus(g1_raw) underflows.
 _LOG_RATIO_CAP = -1e-6
+# Bounds the exponent feeding the Beta shape params so alpha/beta stay in
+# [_EPS, 1/_EPS]. Without an upper bound, a constant (all-zero/all-one) item
+# lets a_theta = exp(log_a) * ability run to +inf, exp overflows to inf, and
+# Beta(inf, .).log_prob is NaN. Clamping keeps the loss finite while still
+# passing a gradient that pulls the runaway item back.
+_LOG_SHAPE_CAP = -math.log(_EPS)
 
 
 def _log1mexp(x: torch.Tensor) -> torch.Tensor:
@@ -194,8 +197,10 @@ class _BetaGuide(nn.Module):
         eta = a_theta - difficulties.unsqueeze(-2)
 
         o_b = o.unsqueeze(-2)
-        alpha = ((eta + o_b) / 2.0).exp().clamp(min=self.eps)
-        beta_param = ((-eta + o_b) / 2.0).exp().clamp(min=self.eps)
+        # Clamp the exponent (not just exp's output) so alpha/beta never reach
+        # inf on constant items; see _LOG_SHAPE_CAP.
+        alpha = ((eta + o_b) / 2.0).clamp(-_LOG_SHAPE_CAP, _LOG_SHAPE_CAP).exp()
+        beta_param = ((-eta + o_b) / 2.0).clamp(-_LOG_SHAPE_CAP, _LOG_SHAPE_CAP).exp()
 
         # softplus keeps g1 > g0 without a truncated prior.
         g1 = g0 + F.softplus(g1_raw)
@@ -252,13 +257,13 @@ class _BetaGuide(nn.Module):
 class BetaIrt(VariationalIRT):
     """Molenaar (2022) zero-and-one-inflated Beta-IRT.
 
-    Continuous: alpha = exp((a*theta - b + o)/2), beta = exp((-(a*theta - b) + o)/2).
-    Inflation (GRM sharing a):
-            P(X=0|theta) = sigmoid(g0 - a*theta),
-    P(X=1|theta) = sigmoid(a*theta - g1), with g1 > g0.
+    Models responses in [0, 1]: a continuous Beta part for values strictly
+    inside the range, plus separate chances of landing exactly at 0 or exactly
+    at 1. Each item has a precision (how tightly responses cluster) and two
+    thresholds that set those zero/one chances.
 
-    fix_discrimination=True holds a_n = 1 for every item (1PL-style); False
-    learns a per-item a_n in log space (default, full Molenaar 2PL).
+    fix_discrimination=True holds discrimination at 1 for every item (1PL);
+    False learns a per-item discrimination (default, 2PL).
     """
 
     POSTERIOR_CLS = BetaIrtPosteriorSummary
@@ -368,8 +373,10 @@ class BetaIrt(VariationalIRT):
         eta = a_loc[None, :] * abilities[:, None] - difficulties[None, :]
         a_theta_np = a_loc[None, :] * abilities[:, None]
         o_np = params["loc_o"][None, :]
-        alpha = np.maximum(np.exp((eta + o_np) / 2.0), _EPS)
-        beta_param = np.maximum(np.exp((-eta + o_np) / 2.0), _EPS)
+        alpha = np.exp(np.clip((eta + o_np) / 2.0, -_LOG_SHAPE_CAP, _LOG_SHAPE_CAP))
+        beta_param = np.exp(
+            np.clip((-eta + o_np) / 2.0, -_LOG_SHAPE_CAP, _LOG_SHAPE_CAP)
+        )
         z0 = g0_loc[None, :] - a_theta_np
         z1 = g1_loc[None, :] - a_theta_np
         log_p_zero = _log_sigmoid_np(z0)
