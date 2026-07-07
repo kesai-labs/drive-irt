@@ -227,11 +227,10 @@ Find parameters that minimize 1. loss, 2. violation rate and 3. rank spread betw
 
 Two end-to-end notebooks under [tutorials/](tutorials/):
 
-- [synthetic_data.ipynb](tutorials/synthetic_data.ipynb): fit 1PL/2PL/Beta-IRT on a synthetic
-  leaderboard, recover the planted skills and difficulties, and learn the API. Start here.
+- [synthetic_data.ipynb](tutorials/synthetic_data.ipynb): fit IRT on a synthetic
+  leaderboard, recover the skills and difficulties, and learn the API. 
 - [navhard_leaderboard.ipynb](tutorials/navhard_leaderboard.ipynb): the same workflow on real
-  NAVSIMv2 NavHard submissions (average vs. IRT, route difficulty, 2PL discrimination, and a
-  final Elo ranking with uncertainty).
+  NAVSIMv2 NavHard submissions .
 
 The notebooks use `matplotlib`, `seaborn`, and JupyterLab, which are not part of the runtime
 install. Pull them in via the dev extra:
