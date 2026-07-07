@@ -129,9 +129,7 @@ board = EnsembleIRT(results)
 # 6. ELO Scale
 
 Raw IRT scores land on an arbitrary scale. `EloScale` pins two anchor subjects to
-two fixed Elo endpoints; the affine through them puts any fit on the Elo scale.
-The anchors must exist in the fit, have different scores, and keep the low → high
-order.
+two fixed Elo endpoints.
 
 ```python
 from drive_irt.elo_scale import EloScale
@@ -145,26 +143,21 @@ scale = EloScale(
 One `scale` applies to every fit type:
 
 ```python
-# basic IRT — rescale a single fit
+# basic IRT
 res = BetaIrt().fit(response_matrix, subject_ids, item_ids)
 res = scale.apply(res)
 
-# bootstrap IRT — same call; uncertainties rescale with the scores
+# bootstrap IRT
 bfit = scale.apply(BootstrapIRT(BetaIrt()).fit(response_matrix, subject_ids, item_ids))
 
-# ensemble IRT — pass it in; every seed is aligned onto the Elo scale
+# ensemble IRT; every seed is aligned onto the Elo scale
 board = EnsembleIRT(results, scale=scale)
 board = EnsembleIRT.from_directory("runs/", scale=scale)
 ```
 
 # 7. Debug Goodness of Fit
 
-Every fit carries a `self_test`, and the ensemble adds a cross-seed check on top.
-
-Per-fit — `self_test(...)` returns a report of the confident-violation rate
-(confident orderings contradicted by the data; lower is better). Pass the same
-`(response_matrix, subject_ids, item_ids)` you fit on. `print(report)` renders
-the human-readable block:
+Every fit carries a `self_test`, which returns a report of the confident-violation rate (confident orderings contradicted by the data; lower is better):
 
 ```python
 report = res.self_test(binary, subject_ids, item_ids)
@@ -177,7 +170,7 @@ report.worst_subjects(k=5)
 report.worst_items(k=5)
 ```
 
-`print(report)` could look like this:
+`print(report)` can look like this:
 
 ```
 IRT self-test — BetaIrtPosteriorSummary, continuous matrix (40 subjects x 120 items, 4800 observed cells)
@@ -190,8 +183,7 @@ IRT self-test — BetaIrtPosteriorSummary, continuous matrix (40 subjects x 120 
   Verdict: adequate — a few confident violations to inspect
 ```
 
-Cross-seed — an `EnsembleIRT` board also runs `self_test()` (no arguments): a
-stable ranking barely moves across seeds. It reports the per-id rank spread.
+Fit of an `EnsembleIRT` also runs `self_test()` (no arguments). It reports the per-id rank spread.
 
 ```python
 report = board.self_test()
@@ -201,7 +193,7 @@ report.subjects.n_stable   # ids that never change rank
 report.subjects.movers     # [(id, rank, rank_spread), ...] worst first
 ```
 
-`print(report)` looks like this (a 4-seed Beta-IRT ensemble on the synthetic board):
+`print(report)` can look like this:
 
 ```
 Rank spread across 4 seeds (max - min rank)
