@@ -1,0 +1,9 @@
+_target_: drive_irt.datasets.IRTSyntheticDataset
+
+# 1PL Beta-IRT base draw with i.i.d. 15% Bernoulli zero-spike and 1%
+# Bernoulli one-spike layered on top.
+n_subjects: 30
+n_items: 120
+seed: 0
+zero_inflation_rate: 0.15
+one_inflation_rate: 0.01

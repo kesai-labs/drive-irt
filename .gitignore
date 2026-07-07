@@ -1,0 +1,7 @@
+*.egg-info
+*.out
+**/__pycache__/
+**/.ipynb_checkpoints/
+report/_build
+docs/_build
+build
