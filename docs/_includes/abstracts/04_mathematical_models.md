@@ -1,1 +1,0 @@
-With Item Response Theory chosen as the candidate, this section examines the flavors of IRT that are relevant for self-driving. Each of them treats the leaderboard as a response matrix, assigns each driving policy an ability and each route a difficulty, and fits a posterior over the latents to the data.

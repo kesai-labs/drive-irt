@@ -31,7 +31,8 @@ class AxisStability:
     Attributes:
         n: total ids on the axis.
         n_stable: ids whose rank never changes across seeds (rank_spread == 0).
-        mean_spread, max_spread: average and worst max-minus-min rank.
+        mean_spread: average max-minus-min rank across seeds.
+        max_spread: worst max-minus-min rank across seeds.
         movers: (id, rank, rank_spread) for the least stable ids, worst first.
     """
 

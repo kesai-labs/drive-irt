@@ -67,18 +67,33 @@ class ConfidentViolations:
         cells: [S, N] contribution matrix (0/1 for binary, >=0 for continuous),
             with missing cells set to 0.
         possible: [S, N] 0/1 matrix of cells with disjoint CIs (missing -> 0).
-        per_subject / per_item: violation row / column sums, aligned with
-            summary.subject_ids / summary.item_ids.
-        possible_per_subject / possible_per_item: disjoint-cell counts per row /
-            column, the denominators for the per-subject / per-item sums.
+        per_subject: violation row sums, aligned with summary.subject_ids.
+        per_item: violation column sums, aligned with summary.item_ids.
+        possible_per_subject: disjoint-cell counts per row, the denominators for
+            the per-subject sums.
+        possible_per_item: disjoint-cell counts per column, the denominators for
+            the per-item sums.
+        n_observed: number of non-missing cells.
+        n_possible: number of observed cells with disjoint CIs.
         global_rate: mean violation over observed cells (lower is better).
         possible_rate: fraction of observed cells with disjoint CIs.
         conditional_rate: mean violation over the *possible* cells (NaN when no
             cell is possible); the share of confident orderings that go wrong.
-        n_observed: number of non-missing cells.
-        n_possible: number of observed cells with disjoint CIs.
         graded: True when the continuous (graded) form was used.
     """
+
+    cells: jt.Float[npt.NDArray, "S N"]
+    possible: jt.Float[npt.NDArray, "S N"]
+    per_subject: jt.Float[npt.NDArray, " S"]
+    per_item: jt.Float[npt.NDArray, " N"]
+    possible_per_subject: jt.Float[npt.NDArray, " S"]
+    possible_per_item: jt.Float[npt.NDArray, " N"]
+    n_observed: int
+    n_possible: int
+    global_rate: float
+    possible_rate: float
+    conditional_rate: float
+    graded: bool
 
     def __init__(
         self,
@@ -87,6 +102,16 @@ class ConfidentViolations:
         observed: jt.Bool[npt.NDArray, "S N"],
         graded: bool,
     ) -> None:
+        """Build the violation matrix from per-cell contributions and gates.
+
+        Args:
+            cells: [S, N] contribution matrix (0/1 for binary, >=0 for
+                continuous), with missing cells set to 0.
+            possible: [S, N] 0/1 matrix of cells with disjoint CIs (missing
+                -> 0).
+            observed: [S, N] mask of non-missing cells.
+            graded: True when the continuous (graded) form was used.
+        """
         self.cells = cells
         self.possible = possible.astype(np.float64)
         self.per_subject = cells.sum(axis=1)

@@ -30,14 +30,17 @@ class SelfTestReport(BaseSelfTestReport):
 
     Attributes:
         model: class name of the fitted PosteriorSummary.
-        n_subjects, n_items: matrix shape.
+        n_subjects: number of subjects (matrix rows).
+        n_items: number of items (matrix columns).
         n_observed: non-missing cells scored.
         binary: True when the matrix is 0/1 (count g), else continuous (graded
             g-tilde).
         violations: the confident-violation diagnostic, or None when the fit
             carries no posterior uncertainty (e.g. the Average baseline).
-        subject_ids, item_ids: labels aligned with the per-row / per-column
-            violation sums, carried so callers can name the worst offenders.
+        subject_ids: subject labels aligned with the per-row violation sums,
+            carried so callers can name the worst offenders.
+        item_ids: item labels aligned with the per-column violation sums,
+            carried so callers can name the worst offenders.
     """
 
     model: str

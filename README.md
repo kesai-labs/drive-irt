@@ -1,8 +1,5 @@
 <h1> DriveIRT </h1>
 
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
-[![CI](https://github.com/kesai-labs/drive-irt/actions/workflows/ci.yml/badge.svg)](https://github.com/kesai-labs/drive-irt/actions/workflows/ci.yml)
-
 ---
 
 # 1. Installation
@@ -221,14 +218,17 @@ PLIrt(
 ).fit(...)
 ```
 
-Find parameters that minimize 1. loss, 2. violation rate and 3. rank spread between seeds.
+Find parameters that minimize:
+1. Fitting loss.
+2. Violation rate.
+3. Rrank spread between seeds.
 
 # 9. Tutorials
 
 Two end-to-end notebooks under [tutorials/](tutorials/):
 
 - [synthetic_data.ipynb](tutorials/synthetic_data.ipynb): fit IRT on a synthetic
-  leaderboard, recover the skills and difficulties, and learn the API. 
+  leaderboard, recover the skills and difficulties, and learn the API.
 - [navhard_leaderboard.ipynb](tutorials/navhard_leaderboard.ipynb): the same workflow on real
   NAVSIMv2 NavHard submissions .
 
@@ -240,16 +240,3 @@ pip install -e ".[dev]"          # from a clone
 # or
 pip install "drive-irt[dev] @ git+https://github.com/kesai-labs/drive-irt.git"
 ```
-
-# 10. Documentation
-
-The Sphinx documentation lives under [docs/](docs/).
-
-```bash
-uv sync --group docs
-uv run sphinx-build -b html docs docs/_build/html   # build
-python -m http.server -d docs/_build/html           # preview at http://localhost:8000
-```
-
-Pushing to `main` builds and deploys to GitHub Pages via
-[.github/workflows/deploy-docs.yml](.github/workflows/deploy-docs.yml).

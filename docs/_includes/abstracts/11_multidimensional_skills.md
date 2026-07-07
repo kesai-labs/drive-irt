@@ -1,1 +1,0 @@
-Driving is not a single skill: a driving policy that is excellent at lane-keeping may still crash at every intersection, and a unidimensional ability cannot represent that. This section points to several ways to model multi-dimensional skills and to construct a leaderboard out of vector-valued abilities.
