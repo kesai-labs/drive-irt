@@ -211,8 +211,7 @@ Rank spread across 4 seeds (max - min rank)
 
 # 8. Hyperparameter tuning
 
-Defaults work for small leaderboards. For larger matrices or noisier signals the most
-useful knobs to turn *up* are:
+Defaults work for small leaderboards. For larger matrices or noisier signals the most useful knobs to turn *up* are:
 
 ```python
 PLIrt(
@@ -222,11 +221,7 @@ PLIrt(
 ).fit(...)
 ```
 
-Same knobs on `BetaIrt`. Watch `best_loss` and the loss curve printed every
-`log_every` steps: if it has not flattened, increase `epochs`; if the curve
-is very jagged, lower `lr` or raise `num_particles`. `seed` is the cheapest
-sanity check: re-fit with two or three seeds and confirm the ranking is
-stable.
+Find parameters that minimize 1. loss, 2. violation rate and 3. rank spread between seeds.
 
 # 9. Tutorials
 
