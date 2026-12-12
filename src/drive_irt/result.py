@@ -10,9 +10,13 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from drive_irt._data import as_matrix
+
 # Item columns that are locations on the ability scale. They move with the
 # scores under rescale; discriminations move inversely.
 _LOCATIONS = ("difficulty", "location", "g0", "g1")
+# Half-width of a 95% interval of a Normal, in stds.
+_Z95 = 1.959963984540054
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -71,6 +75,53 @@ class FitResult:
         return pd.DataFrame(
             mean.astype(np.float32), index=self.subjects.index, columns=self.items.index
         )
+
+    def violations(self, scores: pd.DataFrame | np.ndarray) -> pd.DataFrame:
+        """Confident violations per (subject, item) cell.
+
+        The fit is confident about a cell when the 95% intervals of the
+        subject's ability and the item's difficulty do not overlap. Such a cell
+        is a violation when the observed score contradicts that order. A binary
+        fit counts 1 for a fail above the item's difficulty or a pass below it.
+        A beta fit counts how far the score falls short of predict() above the
+        difficulty, or exceeds it below.
+
+        Args:
+            scores: The matrix given to fit; rows and columns are matched by id.
+
+        Returns:
+            The violation of each cell, 0 where there is none and NaN where the
+            score is missing. Rows follow subjects, columns follow items.
+        """
+        m = as_matrix(scores)
+        observed = (
+            m.to_frame().loc[self.subjects.index, self.items.index].to_numpy(np.float64)
+        )
+        theta = self.subjects["score"].to_numpy(np.float64)[:, None]
+        theta_half = _Z95 * self.subjects["score_std"].to_numpy(np.float64)[:, None]
+        b = self.items["difficulty"].to_numpy(np.float64)[None, :]
+        b_half = _Z95 * self.items["difficulty_std"].to_numpy(np.float64)[None, :]
+        above = theta - theta_half > b + b_half
+        below = theta + theta_half < b - b_half
+        if self.model == "binary":
+            cells = (above & (observed == 0.0)) | (below & (observed == 1.0))
+            cells = cells.astype(np.float64)
+        else:
+            gap = observed - self.predict().to_numpy(np.float64)
+            cells = above * np.maximum(-gap, 0.0) + below * np.maximum(gap, 0.0)
+        cells = np.where(np.isnan(observed), np.nan, cells)
+        return pd.DataFrame(cells, index=self.subjects.index, columns=self.items.index)
+
+    def violation_rate(self, scores: pd.DataFrame | np.ndarray) -> float:
+        """Mean of violations(scores) over the observed cells. Lower is better.
+
+        Args:
+            scores: The matrix given to fit; rows and columns are matched by id.
+
+        Returns:
+            The rate: 0 when no confident cell is contradicted by its score.
+        """
+        return float(np.nanmean(self.violations(scores).to_numpy()))
 
     def rescale(self, a: float, b: float) -> FitResult:
         """Move the fit onto the ability scale theta' = a * theta + b.

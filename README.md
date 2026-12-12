@@ -90,6 +90,7 @@ DriveIRT uses a zero-one-inflated Beta model instead. It fits the spike at zero,
 | --- | --- | --- |
 | Loss | `fit.loss`, and the `drive_irt` log during training | A loss that still falls at the last step needs more `epochs`. Compare losses only between fits of the same data and model. |
 | Seed stability | Fit again with another `seed` | Ranks agree within a few places. Large moves mean the fit has not converged. |
+| Violation rate | `fit.violation_rate(scores)` | The share of cells where the fit is sure of the outcome and the score says the opposite. Lower is better. `fit.violations(scores)` shows which policies and scenarios cause it. |
 | Predictions | `fit.predict()` next to the scores | Policies or scenarios with large gaps are worth a look: often bad data. |
 | Error bars | `Bootstrap` next to the posterior stds | The bootstrap makes no model assumptions, so it is the reference when the two disagree. |
 
