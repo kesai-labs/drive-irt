@@ -61,9 +61,4 @@ jobs:
         run: uv sync --extra dev
 
       - name: Run pytest
-        # Turn on drive_irt's jaxtyping + beartype runtime type checking so
-        # the suite validates types and array shapes. The root
-        # tests/conftest.py sets this too, so local runs match CI.
-        env:
-          DRIVE_IRT_RUNTIME_TYPECHECK: "true"
         run: uv run pytest tests/ -q

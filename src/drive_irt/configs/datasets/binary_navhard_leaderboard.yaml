@@ -1,8 +1,0 @@
-# NavHard leaderboard binarized at a fixed 0.7 threshold, for logistic
-# (1PL / 2PL) IRT, which requires a binary response matrix. Inherits every
-# filter and setting from navhard_leaderboard and only pins the threshold.
-defaults:
-  - navhard_leaderboard
-  - _self_
-
-threshold: 0.7
