@@ -39,6 +39,9 @@ def as_matrix(
         n_params_per_item: Model parameters per item, used to reject fits with
             fewer observed cells than parameters.
 
+    Returns:
+        The values as a float array with the subject and item ids.
+
     Raises:
         ValueError: on a malformed matrix (see the messages).
     """

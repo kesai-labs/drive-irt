@@ -185,6 +185,9 @@ class BetaIRT(IRTModel):
 
         Args:
             scores: DataFrame (index = subjects, columns = items) or 2-D array.
+
+        Returns:
+            The fitted abilities and item parameters with their stds.
         """
         two_pl = self.model == "2pl"
         m = as_matrix(scores, n_params_per_item=5 if two_pl else 4)

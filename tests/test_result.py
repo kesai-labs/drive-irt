@@ -69,3 +69,47 @@ def test_load_keeps_ids_verbatim(tmp_path):
     loaded = FitResult.load(fit.save(tmp_path))
     assert sorted(loaded.subjects.index) == ["007", "1e3", "NA"]
     assert list(loaded.items.index) == ["01", "null", "x"]
+
+
+def test_violations_binary_counts_contradicted_confident_cells():
+    fit = FitResult(
+        model="binary",
+        subjects=pd.DataFrame(
+            {"score": [3.0, 0.0, -3.0], "score_std": [0.1, 0.1, 0.1]},
+            index=pd.Index(["strong", "middle", "weak"], name="subject_id"),
+        ),
+        items=pd.DataFrame(
+            {
+                "difficulty": [0.0, 0.1],
+                "difficulty_std": [0.1, 0.1],
+                "discrimination": [1.0, 1.0],
+                "discrimination_std": [0.0, 0.0],
+            },
+            index=pd.Index(["x", "y"], name="item_id"),
+        ),
+        loss=0.0,
+    )
+    # Rows are given out of order to check the matching by id.
+    scores = pd.DataFrame(
+        [[1.0, 1.0], [0.0, 1.0], [0.0, np.nan]],
+        index=["weak", "strong", "middle"],
+        columns=["x", "y"],
+    )
+    cells = fit.violations(scores)
+    expected = pd.DataFrame(
+        [[1.0, 0.0], [0.0, np.nan], [1.0, 1.0]],
+        index=fit.subjects.index,
+        columns=fit.items.index,
+    )
+    pd.testing.assert_frame_equal(cells, expected)
+    assert fit.violation_rate(scores) == pytest.approx(3 / 5)
+
+
+def test_violation_rate_rises_when_scores_contradict_the_fit(fits, binary, continuous):
+    for fit, scores in zip(fits, [binary[0]] * 2 + [continuous[0]] * 2, strict=True):
+        rate = fit.violation_rate(scores)
+        assert 0.0 <= rate < 0.05
+        assert fit.violation_rate(1.0 - scores) > 5 * max(rate, 0.01)
+        assert fit.to_elo(fit.subjects.index[-1], fit.subjects.index[0]).violation_rate(
+            scores
+        ) == pytest.approx(rate, abs=1e-6)
