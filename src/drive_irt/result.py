@@ -81,6 +81,9 @@ class FitResult:
         Args:
             a: Positive slope.
             b: Offset.
+
+        Returns:
+            A new fit on the rescaled ability scale.
         """
         if not a > 0:
             raise ValueError(f"rescale needs a positive slope, got a={a!r}")
@@ -106,6 +109,9 @@ class FitResult:
             high: Subject id pinned to elo_high; must score above low.
             elo_low: Elo value of low.
             elo_high: Elo value of high; must exceed elo_low.
+
+        Returns:
+            A new fit on the Elo scale.
         """
         for sid in (low, high):
             if sid not in self.subjects.index:

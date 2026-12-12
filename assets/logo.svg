@@ -1,33 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="460" viewBox="0 0 1800 460">
-<style>text{font-family:Inter,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif}</style>
-<rect x="60" y="40" width="380" height="380" rx="80" fill="#152a4d"/>
-<rect x="134.0" y="114.0" width="40" height="40" rx="9" fill="#ffffff"/>
-<rect x="182.0" y="114.0" width="40" height="40" rx="9" fill="#ffffff"/>
-<rect x="230.0" y="114.0" width="40" height="40" rx="9" fill="#ffffff"/>
-<rect x="278.0" y="114.0" width="40" height="40" rx="9" fill="#a9c8f2"/>
-<rect x="326.0" y="114.0" width="40" height="40" rx="9" fill="#5b93dd"/>
-<rect x="134.0" y="162.0" width="40" height="40" rx="9" fill="#ffffff"/>
-<rect x="182.0" y="162.0" width="40" height="40" rx="9" fill="#ffffff"/>
-<rect x="230.0" y="162.0" width="40" height="40" rx="9" fill="#a9c8f2"/>
-<rect x="281.0" y="165.0" width="34" height="34" rx="7" fill="none" stroke="#5b93dd" stroke-width="4" stroke-dasharray="7 6"/>
-<rect x="326.0" y="162.0" width="40" height="40" rx="9" fill="#3e6fb8"/>
-<rect x="134.0" y="210.0" width="40" height="40" rx="9" fill="#ffffff"/>
-<rect x="182.0" y="210.0" width="40" height="40" rx="9" fill="#a9c8f2"/>
-<rect x="230.0" y="210.0" width="40" height="40" rx="9" fill="#5b93dd"/>
-<rect x="278.0" y="210.0" width="40" height="40" rx="9" fill="#3e6fb8"/>
-<rect x="326.0" y="210.0" width="40" height="40" rx="9" fill="#2f4f85"/>
-<rect x="137.0" y="261.0" width="34" height="34" rx="7" fill="none" stroke="#5b93dd" stroke-width="4" stroke-dasharray="7 6"/>
-<rect x="182.0" y="258.0" width="40" height="40" rx="9" fill="#5b93dd"/>
-<rect x="230.0" y="258.0" width="40" height="40" rx="9" fill="#3e6fb8"/>
-<rect x="278.0" y="258.0" width="40" height="40" rx="9" fill="#2f4f85"/>
-<rect x="326.0" y="258.0" width="40" height="40" rx="9" fill="#2f4f85"/>
-<rect x="134.0" y="306.0" width="40" height="40" rx="9" fill="#5b93dd"/>
-<rect x="182.0" y="306.0" width="40" height="40" rx="9" fill="#3e6fb8"/>
-<rect x="230.0" y="306.0" width="40" height="40" rx="9" fill="#2f4f85"/>
-<rect x="278.0" y="306.0" width="40" height="40" rx="9" fill="#2f4f85"/>
-<rect x="326.0" y="306.0" width="40" height="40" rx="9" fill="#2f4f85"/>
-<path d="M134.0 100.0 H112.0 V360.0 H134.0" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M366.0 100.0 H388.0 V360.0 H366.0" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="520" y="262" font-size="196" font-weight="800" letter-spacing="-6" fill="#212529">Drive<tspan fill="#1a6ed8">IRT</tspan></text>
-<text x="528" y="340" font-size="52" font-weight="500" fill="#6c757d">Item Response Theory for driving benchmarks</text>
+  <style>text{font-family:Inter,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif}</style>
+  <rect x="60" y="40" width="380" height="380" rx="80" fill="#152a4d" />
+  <rect x="134.0" y="114.0" width="40" height="40" rx="9" fill="#ffffff" />
+  <rect x="182.0" y="114.0" width="40" height="40" rx="9" fill="#ffffff" />
+  <rect x="230.0" y="114.0" width="40" height="40" rx="9" fill="#ffffff" />
+  <rect x="278.0" y="114.0" width="40" height="40" rx="9" fill="#a9c8f2" />
+  <rect x="326.0" y="114.0" width="40" height="40" rx="9" fill="#5b93dd" />
+  <rect x="134.0" y="162.0" width="40" height="40" rx="9" fill="#ffffff" />
+  <rect x="182.0" y="162.0" width="40" height="40" rx="9" fill="#ffffff" />
+  <rect x="230.0" y="162.0" width="40" height="40" rx="9" fill="#a9c8f2" />
+  <rect x="281.0" y="165.0" width="34" height="34" rx="7" fill="none" stroke="#5b93dd" stroke-width="4" stroke-dasharray="7 6" />
+  <rect x="326.0" y="162.0" width="40" height="40" rx="9" fill="#3e6fb8" />
+  <rect x="134.0" y="210.0" width="40" height="40" rx="9" fill="#ffffff" />
+  <rect x="182.0" y="210.0" width="40" height="40" rx="9" fill="#a9c8f2" />
+  <rect x="230.0" y="210.0" width="40" height="40" rx="9" fill="#5b93dd" />
+  <rect x="278.0" y="210.0" width="40" height="40" rx="9" fill="#3e6fb8" />
+  <rect x="326.0" y="210.0" width="40" height="40" rx="9" fill="#2f4f85" />
+  <rect x="137.0" y="261.0" width="34" height="34" rx="7" fill="none" stroke="#5b93dd" stroke-width="4" stroke-dasharray="7 6" />
+  <rect x="182.0" y="258.0" width="40" height="40" rx="9" fill="#5b93dd" />
+  <rect x="230.0" y="258.0" width="40" height="40" rx="9" fill="#3e6fb8" />
+  <rect x="278.0" y="258.0" width="40" height="40" rx="9" fill="#2f4f85" />
+  <rect x="326.0" y="258.0" width="40" height="40" rx="9" fill="#2f4f85" />
+  <rect x="134.0" y="306.0" width="40" height="40" rx="9" fill="#5b93dd" />
+  <rect x="182.0" y="306.0" width="40" height="40" rx="9" fill="#3e6fb8" />
+  <rect x="230.0" y="306.0" width="40" height="40" rx="9" fill="#2f4f85" />
+  <rect x="278.0" y="306.0" width="40" height="40" rx="9" fill="#2f4f85" />
+  <rect x="326.0" y="306.0" width="40" height="40" rx="9" fill="#2f4f85" />
+  <path d="M134.0 100.0 H112.0 V360.0 H134.0" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M366.0 100.0 H388.0 V360.0 H366.0" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="520" y="262" font-size="196" font-weight="800" letter-spacing="-6" fill="#212529">Drive<tspan fill="#1a6ed8">IRT</tspan>
+  </text>
+  <text x="528" y="340" font-size="52" font-weight="500" fill="#6c757d">Item Response Theory for driving benchmarks</text>
 </svg>
