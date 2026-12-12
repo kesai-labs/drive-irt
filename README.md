@@ -84,6 +84,34 @@ DriveIRT uses a zero-one-inflated Beta model instead. It fits the spike at zero,
 
 ---
 
+## Checking a fit
+
+| Check | How | What to look for |
+| --- | --- | --- |
+| Loss | `fit.loss`, and the `drive_irt` log during training | A loss that still falls at the last step needs more `epochs`. Compare losses only between fits of the same data and model. |
+| Seed stability | Fit again with another `seed` | Ranks agree within a few places. Large moves mean the fit has not converged. |
+| Predictions | `fit.predict()` next to the scores | Policies or scenarios with large gaps are worth a look: often bad data. |
+| Error bars | `Bootstrap` next to the posterior stds | The bootstrap makes no model assumptions, so it is the reference when the two disagree. |
+
+A fit that diverges raises an error instead of returning numbers. Lower `lr` in that case.
+
+---
+
+## Tuning
+
+The defaults are set to converge, not to be fast.
+
+| Setting | Default | Change it when |
+| --- | --- | --- |
+| `model` | `"1pl"` or `"2pl"`, no default | `"2pl"` learns how sharply each scenario separates policies. `"1pl"` has fewer parameters and suits small boards. |
+| `inference` | `"svi"` | `"map"` is deterministic and 5 to 40 times faster. It matches SVI for `"1pl"` only. |
+| `epochs` | 4000 (SVI), 1000 (MAP) | Raise if the loss still falls or seeds disagree. Lower for a quick look. |
+| `num_particles` | 64 | Lower for speed, raise if the loss is noisy. |
+| `lr` | 0.1 | Lower if the fit diverges. |
+| `seed` | 0 | Change to test stability. |
+
+---
+
 ## License
 
 [MIT](LICENSE)
